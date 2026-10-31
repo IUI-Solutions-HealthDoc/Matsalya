@@ -1,0 +1,218 @@
+# Matsalya — IVF Hospital Website
+
+> **Accessible + World-Class IVF Hospital Website**  
+> Monorepo containing the Next.js public website & admin panel, FastAPI backend, and shared TypeScript API client.
+
+For complete architectural specifications, compliance details, and database schema, see **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technology | Key Details |
+| :--- | :--- | :--- |
+| **Frontend & Admin** | Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui | Server Components, ISR caching, route groups `(public)` & `admin` |
+| **Backend** | FastAPI, Pydantic v2, SQLAlchemy 2.0 (async) | RESTful API on `/api/v1`, OpenAPI docs at `/docs` |
+| **Database** | PostgreSQL (Railway) | UUID PKs, Alembic migrations, soft deletes |
+| **Object Storage** | Cloudflare R2 (S3-compatible) | EXIF-stripped, downscaled WebP/JPEG images |
+| **API Client** | `openapi-typescript` + `openapi-fetch` | Machine-generated types in `packages/api-client` |
+| **Auth** | Short-lived JWT + Rotating Refresh Tokens | `httpOnly`, `Secure`, `SameSite=Lax` cookies, double-submit CSRF |
+
+---
+
+## 📁 Repository Structure
+
+```text
+Matsalya/
+├── apps/
+│   ├── web/                     # Next.js 15 frontend (Public site + Admin panel)
+│   │   ├── app/
+│   │   │   ├── (public)/        # Public routes: /, /treatments, /success-stories, /facility, etc.
+│   │   │   ├── admin/           # Protected admin CMS: /admin/enquiries, /admin/treatments, etc.
+│   │   │   └── api/             # Next.js route handlers (/api/revalidate, /api/preview)
+│   │   ├── components/          # Design system & shared components (<EnquiryForm>, etc.)
+│   │   └── lib/                 # Fetch wrapper and client utilities
+│   │
+│   └── api/                     # FastAPI backend
+│       ├── app/
+│       │   ├── api/v1/          # Modular API routers (1 file per domain)
+│       │   ├── core/            # Config, security, database session, error handling
+│       │   ├── models/          # SQLAlchemy async models (1 file per entity)
+│       │   ├── schemas/         # Pydantic schemas (1 file per entity)
+│       │   ├── services/        # Business logic: publishing, emails, media, revalidation
+│       │   ├── cli.py           # CLI commands (create-admin, seed, retry-notifications)
+│       │   └── main.py          # FastAPI application entry point
+│       └── migrations/          # Alembic database migration scripts
+│
+├── packages/
+│   └── api-client/              # Auto-generated TypeScript API client (do not edit by hand)
+├── docs/
+│   └── ARCHITECTURE.md          # Architecture Document v5.0
+├── .github/workflows/           # CI/CD workflows (GitHub Actions)
+└── Makefile                     # Monorepo command runner
+```
+
+---
+
+## 🚀 Getting Started (Local Development)
+
+### 1. Prerequisites
+- **Node.js**: `v20.x` or higher & `npm`
+- **Python**: `3.11` or higher
+- **PostgreSQL**: Local instance or Railway PostgreSQL connection string
+- **Make**: (Optional, but recommended)
+
+---
+
+### 2. Environment Configuration
+
+#### A. Backend Setup (`apps/api/.env`)
+Create `apps/api/.env`:
+```env
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/matsalya
+JWT_SECRET=local-dev-jwt-secret-min-32-chars-long!
+COOKIE_DOMAIN=
+COOKIE_SECURE=false
+ALLOWED_ORIGINS=http://localhost:3000
+FRONTEND_URL=http://localhost:3000
+REVALIDATE_SECRET=local-revalidate-secret
+PREVIEW_SECRET=local-preview-secret
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+EMAIL_PROVIDER_KEY=mock-key
+EMAIL_FROM_ADDRESS=care@matsalya.local
+NOTIFY_EMAIL_TO=hospital-inbox@matsalya.local
+ENQUIRY_RETENTION_DAYS=365
+R2_ACCOUNT_ID=mock-id
+R2_ACCESS_KEY_ID=mock-key
+R2_SECRET_ACCESS_KEY=mock-secret
+R2_BUCKET_NAME=matsalya-media
+R2_PUBLIC_URL=https://media.matsalya.local
+```
+
+#### B. Frontend Setup (`apps/web/.env.local`)
+Create `apps/web/.env.local`:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+REVALIDATE_SECRET=local-revalidate-secret
+PREVIEW_SECRET=local-preview-secret
+```
+
+---
+
+### 3. Installation & Database Setup
+
+Using the root **`Makefile`**:
+
+```bash
+# 1. Install dependencies for both web and api
+make install
+
+# 2. Run initial database migrations
+make db-migrate
+
+# 3. Create the initial admin account
+make cli-admin
+
+# 4. (Optional) Populate database with realistic sample data
+make db-seed
+```
+
+*(If you don't use Make, see the [Manual Commands](#manual-commands) section below).*
+
+---
+
+### 4. Running the Development Servers
+
+Run the frontend and backend in separate terminal tabs:
+
+```bash
+# Terminal 1: Frontend (Next.js) -> http://localhost:3000
+make dev-web
+
+# Terminal 2: Backend (FastAPI)  -> http://localhost:8000 (Swagger docs at /docs)
+make dev-api
+```
+
+---
+
+## 🧰 Useful Make Commands
+
+| Command | Description |
+| :--- | :--- |
+| `make help` | Display all available commands |
+| `make install` | Install npm packages and Python dependencies |
+| `make dev-web` | Start Next.js development server (`localhost:3000`) |
+| `make dev-api` | Start FastAPI development server (`localhost:8000`) |
+| `make db-migrate` | Apply latest Alembic database migrations |
+| `make db-migration m="..."` | Generate a new auto-detected Alembic migration |
+| `make db-seed` | Populate database with sample development records |
+| `make cli-admin` | Interactive CLI to create the initial admin user |
+| `make test` | Run both Pytest and frontend tests |
+| `make lint` | Run linter across both backend and frontend |
+| `make format` | Automatically format codebases |
+| `make generate-client` | Extract OpenAPI schema from FastAPI and update TypeScript client |
+
+<details>
+<summary><b>Manual Commands (without Make)</b></summary>
+
+```bash
+# Web
+cd apps/web
+npm install
+npm run dev
+
+# API
+cd apps/api
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+
+# Generate API Client
+cd apps/api && python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > ../../packages/api-client/openapi.json
+cd ../../packages/api-client && npx openapi-typescript openapi.json -o src/schema.d.ts
+```
+</details>
+
+---
+
+## 👥 3-Person Team Ownership
+
+After the shared **Foundation Phase** (skeleton, DB base migration, auth shell, media pipeline, enquiry flow), features are divided end-to-end:
+
+| Developer | Public Pages | Admin Modules | Backend Models & APIs |
+| :--- | :--- | :--- | :--- |
+| **Person A** | `/book-appointment`<br>`/blog`, `/blog/[slug]`<br>`/` (Homepage - built last) | Enquiries Dashboard<br>Blog CMS<br>Site Settings & Users<br>Audit Log | `Enquiry`, `ConversionEvent`, `BlogPost`, `SiteSettings`, `User`, `RefreshToken`, `RateLimitBucket`, `AuditLog` |
+| **Person B** | `/treatments`, `/treatments/[slug]`<br>`/second-opinion`<br>`/faqs` | Treatments CMS<br>FAQs CMS<br>Site Stats CMS | `Treatment`, `FAQ`, `SiteStat` |
+| **Person C** | `/success-stories`, `/success-stories/[slug]`<br>`/success-rates`<br>`/about`, `/facility`<br>`/privacy-policy`, `/terms` | Stories CMS<br>Success Rates CMS<br>Static Pages CMS<br>Media Library | `SuccessStory`, `SuccessRate`, `Page`, `PageVersion`, `SlugRedirect`, `Media` |
+
+---
+
+## 🌿 Git & Collaboration Rules
+
+1. **1 Feature = 1 Branch = 1 Pull Request (PR):**
+   - Never combine multiple features into a single branch or PR.
+   - Branch naming convention: `feat/<feature-name>`, `fix/<bug-name>`, or `refactor/<target>`.
+   - Example: `git checkout -b feat/treatment-timeline-editor`.
+2. **Never edit `packages/api-client` manually:**
+   - Always update Pydantic models in `apps/api/app/schemas/` and run `make generate-client`.
+3. **Database Migrations:**
+   - Every pull request that modifies models in `apps/api/app/models/` must include a corresponding Alembic migration.
+   - Maintain a single linear migration history (no multiple heads).
+4. **Publishing Service:**
+   - All content models must use the shared publishing service (`apps/api/app/services/publishing.py`). Do not write custom ad-hoc publish routes.
+5. **Design System:**
+   - Use Tailwind design tokens and shared components (`components/ui/*`). No hardcoded raw hex colors in components.
+
+---
+
+## ☁️ Deployment Overview
+
+| App | Platform | Configuration |
+| :--- | :--- | :--- |
+| **Frontend (`apps/web`)** | **Vercel** | Set Root Directory to `apps/web`. Deploys to `www.yourdomain.com`. |
+| **Backend (`apps/api`)** | **Railway** | Set Root Directory to `apps/api`. Deploys to `api.yourdomain.com`. |
+| **Database** | **Railway PostgreSQL** | Managed Postgres with automated backups. |
+| **Storage** | **Cloudflare R2** | Zero-egress media bucket mapped to `media.yourdomain.com`. |
