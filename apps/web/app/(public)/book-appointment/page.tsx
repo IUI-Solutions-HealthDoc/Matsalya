@@ -1,14 +1,96 @@
-export default function Page() {
+import React from "react";
+import { EnquiryForm } from "@/components/enquiry-form";
+
+export const metadata = {
+  title: "Book Consultation & Contact | Matsalya IVF Hospital",
+  description:
+    "Request an in-person or virtual consultation with our clinical coordination team at Matsalya IVF Hospital in Noida.",
+};
+
+export default function BookAppointmentPage() {
   return (
-    <div className="container py-12">
-      <div className="rounded-lg border bg-card p-8 shadow-sm">
-        <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-3">
-          Assigned to: Person A
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Book Consultation / Contact Us</h1>
-        <p className="text-muted-foreground text-sm">
-          Placeholder ready for implementation.
-        </p>
+    <div className="py-16 md:py-24 bg-gradient-to-b from-blush/60 via-white to-sky/30">
+      <div className="container mx-auto max-w-[1120px] px-6">
+        <div className="max-w-2xl mx-auto text-center mb-12">
+          <span className="eyebrow block mb-2">Hospital Appointment</span>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-ink tracking-tight mb-4">
+            Book Your Consultation
+          </h1>
+          <p className="text-mutedInk text-base leading-relaxed">
+            Leave your contact details and preferred language below. Our hospital team will phone you to discuss suitable consultation slots and answer any initial questions.
+          </p>
+        </div>
+
+        <div className="mx-auto max-w-[960px] rounded-3xl bg-white border border-line shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          {/* Left Column: Hospital Contact Details */}
+          <div className="lg:col-span-5 bg-gradient-to-br from-blush-2 via-sky-2 to-blush p-8 sm:p-10 flex flex-col justify-between">
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-ink mb-1">Matsalya IVF Centre</h2>
+                <p className="text-xs text-mutedInk">Advanced Reproductive Medicine &amp; Embryology</p>
+              </div>
+
+              <div className="space-y-3 text-sm text-ink/90">
+                <div className="flex items-start gap-3">
+                  <span className="text-rose text-base">📍</span>
+                  <div>
+                    <span className="font-semibold block">Address</span>
+                    <span className="text-xs text-mutedInk leading-relaxed">
+                      24 Rosewood Avenue, Sector 18, Noida, Uttar Pradesh 201301
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="text-rose text-base">⏰</span>
+                  <div>
+                    <span className="font-semibold block">OPD Hours</span>
+                    <span className="text-xs text-mutedInk">
+                      Monday to Saturday: 9:00 AM – 6:00 PM<br />
+                      Sunday: Emergency embryology only
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="text-rose text-base">📞</span>
+                  <div>
+                    <span className="font-semibold block">Direct Telephone</span>
+                    <a href="tel:+919876543210" className="text-xs text-rose font-bold hover:underline">
+                      +91 98765 43210
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <span className="text-rose text-base">💬</span>
+                  <div>
+                    <span className="font-semibold block">WhatsApp Desk</span>
+                    <a
+                      href="https://wa.me/919876543210"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-rose font-bold hover:underline"
+                    >
+                      Chat with patient care coordinator
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-line/60">
+              <span className="block text-xs font-mono text-mutedInk">
+                ART Registration: ART-0000-2026
+              </span>
+            </div>
+          </div>
+
+          {/* Right Column: Appointment Form */}
+          <div className="lg:col-span-7 p-8 sm:p-10">
+            <EnquiryForm source="book-appointment" />
+          </div>
+        </div>
       </div>
     </div>
   );

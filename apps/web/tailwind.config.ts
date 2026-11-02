@@ -10,9 +10,9 @@ const config: Config = {
   theme: {
     container: {
       center: true,
-      padding: "2rem",
+      padding: "1.75rem",
       screens: {
-        "2xl": "1400px",
+        "2xl": "1120px",
       },
     },
     extend: {
@@ -42,6 +42,29 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // Matsalya Brand Tokens
+        rose: {
+          DEFAULT: "#8F3A62",
+          hover: "#7B3054",
+        },
+        wine: "#5A2140",
+        blush: {
+          DEFAULT: "#FCF1F5",
+          2: "#F6DCE6",
+        },
+        sky: {
+          DEFAULT: "#EEF5FA",
+          2: "#D9E9F4",
+          ink: "#3F6F95",
+        },
+        ink: "#2B2128",
+        mutedInk: "#6B5D66",
+        line: "#EADDE4",
+        gold: "#E8B04A",
+      },
+      fontFamily: {
+        sans: ["var(--font-ibm-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-ibm-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -54,4 +77,3 @@ const config: Config = {
 };
 
 export default config;
-

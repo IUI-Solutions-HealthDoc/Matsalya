@@ -1,46 +1,93 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
+    --font-ibm-sans: 'IBM Plex Sans', system-ui, sans-serif;
+    --font-ibm-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 322 13% 15%; /* #2B2128 */
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 322 13% 15%;
 
-    /* Dignified, calming healthcare teal/emerald */
-    --primary: 168 80% 28%;
-    --primary-foreground: 210 40% 98%;
+    /* Matsalya Rose: #8F3A62 */
+    --primary: 331 42% 39%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    /* Matsalya Sky: #EEF5FA */
+    --secondary: 205 45% 96%;
+    --secondary-foreground: 206 41% 42%; /* #3F6F95 */
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    /* Matsalya Blush: #F6DCE6 */
+    --muted: 334 60% 92%;
+    --muted-foreground: 326 7% 39%; /* #6B5D66 */
 
-    --accent: 168 60% 92%;
-    --accent-foreground: 168 80% 20%;
+    /* Matsalya Light Blush: #FCF1F5 */
+    --accent: 333 64% 97%;
+    --accent-foreground: 331 42% 39%;
 
     --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 168 80% 28%;
+    /* #EADDE4 */
+    --border: 327 22% 89%;
+    --input: 327 22% 89%;
+    --ring: 331 42% 39%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
+
+    --rose: #8F3A62;
+    --rose-h: #7B3054;
+    --wine: #5A2140;
+    --blush: #FCF1F5;
+    --blush2: #F6DCE6;
+    --sky: #EEF5FA;
+    --sky2: #D9E9F4;
+    --skyink: #3F6F95;
+    --ink: #2B2128;
+    --muted-c: #6B5D66;
+    --line: #EADDE4;
+    --gold: #E8B04A;
   }
 }
 
 @layer base {
   * {
     @apply border-border;
+    box-sizing: border-box;
+  }
+  html {
+    scroll-behavior: smooth;
   }
   body {
-    @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    @apply bg-background text-foreground font-sans;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
+/* Custom template utility styles */
+.eyebrow {
+  font-family: var(--font-ibm-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rose);
+}
+
+.hero-radial {
+  background: radial-gradient(60% 70% at 15% 20%, var(--blush2) 0, transparent 70%),
+              radial-gradient(55% 70% at 90% 30%, var(--sky2) 0, transparent 70%),
+              linear-gradient(180deg, #fff, var(--blush));
+}
+
+@keyframes pop {
+  0% { transform: scale(0.96); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
