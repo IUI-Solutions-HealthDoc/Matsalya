@@ -30,9 +30,6 @@ export default function PublicLayout({
             <Link href="/success-stories" className="hover:text-rose transition-colors">
               Stories
             </Link>
-            <Link href="/success-rates" className="hover:text-rose transition-colors">
-              Success Rates
-            </Link>
             <Link href="/facility" className="hover:text-rose transition-colors">
               Facility
             </Link>
@@ -45,6 +42,9 @@ export default function PublicLayout({
             <Link href="/blog" className="hover:text-rose transition-colors">
               Blog
             </Link>
+            <Link href="/contact" className="hover:text-rose transition-colors">
+              Contact
+            </Link>
           </div>
 
           {/* Right Action CTA & Phone */}
@@ -56,7 +56,7 @@ export default function PublicLayout({
               +91 98765 43210
             </a>
             <Link
-              href="/book-appointment"
+              href="/contact"
               className="rounded-full bg-rose px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-rose-hover transition-colors"
             >
               Book Consultation
@@ -82,7 +82,7 @@ export default function PublicLayout({
               </div>
               <p className="text-sm leading-relaxed text-[#D9B3C6]">
                 24 Rosewood Avenue, Sector 18, Noida 201301<br />
-                OPD: Monday to Saturday, 9:00 AM – 6:00 PM<br />
+                OPD: Monday to Saturday, 9:00 AM – 6:00 PM (IST)<br />
                 care@matsalya.com • +91 98765 43210<br />
                 <span className="inline-block mt-2 font-mono text-xs text-white/90">
                   ART Registration No: ART-0000-2026
@@ -94,7 +94,7 @@ export default function PublicLayout({
             <div>
               <h4 className="font-bold text-sm text-white mb-3">Treatments</h4>
               <ul className="space-y-2 text-sm text-[#D9B3C6]">
-                <li><Link href="/treatments" className="hover:text-white transition-colors">IVF & ICSI</Link></li>
+                <li><Link href="/treatments" className="hover:text-white transition-colors">IVF &amp; ICSI</Link></li>
                 <li><Link href="/treatments" className="hover:text-white transition-colors">IUI Treatment</Link></li>
                 <li><Link href="/treatments" className="hover:text-white transition-colors">Fertility Evaluation</Link></li>
                 <li><Link href="/second-opinion" className="hover:text-white transition-colors">Second Opinion Case Review</Link></li>
@@ -106,19 +106,19 @@ export default function PublicLayout({
               <h4 className="font-bold text-sm text-white mb-3">About Matsalya</h4>
               <ul className="space-y-2 text-sm text-[#D9B3C6]">
                 <li><Link href="/about" className="hover:text-white transition-colors">Our Ethical Philosophy</Link></li>
-                <li><Link href="/facility" className="hover:text-white transition-colors">Embryology Lab & Cleanrooms</Link></li>
+                <li><Link href="/facility" className="hover:text-white transition-colors">Embryology Lab &amp; Cleanrooms</Link></li>
                 <li><Link href="/success-stories" className="hover:text-white transition-colors">Patient Stories</Link></li>
-                <li><Link href="/success-rates" className="hover:text-white transition-colors">Verified Success Rates</Link></li>
                 <li><Link href="/blog" className="hover:text-white transition-colors">Fertility Education Blog</Link></li>
+                <li><Link href="/contact" className="hover:text-white transition-colors">Clinic Contact &amp; Hours</Link></li>
               </ul>
             </div>
 
             {/* Legal & Portals */}
             <div>
-              <h4 className="font-bold text-sm text-white mb-3">Support & Legal</h4>
+              <h4 className="font-bold text-sm text-white mb-3">Support &amp; Legal</h4>
               <ul className="space-y-2 text-sm text-[#D9B3C6]">
                 <li><Link href="/faqs" className="hover:text-white transition-colors">Frequently Asked Questions</Link></li>
-                <li><Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy & Data Policy</Link></li>
+                <li><Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy &amp; Data Policy</Link></li>
                 <li><Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link></li>
                 <li><Link href="/admin/login" className="hover:text-white opacity-80 transition-colors">Staff Login Portal</Link></li>
               </ul>
@@ -133,22 +133,20 @@ export default function PublicLayout({
         </div>
       </footer>
 
-      {/* Sticky Mobile Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 flex h-14 border-t border-line bg-white md:hidden">
+      {/* Sticky Mobile Action Bar (Call-focused per v5.0 architecture) */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 flex h-14 border-t border-line bg-white shadow-lg md:hidden">
         <a
           href="tel:+919876543210"
-          className="flex flex-1 items-center justify-center font-bold text-sm border-r border-line text-rose"
+          className="flex flex-1 items-center justify-center font-bold text-sm text-rose border-r border-line hover:bg-blush transition-colors"
         >
-          📞 Call Hospital
+          📞 Call +91 98765 43210
         </a>
-        <a
-          href="https://wa.me/919876543210"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex flex-1 items-center justify-center font-bold text-sm bg-rose text-white"
+        <Link
+          href="/contact"
+          className="flex flex-1 items-center justify-center font-bold text-sm bg-rose text-white hover:bg-rose-hover transition-colors"
         >
-          💬 WhatsApp
-        </a>
+          Book Consultation
+        </Link>
       </div>
     </div>
   );

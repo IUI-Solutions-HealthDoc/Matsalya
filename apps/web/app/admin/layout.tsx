@@ -3,18 +3,15 @@ import React from "react";
 
 const navigationItems = [
   { name: "Dashboard", href: "/admin", icon: "📊" },
-  { name: "Inquiries", href: "/admin/enquiries", icon: "📥" },
-  { name: "Treatments", href: "/admin/treatments", icon: "🔬" },
-  { name: "Patient Stories", href: "/admin/stories", icon: "🌟" },
-  { name: "Success Rates", href: "/admin/success-rates", icon: "📈" },
+  { name: "Inquiries", href: "/admin/enquiries", icon: "📬" },
+  { name: "Treatments", href: "/admin/treatments", icon: "🩺" },
+  { name: "Patient Stories", href: "/admin/stories", icon: "🤍" },
   { name: "Blog Posts", href: "/admin/blog", icon: "📝" },
   { name: "FAQs", href: "/admin/faqs", icon: "❓" },
   { name: "Static Pages", href: "/admin/pages", icon: "📄" },
   { name: "Media Library", href: "/admin/media", icon: "🖼️" },
-  { name: "Site Stats", href: "/admin/stats", icon: "🔢" },
+  { name: "Site Stats", href: "/admin/stats", icon: "📈" },
   { name: "Site Settings", href: "/admin/settings", icon: "⚙️" },
-  { name: "Users", href: "/admin/users", icon: "👥" },
-  { name: "Audit Log", href: "/admin/audit-log", icon: "🛡️" },
 ];
 
 export default function AdminLayout({
@@ -29,7 +26,7 @@ export default function AdminLayout({
         <div>
           <div className="mb-6 px-3 py-2">
             <h2 className="text-lg font-bold text-primary">Matsalya Admin</h2>
-            <p className="text-xs text-muted-foreground">Hospital Management Portal</p>
+            <p className="text-xs text-muted-foreground">Hospital Management Portal (v5.0)</p>
           </div>
           <nav className="space-y-1">
             {navigationItems.map((item) => (
@@ -67,4 +64,3 @@ export default function AdminLayout({
     </div>
   );
 }
-

@@ -7,4 +7,3 @@ router = APIRouter()
 async def health_check():
     """Health check endpoint for Railway and uptime monitors."""
     return {"status": "ok", "service": "matsalya-api"}
-

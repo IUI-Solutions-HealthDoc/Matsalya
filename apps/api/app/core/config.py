@@ -1,14 +1,9 @@
-from typing import List, Union
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # Database
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/matsalya"
@@ -25,7 +20,7 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False
 
     # CORS & Frontend URLs
-    ALLOWED_ORIGINS: Union[List[str], str] = "http://localhost:3000"
+    ALLOWED_ORIGINS: list[str] | str = "http://localhost:3000"
     FRONTEND_URL: str = "http://localhost:3000"
 
     # Next.js ISR & Preview secrets
@@ -38,6 +33,7 @@ class Settings(BaseSettings):
     # Email notifications
     EMAIL_PROVIDER_KEY: str = "mock-email-key"
     EMAIL_FROM_ADDRESS: str = "care@matsalya.com"
+    AUTO_REPLY_FROM: str = "care@matsalya.com"
     NOTIFY_EMAIL_TO: str = "hospital-inbox@matsalya.com"
 
     # Data Retention
@@ -56,7 +52,7 @@ class Settings(BaseSettings):
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
-    def assemble_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
+    def assemble_cors_origins(cls, v: str | list[str]) -> list[str]:
         if isinstance(v, str) and not v.startswith("["):
             return [i.strip() for i in v.split(",") if i.strip()]
         elif isinstance(v, list):
@@ -65,4 +61,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-

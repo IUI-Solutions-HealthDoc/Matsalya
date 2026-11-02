@@ -19,25 +19,24 @@ async def retry_notifications():
     print("Notification retry job ready for implementation.")
 
 
-async def publish_scheduled():
-    print("Executing: publish-scheduled...")
-    print("Scheduled publishing job ready for implementation.")
-
-
 async def purge_expired_enquiries():
     print("Executing: purge-expired-enquiries...")
-    print("Enquiry anonymization job ready for implementation.")
+    # Daily retention job: anonymizes expired enquiries, purges expired RefreshTokens and RateLimitBuckets
+    print("Enquiry anonymization & token purge job ready for implementation.")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Matsalya IVF Hospital CLI Tools")
+    parser = argparse.ArgumentParser(description="Matsalya IVF Hospital CLI Tools (v5.0)")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     subparsers.add_parser("create-admin", help="Create the initial admin user")
     subparsers.add_parser("reset-password", help="Reset an administrator password")
-    subparsers.add_parser("retry-notifications", help="Retry failed email notifications")
-    subparsers.add_parser("publish-scheduled", help="Publish content items scheduled for now")
-    subparsers.add_parser("purge-expired-enquiries", help="Anonymize closed and spam enquiries")
+    subparsers.add_parser(
+        "retry-notifications", help="Retry failed email notifications (run every 5 min)"
+    )
+    subparsers.add_parser(
+        "purge-expired-enquiries", help="Anonymize expired enquiries and purge stale tokens (daily)"
+    )
 
     args = parser.parse_args()
 
@@ -45,7 +44,6 @@ def main():
         "create-admin": create_admin,
         "reset-password": reset_password,
         "retry-notifications": retry_notifications,
-        "publish-scheduled": publish_scheduled,
         "purge-expired-enquiries": purge_expired_enquiries,
     }
 
@@ -58,4 +56,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
