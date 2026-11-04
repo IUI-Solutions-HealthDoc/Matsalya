@@ -47,7 +47,12 @@ const config: Config = {
           DEFAULT: "#8F3A62",
           hover: "#7B3054",
         },
-        wine: "#5A2140",
+        wine: {
+          DEFAULT: "#5A2140",
+          line: "#7D3F5E", // dividers on wine backgrounds
+          text: "#F0D3E0", // body text on wine backgrounds
+          muted: "#D9B3C6", // secondary text on wine backgrounds
+        },
         blush: {
           DEFAULT: "#FCF1F5",
           2: "#F6DCE6",
