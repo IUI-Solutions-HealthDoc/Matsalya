@@ -60,11 +60,29 @@ Matsalya/
 - **Node.js**: `v20.x` or higher & `npm`
 - **Python**: `3.11` or higher
 - **PostgreSQL**: Local instance or Railway PostgreSQL connection string
+- **Docker & Docker Compose**: For local MinIO object storage (emulates Cloudflare R2 without cloud credentials)
 - **Make**: (Optional, but recommended)
 
 ---
 
-### 2. Environment Configuration
+### 2. Local Media Storage (Docker MinIO)
+
+You do **not** need actual Cloudflare R2 credentials for local development. We emulate R2 locally using **MinIO**, which is 100% S3-compatible:
+
+```bash
+# Start MinIO server and auto-create the bucket
+make docker-up
+# Or: docker compose up -d
+```
+
+- **MinIO S3 API**: `http://localhost:9000` (used by FastAPI)
+- **MinIO Web Console**: `http://localhost:9001` (browse buckets and view uploaded media)
+  - **Username**: `minioadmin`
+  - **Password**: `minioadmin`
+
+---
+
+### 3. Environment Configuration
 
 #### A. Backend Setup (`apps/api/.env`)
 Create `apps/api/.env`:
@@ -82,12 +100,17 @@ EMAIL_PROVIDER_KEY=mock-key
 EMAIL_FROM_ADDRESS=care@matsalya.local
 NOTIFY_EMAIL_TO=hospital-inbox@matsalya.local
 ENQUIRY_RETENTION_DAYS=365
-R2_ACCOUNT_ID=mock-id
-R2_ACCESS_KEY_ID=mock-key
-R2_SECRET_ACCESS_KEY=mock-secret
+
+# Media Storage: Local Docker MinIO (100% S3-compatible with Cloudflare R2)
+S3_ENDPOINT_URL=http://localhost:9000
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=minioadmin
+R2_SECRET_ACCESS_KEY=minioadmin
 R2_BUCKET_NAME=matsalya-media
-R2_PUBLIC_URL=https://media.matsalya.local
+R2_PUBLIC_URL=http://localhost:9000/matsalya-media
 ```
+
+> **Note for Staging/Production:** To switch to real Cloudflare R2, simply set `S3_ENDPOINT_URL=` (leave blank) and provide your Cloudflare `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_PUBLIC_URL`. Zero code changes required!
 
 #### B. Frontend Setup (`apps/web/.env.local`)
 Create `apps/web/.env.local`:

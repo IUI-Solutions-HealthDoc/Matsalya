@@ -1,17 +1,29 @@
 import Link from "next/link";
 import React from "react";
+import {
+  LayoutDashboard,
+  Inbox,
+  Stethoscope,
+  HeartHandshake,
+  BookOpen,
+  HelpCircle,
+  FileText,
+  Image as ImageIcon,
+  BarChart3,
+  Settings,
+} from "lucide-react";
 
 const navigationItems = [
-  { name: "Dashboard", href: "/admin", icon: "📊" },
-  { name: "Inquiries", href: "/admin/enquiries", icon: "📬" },
-  { name: "Treatments", href: "/admin/treatments", icon: "🩺" },
-  { name: "Patient Stories", href: "/admin/stories", icon: "🤍" },
-  { name: "Blog Posts", href: "/admin/blog", icon: "📝" },
-  { name: "FAQs", href: "/admin/faqs", icon: "❓" },
-  { name: "Static Pages", href: "/admin/pages", icon: "📄" },
-  { name: "Media Library", href: "/admin/media", icon: "🖼️" },
-  { name: "Site Stats", href: "/admin/stats", icon: "📈" },
-  { name: "Site Settings", href: "/admin/settings", icon: "⚙️" },
+  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Inquiries", href: "/admin/enquiries", icon: Inbox },
+  { name: "Treatments", href: "/admin/treatments", icon: Stethoscope },
+  { name: "Patient Stories", href: "/admin/stories", icon: HeartHandshake },
+  { name: "Blog Posts", href: "/admin/blog", icon: BookOpen },
+  { name: "FAQs", href: "/admin/faqs", icon: HelpCircle },
+  { name: "Static Pages", href: "/admin/pages", icon: FileText },
+  { name: "Media Library", href: "/admin/media", icon: ImageIcon },
+  { name: "Site Stats", href: "/admin/stats", icon: BarChart3 },
+  { name: "Site Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export default function AdminLayout({
@@ -29,16 +41,19 @@ export default function AdminLayout({
             <p className="text-xs text-muted-foreground">Hospital Management Portal (v5.0)</p>
           </div>
           <nav className="space-y-1">
-            {navigationItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                <span>{item.icon}</span>
-                <span>{item.name}</span>
-              </Link>
-            ))}
+            {navigationItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors group"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })}
           </nav>
         </div>
 

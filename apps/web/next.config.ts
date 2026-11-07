@@ -4,6 +4,20 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
     remotePatterns: [
+      // Local MinIO object storage (Docker)
+      {
+        protocol: "http",
+        hostname: "localhost",
+        port: "9000",
+        pathname: "/matsalya-media/**",
+      },
+      {
+        protocol: "http",
+        hostname: "127.0.0.1",
+        port: "9000",
+        pathname: "/matsalya-media/**",
+      },
+      // Cloudflare R2 Production & Staging
       {
         protocol: "https",
         hostname: "media.matsalya.com",

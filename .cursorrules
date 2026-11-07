@@ -1,0 +1,10 @@
+You are working on the Matsalya IVF Hospital repository.
+
+Before writing or editing code:
+1. Read and strictly follow docs/AGENT.md and docs/ARCHITECTURE.md.
+2. Always write comprehensive automated tests in apps/api/tests/ using pytest.
+3. Enforce security checks: binary magic bytes verification on uploads, EXIF stripping, filename sanitization, DoS size capping, and decompression bomb protection.
+4. Never delete from S3 before the database transaction commits; handle IntegrityError with HTTP 409 Conflict.
+5. Ensure Python code adheres to ruff standards (ruff check . and ruff format .).
+6. Never hand-edit packages/api-client; regenerate via `make generate-client`.
+

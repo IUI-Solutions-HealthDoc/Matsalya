@@ -1,0 +1,80 @@
+# ==============================================================================
+# Docker Compose for Local Development
+# Matsalya IVF Hospital Website
+# ==============================================================================
+# This setup emulates Cloudflare R2 object storage locally using MinIO.
+# MinIO is 100% S3-compatible, allowing the backend to use the exact same
+# AWS S3 / aioboto3 SDK in development as it does with Cloudflare R2 in production.
+#
+# QUICK START FOR TEAMMATES:
+# 1. Ensure Docker Desktop is installed and running on your machine.
+# 2. Start MinIO and auto-initialize the bucket:
+#      docker compose up -d
+# 3. Access MinIO Web Console (S3 storage UI):
+#      URL:      http://localhost:9001
+#      Username: minioadmin
+#      Password: minioadmin
+# 4. S3 API endpoint for backend:
+#      http://localhost:9000
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # MinIO Object Storage (Cloudflare R2 local drop-in replacement)
+  # ----------------------------------------------------------------------------
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: matsalya-minio
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"   # S3 API endpoint (bound to localhost for security)
+      - "127.0.0.1:9001:9001"   # MinIO Web Console UI (bound to localhost for security)
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "/usr/bin/mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # MinIO Provisioner (Runs once to auto-create bucket and set public read policy)
+  # ----------------------------------------------------------------------------
+  minio-init:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: matsalya-minio-init
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "until /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done; /usr/bin/mc mb --ignore-existing local/matsalya-media; /usr/bin/mc anonymous set download local/matsalya-media; echo 'MinIO storage initialized successfully!'; exit 0"
+
+
+  # ----------------------------------------------------------------------------
+  # Optional: Local PostgreSQL (uncomment if you do not run Postgres natively)
+  # ----------------------------------------------------------------------------
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: matsalya-postgres
+  #   restart: unless-stopped
+  #   ports:
+  #     - "5432:5432"
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: root
+  #     POSTGRES_DB: matsalya
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  minio_data:
+    name: matsalya_minio_data
+  # postgres_data:
+  #   name: matsalya_postgres_data
+
