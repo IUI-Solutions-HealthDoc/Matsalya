@@ -475,11 +475,44 @@ Phase 1 English-only. Use `next-intl` for UI strings from day one. Keep slugs lo
 
 **Tags:** `treatments`, `treatment:{slug}`, `faqs`, `blog`, `blog:{slug}`, `stories`, `stats`, `settings`, `pages`, `page:{slug}`, `home`.
 
-### 9.3 Media
-- Upload via FastAPI → validate, strip EXIF, cap size → R2.
-- Single images = Media FK; galleries / facility = MediaAttachment rows.
-- Deletion blocked while referenced.
-- Videos = YouTube/Vimeo embeds only.
+### 9.3 Media Architecture & MediaPicker
+
+Matsalya adopts a **hybrid media architecture** balancing centralized asset governance with frictionless page-level authoring:
+
+1. **Central Media Hub (`/admin/media`) — Storage Governance & Warehouse:**
+   - Dedicated administrative dashboard to view all hospital assets across treatments, stories, facility galleries, and pages.
+   - Provides global search by filename and alt text, kind filtering (`image` vs `document`), and pagination.
+   - **Audit & Compliance:** Review image dimensions, verify accessibility alt text, and inspect asset details.
+   - **Referential Integrity & Safe Deletion:** Deletion is centralized here. The backend verifies foreign key constraints against `Treatment.featured_media_id`, `SuccessStory.featured_media_id`, and `MediaAttachment` rows. If referenced, deletion is blocked with `HTTP 409 Conflict`. When unreferenced, the database row is deleted first, and the file is purged from Cloudflare R2 / MinIO only after the database transaction successfully commits.
+
+2. **Contextual Page-Wise Interaction (`MediaPicker` Component):**
+   - Implemented in `apps/web/components/media/media-picker.tsx` (re-exported via `@/components/media-picker`).
+   - Reused across all admin authoring forms:
+     - **Treatments:** Select or upload `featured_media_id`.
+     - **Success Stories:** Select or upload patient/family `featured_media_id`.
+     - **Static Pages / Facility:** Attach multi-image gallery photos (`MediaAttachment` records with ordering and category).
+     - **Site Settings:** Select hospital logo, favicon, and accreditation badges.
+   - **Dual-Tab Modal Workflow (Zero Context Switching):**
+     - **Tab 1: Existing Library:** Filter by asset kind (`image` or `document`), search existing assets, and click "Attach Selected". Deletion is disabled in picker mode for referential safety.
+     - **Tab 2: Upload New:** Drag-and-drop file upload zone with live preview and mandatory accessibility alt-text input. Clicking **"Upload & Attach"** processes the upload, stores the file in S3/R2, registers the database record, and immediately attaches it to the current form in a single action without navigating away from the page.
+
+3. **Local Detach vs. Global Delete Lifecycle:**
+   - **Local Detach (Page-Level Action):**
+     - When editing a Treatment, Story, or Page, clicking "Remove Image" / "Detach" **only breaks the link on that specific page** (e.g. setting `featured_media_id = null` or removing the specific `MediaAttachment` join row).
+     - **No global deletion occurs:** The image remains safe in the Media Library and in S3/MinIO for other pages to use.
+     - Content editors cannot accidentally delete shared assets while working on a page form.
+   - **Global Delete (Gallery-Level Action):**
+     - Global deletion is exclusively executed from the central Media Hub (`/admin/media` -> `DELETE /api/v1/media/{id}`).
+     - **Strict Condition:** The asset must **not be actively used on any page** (`reference_count == 0`).
+     - **Conflict Protection:** If the image is currently referenced anywhere (`Treatment.featured_media_id`, `SuccessStory.featured_media_id`, or `MediaAttachment`), the API strictly returns `HTTP 409 Conflict` and blocks deletion.
+     - **Workflow to permanently purge an image:** The admin must first manually remove/detach the image from the specific pages using it. Once all references are cleared, the asset can be permanently deleted from `/admin/media`.
+
+4. **Security, Privacy & Validation Pipeline:**
+   - **Binary Magic Bytes:** Explicitly validates binary headers (`\xff\xd8\xff` for JPEG, `\x89PNG` for PNG, `RIFF...WEBP` for WebP, `%PDF-` for PDF) to reject spoofed files.
+   - **EXIF Sanitization:** Strips all EXIF metadata (GPS coordinates, camera serials, timestamps) via Pillow before storage to protect patient and clinic privacy.
+   - **DoS & Decompression Bomb Protection:** Enforces a 10MB chunked stream cap, limits Pillow to 50 megapixels (`Image.MAX_IMAGE_PIXELS = 50_000_000`), and proportionally downscales images exceeding 2560px.
+   - **Self-Healing Local Development:** Automatically checks and provisions the MinIO bucket on API startup and auto-recovers from `NoSuchBucket` errors during local development.
+   - **Videos:** Stored as YouTube or Vimeo embeds only (`video_url`); no direct video file uploads.
 
 ### 9.4 Draft preview
 - Admin Preview button → short-lived token → Next.js Draft Mode → FastAPI merges `pending_changes` for that request → `noindex`.

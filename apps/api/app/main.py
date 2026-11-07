@@ -5,11 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
+from app.services.media import media_service
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup tasks (e.g. check DB connection, log startup)
+    # Startup tasks: ensure storage bucket exists in development
+    await media_service.ensure_bucket_exists()
     yield
     # Shutdown tasks (e.g. close connection pools)
 

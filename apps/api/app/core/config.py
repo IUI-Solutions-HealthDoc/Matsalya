@@ -39,12 +39,40 @@ class Settings(BaseSettings):
     # Data Retention
     ENQUIRY_RETENTION_DAYS: int = 365
 
-    # Cloudflare R2 Media Storage
+    # Cloudflare R2 / S3-compatible Object Storage (Local MinIO or Cloudflare R2)
+    # When running locally with Docker MinIO:
+    #   S3_ENDPOINT_URL="http://localhost:9000"
+    #   R2_ACCESS_KEY_ID="minioadmin"
+    #   R2_SECRET_ACCESS_KEY="minioadmin"
+    #   R2_BUCKET_NAME="matsalya-media"
+    #   R2_PUBLIC_URL="http://localhost:9000/matsalya-media"
+    # When running with Cloudflare R2 in Staging / Production:
+    #   S3_ENDPOINT_URL="" (or omitted)
+    #   R2_ACCOUNT_ID="<your-cloudflare-account-id>"
+    #   R2_ACCESS_KEY_ID="<your-r2-access-key-id>"
+    #   R2_SECRET_ACCESS_KEY="<your-r2-secret-access-key>"
+    #   R2_BUCKET_NAME="matsalya-media-prod"
+    #   R2_PUBLIC_URL="https://media.matsalya.com"
+    S3_ENDPOINT_URL: str | None = None
     R2_ACCOUNT_ID: str = ""
-    R2_ACCESS_KEY_ID: str = ""
-    R2_SECRET_ACCESS_KEY: str = ""
-    R2_BUCKET_NAME: str = "matsalya-media-dev"
-    R2_PUBLIC_URL: str = "https://media.matsalya.local"
+    R2_ACCESS_KEY_ID: str = "minioadmin"
+    R2_SECRET_ACCESS_KEY: str = "minioadmin"
+    R2_BUCKET_NAME: str = "matsalya-media"
+    R2_PUBLIC_URL: str = "http://localhost:9000/matsalya-media"
+
+    @property
+    def s3_endpoint(self) -> str:
+        """
+        Dynamically resolves the S3 endpoint URL.
+        Returns S3_ENDPOINT_URL if set (e.g. MinIO in Docker),
+        otherwise resolves Cloudflare R2 endpoint if R2_ACCOUNT_ID is provided,
+        or defaults to local MinIO endpoint (http://localhost:9000).
+        """
+        if self.S3_ENDPOINT_URL and self.S3_ENDPOINT_URL.strip():
+            return self.S3_ENDPOINT_URL.strip()
+        if self.R2_ACCOUNT_ID and self.R2_ACCOUNT_ID.strip():
+            return f"https://{self.R2_ACCOUNT_ID.strip()}.r2.cloudflarestorage.com"
+        return "http://localhost:9000"
 
     # Observability
     SENTRY_DSN: str = ""

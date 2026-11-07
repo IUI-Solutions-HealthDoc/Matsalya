@@ -1,8 +1,17 @@
-.PHONY: help install dev dev-web dev-api db-migrate db-migration db-seed test lint format generate-client clean
+.PHONY: help install dev dev-web dev-api db-migrate db-migration db-seed test lint format generate-client clean docker-up docker-down docker-logs
 
 help: ## Show this help menu
 	@echo "Available commands:"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+docker-up: ## Start MinIO local object storage (emulates Cloudflare R2)
+	docker compose up -d
+
+docker-down: ## Stop local Docker services
+	docker compose down
+
+docker-logs: ## View logs from Docker services
+	docker compose logs -f
 
 install: ## Install dependencies for both frontend and backend
 	cd apps/web && npm install
