@@ -1,5 +1,6 @@
 import React from "react";
 import { EnquiryForm } from "@/components/enquiry-form";
+import { MapPin, Clock, Phone, Mail, Compass } from "lucide-react";
 
 export const metadata = {
   title: "Book Your Consultation & Contact | Matsalya IVF Hospital",
@@ -30,9 +31,11 @@ export default function ContactPage() {
                 <p className="text-xs text-mutedInk">Advanced Reproductive Medicine &amp; Embryology</p>
               </div>
 
-              <div className="space-y-4 text-sm text-ink/90">
-                <div className="flex items-start gap-3">
-                  <span className="text-rose text-base">📍</span>
+              <div className="space-y-5 text-sm text-ink/90">
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 rounded-full bg-white/70 flex items-center justify-center shrink-0 shadow-xs border border-line/40">
+                    <MapPin className="h-4 w-4 text-rose" />
+                  </div>
                   <div>
                     <span className="font-semibold block">Address</span>
                     <span className="text-xs text-mutedInk leading-relaxed">
@@ -41,8 +44,10 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <span className="text-rose text-base">⏰</span>
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 rounded-full bg-white/70 flex items-center justify-center shrink-0 shadow-xs border border-line/40">
+                    <Clock className="h-4 w-4 text-rose" />
+                  </div>
                   <div>
                     <span className="font-semibold block">OPD Hours</span>
                     <span className="text-xs text-mutedInk">
@@ -52,8 +57,10 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <span className="text-rose text-base">📞</span>
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 rounded-full bg-white/70 flex items-center justify-center shrink-0 shadow-xs border border-line/40">
+                    <Phone className="h-4 w-4 text-rose" />
+                  </div>
                   <div>
                     <span className="font-semibold block">Direct Telephone</span>
                     <a href="tel:+919876543210" className="text-xs text-rose font-bold hover:underline">
@@ -62,8 +69,10 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <span className="text-rose text-base">✉️</span>
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 rounded-full bg-white/70 flex items-center justify-center shrink-0 shadow-xs border border-line/40">
+                    <Mail className="h-4 w-4 text-rose" />
+                  </div>
                   <div>
                     <span className="font-semibold block">Clinical Email</span>
                     <a href="mailto:care@matsalya.com" className="text-xs text-rose font-bold hover:underline">
@@ -72,8 +81,10 @@ export default function ContactPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <span className="text-rose text-base">🗺️</span>
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 rounded-full bg-white/70 flex items-center justify-center shrink-0 shadow-xs border border-line/40">
+                    <Compass className="h-4 w-4 text-rose" />
+                  </div>
                   <div>
                     <span className="font-semibold block">Location &amp; Access</span>
                     <span className="text-xs text-mutedInk leading-relaxed">

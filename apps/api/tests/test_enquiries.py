@@ -1,0 +1,378 @@
+import uuid
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.database import get_db
+from app.main import app
+from app.models.enquiry import Enquiry
+from app.models.rate_limit_bucket import RateLimitBucket
+from app.services.notifications import NotificationService, notification_service
+
+
+# ------------------------------------------------------------------------------
+# Fixtures and Helpers
+# ------------------------------------------------------------------------------
+def make_test_enquiry(**kwargs) -> Enquiry:
+    now = datetime.now(UTC)
+    defaults = {
+        "id": uuid.uuid4(),
+        "type": "appointment_request",
+        "name": "Priya Sharma",
+        "phone": "+91 98765 43210",
+        "email": "priya.sharma@example.com",
+        "preferred_language": "Hindi",
+        "message": "Looking for IVF consultation after 3 years of trying.",
+        "status": "new",
+        "notes": None,
+        "source": "website",
+        "source_page": "contact",
+        "treatment_id": None,
+        "utm": None,
+        "consent_given_at": now,
+        "consent_policy_version": 1,
+        "notified_at": None,
+        "notification_status": "pending",
+        "notification_attempts": 0,
+        "last_notification_error": None,
+        "auto_reply_sent_at": None,
+        "anonymized_at": None,
+        "created_at": now,
+        "updated_at": now,
+    }
+    defaults.update(kwargs)
+    return Enquiry(**defaults)
+
+
+# ------------------------------------------------------------------------------
+# 1. Public Submission & Validation Tests
+# ------------------------------------------------------------------------------
+
+
+def test_submit_enquiry_success():
+    """Verify successful consultation request submission returns 201 and enveloped data."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    # Rate limit check mock (no existing bucket)
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = {
+        "type": "appointment_request",
+        "name": "Ananya Verma",
+        "phone": "+91 98111 22233",
+        "email": "ananya@example.com",
+        "preferred_language": "English",
+        "message": "Interested in blastocyst culture details.",
+        "source_page": "treatments/ivf",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+        "consent_policy_version": 1,
+    }
+
+    with patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock):
+        response = client.post("/api/v1/enquiries", json=payload)
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    data = response.json()["data"]
+    assert data["name"] == "Ananya Verma"
+    assert data["email"] == "ananya@example.com"
+    assert data["status"] == "new"
+    assert data["consent_policy_version"] == 1
+
+
+def test_submit_enquiry_success_without_email():
+    """Verify phone-only consultation requests succeed with 201 when email is omitted."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = {
+        "name": "Kavita Rao",
+        "phone": "+91 99887 76655",
+        "preferred_language": "Hindi",
+        "message": "Please phone me regarding consultation slots.",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+        "consent_policy_version": 1,
+    }
+
+    with patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock):
+        response = client.post("/api/v1/enquiries", json=payload)
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    data = response.json()["data"]
+    assert data["name"] == "Kavita Rao"
+    assert data["phone"] == "+91 99887 76655"
+    assert data["email"] == ""
+    assert data["status"] == "new"
+
+
+def test_submit_enquiry_validation_invalid_phone():
+    """Verify phone numbers with fewer than 7 digits fail validation with 422."""
+    client = TestClient(app)
+    payload = {
+        "name": "Tester",
+        "phone": "123",  # Too short
+        "email": "test@example.com",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+    }
+    response = client.post("/api/v1/enquiries", json=payload)
+    assert response.status_code == 422
+
+
+def test_submit_enquiry_validation_invalid_email():
+    """Verify malformed email addresses fail validation with 422."""
+    client = TestClient(app)
+    payload = {
+        "name": "Tester",
+        "phone": "+91 98765 43210",
+        "email": "invalid-email-address",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+    }
+    response = client.post("/api/v1/enquiries", json=payload)
+    assert response.status_code == 422
+
+
+def test_submit_enquiry_spam_honeypot_detection():
+    """Verify that bots filling in the honeypot field are flagged as status='spam'."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = {
+        "name": "Spam Bot",
+        "phone": "9999999999",
+        "email": "bot@spam.com",
+        "message": "Buy cheap medications now",
+        "honeypot": "https://malicious-link.com",  # Bot filled this
+        "consent_given_at": datetime.now(UTC).isoformat(),
+    }
+
+    with patch.object(
+        NotificationService, "process_enquiry_notifications", new_callable=AsyncMock
+    ) as mock_notify:
+        response = client.post("/api/v1/enquiries", json=payload)
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    assert response.json()["data"]["status"] == "spam"
+    # Visitor notifications must NOT be triggered for spam submissions
+    mock_notify.assert_not_called()
+
+
+# ------------------------------------------------------------------------------
+# 2. Rate Limiting Tests
+# ------------------------------------------------------------------------------
+
+
+def test_submit_enquiry_rate_limit_exceeded():
+    """Verify that exceeding rate limit threshold returns HTTP 429."""
+    mock_db = AsyncMock()
+    now = datetime.now(UTC)
+    existing_bucket = RateLimitBucket(key="enquiry:testclient", count=5, window_start=now)
+
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = existing_bucket
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = {
+        "name": "Rapid Submitter",
+        "phone": "+91 98765 43210",
+        "email": "rapid@example.com",
+        "consent_given_at": now.isoformat(),
+    }
+
+    response = client.post("/api/v1/enquiries", json=payload)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 429
+    assert "Too many requests" in response.json()["detail"]
+
+
+# ------------------------------------------------------------------------------
+# 3. Privacy & DPDP Act Medical Compliance Tests
+# ------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_clinic_notification_excludes_sensitive_message_body():
+    """
+    CRITICAL MEDICAL PRIVACY TEST:
+    Verify that clinic notification email NEVER includes the patient's free-text medical message.
+    """
+    sensitive_message = "I have severe endometriosis and two failed IVF cycles at clinic XYZ."
+    enquiry = make_test_enquiry(message=sensitive_message)
+
+    with patch.object(
+        NotificationService, "_dispatch_email", new_callable=AsyncMock
+    ) as mock_dispatch:
+        mock_dispatch.return_value = True
+        await notification_service.send_clinic_notification(enquiry)
+
+        mock_dispatch.assert_called_once()
+        _from, _to, _subject, body = mock_dispatch.call_args[1].values()
+
+        # Sensitive medical message MUST NOT be present in email body
+        assert sensitive_message not in body
+        assert "endometriosis" not in body
+        # Patient identifiers and security note must be present
+        assert enquiry.name in body
+        assert enquiry.phone in body
+        assert "DPDP Act" in body
+
+
+@pytest.mark.asyncio
+async def test_visitor_auto_reply_confirmation():
+    """Verify visitor auto-reply contains clinic reassurance and contact helpline."""
+    enquiry = make_test_enquiry()
+
+    with patch.object(
+        NotificationService, "_dispatch_email", new_callable=AsyncMock
+    ) as mock_dispatch:
+        mock_dispatch.return_value = True
+        await notification_service.send_auto_reply(enquiry)
+
+        mock_dispatch.assert_called_once()
+        _from, to_addr, subject, body = mock_dispatch.call_args[1].values()
+
+        assert to_addr == enquiry.email
+        assert "Consultation Request Received" in subject
+        assert enquiry.name in body
+        assert enquiry.phone in body
+        assert "+91 98765 43210" in body
+
+
+# ------------------------------------------------------------------------------
+# 4. Admin Management Endpoints
+# ------------------------------------------------------------------------------
+
+
+def test_admin_list_enquiries():
+    """Verify admin can list enquiries with pagination."""
+    mock_db = AsyncMock()
+    fake_enquiries = [make_test_enquiry(name="Patient A"), make_test_enquiry(name="Patient B")]
+
+    # Count mock
+    count_mock = MagicMock()
+    count_mock.scalar_one.return_value = 2
+
+    # Items mock
+    items_mock = MagicMock()
+    items_mock.scalars.return_value.all.return_value = fake_enquiries
+
+    mock_db.execute.side_effect = [count_mock, items_mock]
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    response = client.get("/api/v1/enquiries?page=1&page_size=10")
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["data"]) == 2
+    assert payload["meta"]["total"] == 2
+
+
+def test_admin_update_enquiry_status():
+    """Verify admin can update enquiry status to 'contacted'."""
+    enquiry = make_test_enquiry()
+    mock_db = AsyncMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = enquiry
+    mock_db.execute.return_value = mock_scalar
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    patch_payload = {"status": "contacted", "notes": "Called patient; scheduled for Saturday 11am."}
+    response = client.patch(f"/api/v1/enquiries/{enquiry.id}", json=patch_payload)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert enquiry.status == "contacted"
+    assert enquiry.notes == "Called patient; scheduled for Saturday 11am."
+
+
+def test_admin_anonymize_enquiry():
+    """Verify patient data anonymization purges personal details and sets anonymized_at."""
+    enquiry = make_test_enquiry(name="Meera Joshi", phone="+91 99999 88888")
+    mock_db = AsyncMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = enquiry
+    mock_db.execute.return_value = mock_scalar
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    response = client.post(f"/api/v1/enquiries/{enquiry.id}/anonymize")
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert enquiry.name == "[Redacted]"
+    assert enquiry.phone == "[Redacted]"
+    assert enquiry.message is None
+    assert enquiry.anonymized_at is not None
+
+
+# ------------------------------------------------------------------------------
+# 5. Conversion Event (Call Click) Tests
+# ------------------------------------------------------------------------------
+
+
+def test_record_call_click_event():
+    """Verify recording call click conversion events returns 201."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = {
+        "channel": "phone_call",
+        "source_page": "homepage",
+        "treatment_slug": "ivf-icsi",
+    }
+    response = client.post("/api/v1/events/call-click", json=payload)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    assert response.json()["data"]["channel"] == "phone_call"

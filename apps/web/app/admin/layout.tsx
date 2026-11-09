@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import React from "react";
 import {
   LayoutDashboard,
@@ -36,9 +37,18 @@ export default function AdminLayout({
       {/* Sidebar Shell */}
       <aside className="w-64 border-r bg-card flex flex-col justify-between p-4">
         <div>
-          <div className="mb-6 px-3 py-2">
-            <h2 className="text-lg font-bold text-primary">Matsalya Admin</h2>
-            <p className="text-xs text-muted-foreground">Hospital Management Portal (v5.0)</p>
+          <div className="mb-6 px-3 py-2 flex items-center gap-3">
+            <Image
+              src="/favicon.png"
+              alt="Matsalya Logo"
+              width={36}
+              height={36}
+              className="h-9 w-9 object-contain shrink-0"
+            />
+            <div>
+              <h2 className="text-base font-bold text-primary leading-tight">Matsalya Admin</h2>
+              <p className="text-[11px] text-muted-foreground">Hospital Management</p>
+            </div>
           </div>
           <nav className="space-y-1">
             {navigationItems.map((item) => {
