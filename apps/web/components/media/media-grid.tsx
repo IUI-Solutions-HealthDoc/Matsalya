@@ -13,7 +13,7 @@ export interface MediaGridProps {
   meta: PaginationMeta;
   isLoading: boolean;
   onSelect: (media: MediaItem) => void;
-  onDelete: (media: MediaItem) => void;
+  onDelete?: (media: MediaItem) => void;
   onOpenUpload: () => void;
   onPageChange: (newPage: number) => void;
   hasSearchQuery: boolean;
@@ -24,7 +24,6 @@ export function MediaGrid({
   meta,
   isLoading,
   onSelect,
-  onDelete,
   onOpenUpload,
   onPageChange,
   hasSearchQuery,
@@ -79,7 +78,6 @@ export function MediaGrid({
             key={item.id}
             media={item}
             onSelect={onSelect}
-            onDelete={onDelete}
           />
         ))}
       </div>

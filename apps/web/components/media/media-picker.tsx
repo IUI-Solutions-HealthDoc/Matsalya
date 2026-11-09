@@ -112,7 +112,6 @@ export function MediaPicker({
                 meta={meta}
                 isLoading={isLoading}
                 onSelect={(media) => setPicked(media)}
-                onDelete={() => {}} // Deletion disabled in picker mode for referential safety
                 onOpenUpload={() => setActiveTab("upload")}
                 onPageChange={setCurrentPage}
                 hasSearchQuery={Boolean(searchQuery)}
