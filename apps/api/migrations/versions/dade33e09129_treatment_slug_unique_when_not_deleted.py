@@ -1,7 +1,7 @@
 """treatment_slug_unique_when_not_deleted
 
 Revision ID: dade33e09129
-Revises: 81127ebb3876
+Revises: e61139c0d3a7
 Create Date: 2026-11-09 12:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "dade33e09129"
-down_revision: str | None = "81127ebb3876"
+down_revision: str | None = "e61139c0d3a7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
