@@ -38,7 +38,7 @@ export function MobileMenu({ links }: MobileMenuProps) {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={open ? "Close menu" : "Open menu"}
-        className="xl:hidden flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-blush transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-blush transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -47,7 +47,7 @@ export function MobileMenu({ links }: MobileMenuProps) {
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          className="h-5 w-5"
+          className="h-4 w-4"
           aria-hidden="true"
         >
           {open ? (
@@ -61,7 +61,7 @@ export function MobileMenu({ links }: MobileMenuProps) {
       <div
         id={panelId}
         hidden={!open}
-        className="xl:hidden absolute left-0 right-0 top-full mt-2 rounded-3xl border border-line bg-white p-2 shadow-lg"
+        className="lg:hidden absolute left-0 right-0 top-full mt-2 rounded-3xl border border-line bg-white p-2 shadow-lg"
       >
         <ul className="flex flex-col">
           {links.map((link) => (
