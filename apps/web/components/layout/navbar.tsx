@@ -48,7 +48,7 @@ export function Navbar() {
           {/* Phones get this button in the MobileActionBar instead */}
           <Link
             href="/contact"
-            className={cn(buttonVariants({ size: "sm" }), "hidden md:inline-flex")}
+            className={cn(buttonVariants({ size: "md" }), "hidden md:inline-flex")}
           >
             Book Your Consultation
           </Link>
