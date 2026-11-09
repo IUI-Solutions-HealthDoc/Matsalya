@@ -1,17 +1,23 @@
 from app.models.base import Base
+from app.models.conversion_event import ConversionEvent
+from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
 from app.models.page import Page
 from app.models.page_version import PageVersion
+from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 
 __all__ = [
     "Base",
+    "ConversionEvent",
+    "Enquiry",
     "Media",
     "MediaAttachment",
     "Page",
     "PageVersion",
+    "RateLimitBucket",
     "SlugRedirect",
     "SuccessStory",
     "Treatment",

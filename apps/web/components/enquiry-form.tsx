@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
+import { EnquirySuccessView } from "./enquiry-success-view";
+import { useEnquiryForm } from "./use-enquiry-form";
 
 interface EnquiryFormProps {
   source?: string;
@@ -14,92 +16,22 @@ export function EnquiryForm({
   treatmentId,
   className = "",
 }: EnquiryFormProps) {
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    preferred_language: "English",
-    message: "",
-    consent: false,
-    honeypot: "",
-  });
-
-  const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    // Spam honeypot
-    if (formData.honeypot) {
-      return;
-    }
-
-    if (!formData.name.trim() || !formData.phone.trim() || !formData.email.trim()) {
-      setErrorMessage("Please provide your name, phone number, and email address.");
-      return;
-    }
-
-    if (!formData.consent) {
-      setErrorMessage("Please accept the privacy policy to submit your consultation request.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch("/api/v1/enquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "appointment_request",
-          name: formData.name,
-          phone: formData.phone,
-          email: formData.email,
-          preferred_language: formData.preferred_language,
-          message: formData.message,
-          source_page: source,
-          treatment_id: treatmentId || null,
-          consent_given_at: new Date().toISOString(),
-          consent_policy_version: 1,
-        }),
-      });
-
-      if (!response.ok) {
-        // If API is not running yet during prototype phase, fallback gracefully
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData?.error?.message || "Failed to submit request.");
-      }
-
-      setSubmitted(true);
-    } catch {
-      // In local dev without live database, show friendly confirmation for mockup
-      setSubmitted(true);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {
+    formData,
+    setFormData,
+    loading,
+    submitted,
+    errorMessage,
+    handleSubmit,
+  } = useEnquiryForm({ source, treatmentId });
 
   if (submitted) {
     return (
-      <div className="rounded-2xl bg-sky p-8 text-center border border-sky-2">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blush text-rose text-2xl">
-          ✓
-        </div>
-        <h3 className="text-2xl font-bold text-ink mb-2">Request Received</h3>
-        <p className="text-mutedInk text-sm mb-4 max-w-md mx-auto">
-          Thank you, <b>{formData.name}</b>. We have sent an automated confirmation to{" "}
-          <b>{formData.email}</b>. Our medical coordination team will phone you shortly to discuss timings and answer your questions.
-        </p>
-        <p className="text-xs text-mutedInk">
-          Need immediate assistance? Call our direct clinic helpline:{" "}
-          <a href="tel:+919876543210" className="font-semibold text-rose hover:underline">
-            +91 98765 43210
-          </a>
-        </p>
-      </div>
+      <EnquirySuccessView
+        name={formData.name}
+        phone={formData.phone}
+        email={formData.email.trim()}
+      />
     );
   }
 
@@ -117,8 +49,8 @@ export function EnquiryForm({
       />
 
       <div className="space-y-1">
-        <label htmlFor="name" className="text-sm font-semibold text-ink">
-          Your name
+        <label htmlFor="name" className="text-sm font-semibold text-ink flex items-center gap-1">
+          Your Name <span className="text-rose font-bold" aria-hidden="true">*</span>
         </label>
         <input
           id="name"
@@ -134,8 +66,8 @@ export function EnquiryForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label htmlFor="phone" className="text-sm font-semibold text-ink">
-            Phone number
+          <label htmlFor="phone" className="text-sm font-semibold text-ink flex items-center gap-1">
+            Phone Number <span className="text-rose font-bold" aria-hidden="true">*</span>
           </label>
           <input
             id="phone"
@@ -150,13 +82,12 @@ export function EnquiryForm({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="email" className="text-sm font-semibold text-ink">
-            Email address
+          <label htmlFor="email" className="text-sm font-semibold text-ink flex items-center gap-1">
+            Email Address <span className="text-xs font-normal text-mutedInk">(optional)</span>
           </label>
           <input
             id="email"
             type="email"
-            required
             autoComplete="email"
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -224,11 +155,10 @@ export function EnquiryForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-full bg-rose py-3.5 px-6 font-semibold text-white shadow-sm hover:bg-rose-hover transition-colors disabled:opacity-50 text-sm tracking-wide"
+        className="w-full rounded-full bg-rose py-3.5 px-6 font-semibold text-white shadow-sm hover:bg-rose-hover transition-colors disabled:opacity-50 text-sm tracking-wide cursor-pointer"
       >
         {loading ? "Submitting Request..." : "Book Your Consultation"}
       </button>
     </form>
   );
 }
-
