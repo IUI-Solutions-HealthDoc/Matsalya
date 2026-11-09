@@ -1,14 +1,46 @@
-export default function Page() {
+import React from "react";
+import { BlogHubView } from "@/components/blog/blog-hub-view";
+import { serverFetch } from "@/lib/api";
+import type { BlogPostItem } from "@/components/blog/types";
+
+export const metadata = {
+  title: "Fertility Knowledge & IVF Guides | Matsalya IVF Hospital",
+  description:
+    "Evidence-based fertility knowledge, IVF science, preparation guides, and clinical insights from Matsalya IVF Hospital in Noida.",
+};
+
+export const revalidate = 60; // ISR cache revalidation
+
+export default async function BlogPage() {
+  let posts: BlogPostItem[] = [];
+
+  try {
+    const data = await serverFetch<BlogPostItem[]>(
+      "/blog?status=published&page_size=50",
+      ["blog"]
+    );
+    posts = Array.isArray(data) ? data : [];
+  } catch {
+    // If backend is unavailable or starting up, fall back gracefully
+    posts = [];
+  }
+
   return (
-    <div className="container py-12">
-      <div className="rounded-lg border bg-card p-8 shadow-sm">
-        <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary mb-3">
-          Assigned to: Person A
-        </span>
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Fertility Knowledge & Blog</h1>
-        <p className="text-muted-foreground text-sm">
-          Placeholder ready for implementation.
-        </p>
+    <div className="py-16 md:py-24 bg-gradient-to-b from-blush/60 via-white to-sky/30 min-h-screen">
+      <div className="container mx-auto max-w-[1120px] px-6">
+        {/* Page Hero Header */}
+        <div className="max-w-2xl mx-auto text-center mb-12">
+          <span className="eyebrow block mb-2">Fertility Knowledge Hub</span>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-ink tracking-tight mb-4">
+            Evidence-Based Care &amp; Guides
+          </h1>
+          <p className="text-mutedInk text-base leading-relaxed">
+            Transparent insights, medical explanations, and clear guidance written by our clinical embryology and fertility coordination team.
+          </p>
+        </div>
+
+        {/* Client Interactive Hub */}
+        <BlogHubView initialPosts={posts} />
       </div>
     </div>
   );
