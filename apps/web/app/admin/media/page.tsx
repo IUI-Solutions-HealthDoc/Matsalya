@@ -50,10 +50,6 @@ export default function AdminMediaPage() {
         meta={meta}
         isLoading={isLoading}
         onSelect={(media) => setSelectedMedia(media)}
-        onDelete={(media) => {
-          setDeleteError(null);
-          setMediaToDelete(media);
-        }}
         onOpenUpload={() => setIsUploadOpen(true)}
         onPageChange={setCurrentPage}
         hasSearchQuery={Boolean(searchQuery)}

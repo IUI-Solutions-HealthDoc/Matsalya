@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { FileText, Copy, Check, Trash2, Eye } from "lucide-react";
+import { FileText, Copy, Check, Eye } from "lucide-react";
 import { MediaItem } from "./media-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 export interface MediaCardProps {
   media: MediaItem;
   onSelect: (media: MediaItem) => void;
-  onDelete: (media: MediaItem) => void;
+  onDelete?: (media: MediaItem) => void;
 }
 
 function formatBytes(bytes: number, decimals = 1): string {
@@ -23,7 +23,7 @@ function formatBytes(bytes: number, decimals = 1): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-export function MediaCard({ media, onSelect, onDelete }: MediaCardProps) {
+export function MediaCard({ media, onSelect }: MediaCardProps) {
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = (e: React.MouseEvent) => {
@@ -31,11 +31,6 @@ export function MediaCard({ media, onSelect, onDelete }: MediaCardProps) {
     navigator.clipboard.writeText(media.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDelete(media);
   };
 
   const isImage = media.kind === "image";
@@ -83,15 +78,6 @@ export function MediaCard({ media, onSelect, onDelete }: MediaCardProps) {
             title="Inspect Details"
           >
             <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="destructive"
-            className="h-8 w-8"
-            onClick={handleDelete}
-            title="Delete media"
-          >
-            <Trash2 className="h-4 w-4" />
           </Button>
         </div>
 
