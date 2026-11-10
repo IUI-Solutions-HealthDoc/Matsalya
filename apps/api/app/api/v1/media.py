@@ -60,32 +60,7 @@ async def list_media(
     )
 
 
-@router.get(
-    "/{media_id}",
-    response_model=DataEnvelope[MediaRead],
-    summary="Get media asset details",
-)
-async def get_media(
-    media_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
-):
-    media = await media_service.get_media_by_id(db=db, media_id=media_id)
-    return DataEnvelope(data=media)
-
-
-@router.delete(
-    "/{media_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete media asset (Admin)",
-    description="Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.",
-)
-async def delete_media(
-    media_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
-):
-    await media_service.delete_media(db=db, media_id=media_id)
-
-
+# /attachments routes must stay above /{media_id}, or "attachments" is parsed as a media_id
 @router.post(
     "/attachments",
     response_model=DataEnvelope[MediaAttachmentRead],
@@ -132,3 +107,29 @@ async def delete_attachment(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     await media_service.delete_attachment(db=db, attachment_id=attachment_id)
+
+
+@router.get(
+    "/{media_id}",
+    response_model=DataEnvelope[MediaRead],
+    summary="Get media asset details",
+)
+async def get_media(
+    media_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    media = await media_service.get_media_by_id(db=db, media_id=media_id)
+    return DataEnvelope(data=media)
+
+
+@router.delete(
+    "/{media_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete media asset (Admin)",
+    description="Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.",
+)
+async def delete_media(
+    media_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    await media_service.delete_media(db=db, media_id=media_id)
