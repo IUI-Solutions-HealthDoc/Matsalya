@@ -25,6 +25,17 @@ async def purge_expired_enquiries():
     print("Enquiry anonymization & token purge job ready for implementation.")
 
 
+async def seed():
+    print("Executing: seed...")
+    # Imported here so the other commands don't load models and the media service
+    from app.seed import run_seed
+
+    added = await run_seed()
+    for table, count in added.items():
+        print(f"  {table}: {count} added")
+    print("Seed complete. Re-running only adds rows that are missing.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Matsalya IVF Hospital CLI Tools (v5.0)")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
@@ -37,6 +48,7 @@ def main():
     subparsers.add_parser(
         "purge-expired-enquiries", help="Anonymize expired enquiries and purge stale tokens (daily)"
     )
+    subparsers.add_parser("seed", help="Populate the database with sample development data")
 
     args = parser.parse_args()
 
@@ -45,6 +57,7 @@ def main():
         "reset-password": reset_password,
         "retry-notifications": retry_notifications,
         "purge-expired-enquiries": purge_expired_enquiries,
+        "seed": seed,
     }
 
     if args.command in commands:

@@ -1,0 +1,533 @@
+"""
+Sample data for local development and staging: `python -m app.cli seed`.
+
+Safe to re-run: rows are matched by slug (or filename / email) and only missing ones are
+added. Nothing is updated or deleted. Placeholder images are uploaded through the media
+service, so object storage must be running (MinIO locally: `make docker-up`).
+
+All people, emails and phone numbers are fictional.
+"""
+
+import io
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import HTTPException, UploadFile
+from PIL import Image, ImageDraw
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import Headers
+
+from app.core.database import AsyncSessionLocal
+from app.models.conversion_event import ConversionEvent
+from app.models.enquiry import Enquiry
+from app.models.media import Media, MediaAttachment
+from app.models.page import Page
+from app.models.page_version import PageVersion
+from app.models.slug_redirect import SlugRedirect
+from app.models.success_story import SuccessStory
+from app.models.treatment import Treatment
+from app.services.media import media_service
+
+
+def _body(*paragraphs: str) -> dict[str, Any]:
+    """Minimal rich-text JSON: a list of paragraph blocks."""
+    return {"blocks": [{"type": "paragraph", "text": p} for p in paragraphs]}
+
+
+# ------------------------------------------------------------------------------
+# Sample data
+# ------------------------------------------------------------------------------
+SEED_IMAGES: list[dict[str, Any]] = [
+    {"filename": "seed-ivf.jpg", "label": "IVF", "color": (176, 74, 90)},
+    {"filename": "seed-iui.jpg", "label": "IUI", "color": (74, 120, 176)},
+    {"filename": "seed-icsi.jpg", "label": "ICSI", "color": (90, 150, 110)},
+    {"filename": "seed-egg-freezing.jpg", "label": "Egg Freezing", "color": (150, 110, 170)},
+    {"filename": "seed-story-1.jpg", "label": "Story", "color": (210, 150, 90)},
+    {"filename": "seed-story-2.jpg", "label": "Story", "color": (120, 160, 170)},
+    {"filename": "seed-story-3.jpg", "label": "Story", "color": (180, 130, 140)},
+    {"filename": "seed-facility-lab.jpg", "label": "Embryology Lab", "color": (100, 130, 150)},
+    {"filename": "seed-facility-room.jpg", "label": "Consultation Room", "color": (140, 120, 100)},
+]
+for _image in SEED_IMAGES:
+    _image["alt_text"] = f"Placeholder image: {_image['label']}"
+
+SEED_PAGES: list[dict[str, Any]] = [
+    {
+        "slug": "about",
+        "title": "About Matsalya",
+        "body": _body(
+            "Matsalya is a fertility centre that supports couples and individuals through "
+            "every step of their treatment journey.",
+            "Our team explains each option clearly so you can make informed decisions.",
+        ),
+        "meta_title": "About Matsalya IVF Centre",
+        "meta_description": "Learn about Matsalya, our team and our approach to fertility care.",
+    },
+    {
+        "slug": "facility",
+        "title": "Our Facility",
+        "body": _body(
+            "Our centre includes an in-house embryology lab, private consultation rooms and "
+            "a comfortable recovery area.",
+        ),
+        "gallery": ["seed-facility-lab.jpg", "seed-facility-room.jpg"],
+        "meta_title": "Facility Tour | Matsalya",
+        "meta_description": "See the embryology lab and consultation rooms at Matsalya.",
+    },
+    {
+        "slug": "second-opinion",
+        "title": "Get a Second Opinion",
+        "body": _body(
+            "If you have had treatment elsewhere, our specialists can review your reports and "
+            "discuss possible next steps with you.",
+        ),
+        "is_medical": True,
+        "meta_title": "Second Opinion | Matsalya",
+        "meta_description": "Book a second-opinion consultation on your fertility treatment.",
+    },
+    {
+        "slug": "privacy-policy",
+        "title": "Privacy Policy",
+        "body": _body(
+            "We collect your name, phone number, email and message only to respond to your "
+            "consultation request.",
+            "We do not sell your data. You can ask us to delete your details at any time.",
+        ),
+        "is_legal": True,
+        "meta_title": "Privacy Policy | Matsalya",
+        "meta_description": "How Matsalya collects, uses and protects your personal data.",
+    },
+    {
+        "slug": "terms",
+        "title": "Terms of Use",
+        "body": _body(
+            "Information on this website is for general guidance and is not a substitute for a "
+            "consultation.",
+        ),
+        "is_legal": True,
+        "meta_title": "Terms of Use | Matsalya",
+        "meta_description": "Terms that apply when you use the Matsalya website.",
+    },
+]
+
+SEED_TREATMENTS: list[dict[str, Any]] = [
+    {
+        "slug": "ivf",
+        "title": "IVF (In Vitro Fertilisation)",
+        "short_description": "Eggs and sperm are combined in the lab and an embryo is "
+        "transferred to the uterus.",
+        "image": "seed-ivf.jpg",
+        "who_its_for": {
+            "items": [
+                "Blocked or damaged fallopian tubes",
+                "Unexplained infertility after other treatments",
+                "Low sperm count or motility",
+            ]
+        },
+        "process_steps": [
+            {"title": "Consultation", "description": "Review history, tests and options."},
+            {"title": "Ovarian stimulation", "description": "Medication to grow several eggs."},
+            {"title": "Egg retrieval", "description": "A short procedure under sedation."},
+            {"title": "Fertilisation", "description": "Eggs and sperm are combined in the lab."},
+            {"title": "Embryo transfer", "description": "An embryo is placed in the uterus."},
+        ],
+        "body": _body("IVF is one of the most widely used fertility treatments."),
+    },
+    {
+        "slug": "iui",
+        "title": "IUI (Intrauterine Insemination)",
+        "short_description": "Prepared sperm is placed directly in the uterus around ovulation.",
+        "image": "seed-iui.jpg",
+        "who_its_for": {
+            "items": ["Mild male-factor infertility", "Cervical factor", "Use of donor sperm"]
+        },
+        "process_steps": [
+            {"title": "Cycle monitoring", "description": "Track ovulation with scans."},
+            {"title": "Sperm preparation", "description": "The sample is washed in the lab."},
+            {"title": "Insemination", "description": "A quick, usually painless procedure."},
+        ],
+        "body": _body("IUI is often tried before moving on to IVF."),
+    },
+    {
+        "slug": "icsi",
+        "title": "ICSI (Intracytoplasmic Sperm Injection)",
+        "short_description": "A single sperm is injected into each egg as part of IVF.",
+        "image": "seed-icsi.jpg",
+        "who_its_for": {
+            "items": ["Very low sperm count", "Previous fertilisation failure with IVF"]
+        },
+        "process_steps": [
+            {"title": "IVF stimulation", "description": "Same first steps as IVF."},
+            {"title": "Sperm injection", "description": "One sperm is injected into each egg."},
+            {"title": "Embryo transfer", "description": "An embryo is placed in the uterus."},
+        ],
+        "body": _body("ICSI is performed by embryologists in the lab."),
+    },
+    {
+        "slug": "egg-freezing",
+        "title": "Egg Freezing",
+        "short_description": "Eggs are collected and frozen for possible use in the future.",
+        "image": "seed-egg-freezing.jpg",
+        "who_its_for": {
+            "items": ["Planning pregnancy later", "Before medical treatment such as chemotherapy"]
+        },
+        "process_steps": [
+            {"title": "Stimulation", "description": "Medication to grow several eggs."},
+            {"title": "Egg retrieval", "description": "A short procedure under sedation."},
+            {"title": "Vitrification", "description": "Eggs are rapidly frozen and stored."},
+        ],
+        "body": _body("Frozen eggs can be stored for several years."),
+    },
+]
+for _order, _treatment in enumerate(SEED_TREATMENTS, start=1):
+    _treatment["order"] = _order
+    _treatment["meta_title"] = f"{_treatment['title']} | Matsalya"
+    _treatment["meta_description"] = _treatment["short_description"]
+
+SEED_STORIES: list[dict[str, Any]] = [
+    {
+        "slug": "meera-and-arjun",
+        "title": "Meera and Arjun's journey",
+        "patient_names": "Meera & Arjun",
+        "content": _body(
+            "After three years of trying, Meera and Arjun came to Matsalya for IVF.",
+            "They say clear explanations at each step helped them feel in control.",
+        ),
+        "treatment_slug": "ivf",
+        "image": "seed-story-1.jpg",
+        "is_featured": True,
+    },
+    {
+        "slug": "a-second-chance-with-icsi",
+        "title": "A second chance with ICSI",
+        "patient_names": None,
+        "content": _body(
+            "This couple chose to stay anonymous. After an earlier IVF cycle elsewhere, they "
+            "tried ICSI at Matsalya.",
+        ),
+        "treatment_slug": "icsi",
+        "image": "seed-story-2.jpg",
+        "is_featured": False,
+    },
+    {
+        "slug": "priya-planning-ahead",
+        "title": "Priya's decision to plan ahead",
+        "patient_names": "Priya",
+        "content": _body(
+            "Priya froze her eggs at 32 so she could focus on her career and decide later.",
+        ),
+        "treatment_slug": "egg-freezing",
+        "image": "seed-story-3.jpg",
+        "is_featured": True,
+    },
+]
+
+# days_ago is relative to when the seed runs
+SEED_ENQUIRIES: list[dict[str, Any]] = [
+    {
+        "name": "Sample Patient One",
+        "email": "patient.one@example.com",
+        "phone": "+91 90000 00001",
+        "message": "We would like to know more about IVF.",
+        "status": "new",
+        "treatment_slug": "ivf",
+        "source_page": "treatments/ivf",
+        "days_ago": 0,
+    },
+    {
+        "name": "Sample Patient Two",
+        "email": "patient.two@example.com",
+        "phone": "+91 90000 00002",
+        "preferred_language": "Hindi",
+        "message": "Please call me back about IUI.",
+        "status": "new",
+        "treatment_slug": "iui",
+        "source_page": "treatments/iui",
+        "days_ago": 1,
+    },
+    {
+        "name": "Sample Patient Three",
+        "email": "patient.three@example.com",
+        "phone": "+91 90000 00003",
+        "message": "Looking for a second opinion on my reports.",
+        "status": "contacted",
+        "notes": "Called back; consultation booked for next week.",
+        "source_page": "second-opinion",
+        "days_ago": 4,
+    },
+    {
+        "name": "Sample Patient Four",
+        "email": "patient.four@example.com",
+        "phone": "+91 90000 00004",
+        "message": "Question about egg freezing.",
+        "status": "closed",
+        "notes": "Information shared by phone.",
+        "treatment_slug": "egg-freezing",
+        "source_page": "treatments/egg-freezing",
+        "days_ago": 10,
+    },
+    {
+        "name": "Spam Sender",
+        "email": "spam.sender@example.com",
+        "phone": "+91 90000 00005",
+        "message": "Buy website traffic now.",
+        "status": "spam",
+        "source_page": "contact",
+        "days_ago": 2,
+    },
+]
+
+SEED_CONVERSION_EVENTS: list[dict[str, Any]] = [
+    {"source_page": "home", "treatment_slug": None},
+    {"source_page": "contact", "treatment_slug": None},
+    {"source_page": "treatments/ivf", "treatment_slug": "ivf"},
+    {"source_page": "treatments/ivf", "treatment_slug": "ivf"},
+    {"source_page": "treatments/iui", "treatment_slug": "iui"},
+    {"source_page": "success-stories", "treatment_slug": None},
+]
+
+SEED_SLUG_REDIRECTS: list[dict[str, str]] = [
+    {"entity_type": "treatment", "old_slug": "in-vitro-fertilisation", "new_slug": "ivf"},
+]
+
+# Privacy policy version that seeded enquiries consented to (matches the PageVersion below)
+CONSENT_POLICY_VERSION = 1
+
+
+# ------------------------------------------------------------------------------
+# Helpers
+# ------------------------------------------------------------------------------
+def placeholder_image(label: str, color: tuple[int, int, int]) -> bytes:
+    """Solid-colour 1200x800 JPEG with a text label."""
+    img = Image.new("RGB", (1200, 800), color)
+    ImageDraw.Draw(img).text((60, 60), label, fill=(255, 255, 255), font_size=72)
+    buffer = io.BytesIO()
+    img.save(buffer, format="JPEG", quality=85)
+    return buffer.getvalue()
+
+
+async def _get_by(db: AsyncSession, model: type, **filters: Any) -> Any:
+    """First live row matching filters (soft-deleted rows are ignored)."""
+    stmt = select(model).filter_by(**filters)
+    if hasattr(model, "deleted_at"):
+        stmt = stmt.where(model.deleted_at.is_(None))
+    return (await db.execute(stmt)).scalars().first()
+
+
+# ------------------------------------------------------------------------------
+# Seeders: each returns the number of rows it added
+# ------------------------------------------------------------------------------
+async def seed_media(db: AsyncSession) -> tuple[dict[str, Media], int]:
+    """Uploads placeholder images through the media service (EXIF strip, validation, storage)."""
+    images: dict[str, Media] = {}
+    added = 0
+    for spec in SEED_IMAGES:
+        media = await _get_by(db, Media, filename=spec["filename"])
+        if media is None:
+            upload = UploadFile(
+                file=io.BytesIO(placeholder_image(spec["label"], spec["color"])),
+                filename=spec["filename"],
+                headers=Headers({"content-type": "image/jpeg"}),
+            )
+            media = await media_service.create_media(db, upload, alt_text=spec["alt_text"])
+            added += 1
+        images[spec["filename"]] = media
+    return images, added
+
+
+async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
+    now = datetime.now(UTC)
+    added = 0
+    for spec in SEED_PAGES:
+        page = await _get_by(db, Page, slug=spec["slug"])
+        if page is None:
+            page = Page(
+                slug=spec["slug"],
+                title=spec["title"],
+                body=spec["body"],
+                is_medical=spec.get("is_medical", False),
+                is_legal=spec.get("is_legal", False),
+                meta_title=spec["meta_title"],
+                meta_description=spec["meta_description"],
+                status="published",
+                published_at=now,
+            )
+            db.add(page)
+            await db.flush()
+            added += 1
+
+        if spec["slug"] == "privacy-policy":
+            added += await _seed_privacy_version(db, page)
+        for order, filename in enumerate(spec.get("gallery", [])):
+            added += await _seed_gallery_image(db, page, images[filename], order)
+    return added
+
+
+async def _seed_privacy_version(db: AsyncSession, page: Page) -> int:
+    if await _get_by(db, PageVersion, page_id=page.id, version=CONSENT_POLICY_VERSION):
+        return 0
+    db.add(
+        PageVersion(
+            page_id=page.id, version=CONSENT_POLICY_VERSION, title=page.title, body=page.body
+        )
+    )
+    return 1
+
+
+async def _seed_gallery_image(db: AsyncSession, page: Page, media: Media, order: int) -> int:
+    if await _get_by(db, MediaAttachment, entity_type="page", entity_id=page.id, media_id=media.id):
+        return 0
+    db.add(
+        MediaAttachment(
+            media_id=media.id,
+            entity_type="page",
+            entity_id=page.id,
+            category="gallery",
+            order=order,
+        )
+    )
+    return 1
+
+
+async def seed_treatments(db: AsyncSession, images: dict[str, Media]) -> int:
+    now = datetime.now(UTC)
+    added = 0
+    for spec in SEED_TREATMENTS:
+        if await _get_by(db, Treatment, slug=spec["slug"]):
+            continue
+        db.add(
+            Treatment(
+                slug=spec["slug"],
+                title=spec["title"],
+                short_description=spec["short_description"],
+                featured_media_id=images[spec["image"]].id,
+                who_its_for=spec["who_its_for"],
+                process_steps=spec["process_steps"],
+                body=spec["body"],
+                order=spec["order"],
+                meta_title=spec["meta_title"],
+                meta_description=spec["meta_description"],
+                status="published",
+                published_at=now,
+            )
+        )
+        added += 1
+    await db.flush()
+    return added
+
+
+async def seed_stories(db: AsyncSession, images: dict[str, Media]) -> int:
+    now = datetime.now(UTC)
+    added = 0
+    for spec in SEED_STORIES:
+        if await _get_by(db, SuccessStory, slug=spec["slug"]):
+            continue
+        treatment = await _get_by(db, Treatment, slug=spec["treatment_slug"])
+        db.add(
+            SuccessStory(
+                slug=spec["slug"],
+                title=spec["title"],
+                patient_names=spec["patient_names"],
+                content=spec["content"],
+                treatment_id=treatment.id if treatment else None,
+                featured_media_id=images[spec["image"]].id,
+                consent_obtained=True,
+                consent_date=(now - timedelta(days=30)).date(),
+                consent_note="Sample data: written consent on file.",
+                is_featured=spec["is_featured"],
+                status="published",
+                published_at=now,
+            )
+        )
+        added += 1
+    return added
+
+
+async def seed_enquiries(db: AsyncSession) -> int:
+    now = datetime.now(UTC)
+    added = 0
+    for spec in SEED_ENQUIRIES:
+        if await _get_by(db, Enquiry, email=spec["email"]):
+            continue
+        created = now - timedelta(days=spec["days_ago"])
+        treatment = None
+        if spec.get("treatment_slug"):
+            treatment = await _get_by(db, Treatment, slug=spec["treatment_slug"])
+        db.add(
+            Enquiry(
+                name=spec["name"],
+                email=spec["email"],
+                phone=spec["phone"],
+                preferred_language=spec.get("preferred_language", "English"),
+                message=spec["message"],
+                status=spec["status"],
+                notes=spec.get("notes"),
+                source_page=spec["source_page"],
+                treatment_id=treatment.id if treatment else None,
+                consent_given_at=created,
+                consent_policy_version=CONSENT_POLICY_VERSION,
+                notification_status="sent",
+                notification_attempts=1,
+                notified_at=created,
+                auto_reply_sent_at=created,
+                created_at=created,
+                updated_at=created,
+            )
+        )
+        added += 1
+    return added
+
+
+async def seed_conversion_events(db: AsyncSession) -> int:
+    """Only seeds an empty table, since events have no natural key to match on."""
+    existing = (await db.execute(select(func.count(ConversionEvent.id)))).scalar_one()
+    if existing:
+        return 0
+    now = datetime.now(UTC)
+    for hours_ago, spec in enumerate(SEED_CONVERSION_EVENTS):
+        db.add(
+            ConversionEvent(
+                channel="phone_call",
+                source_page=spec["source_page"],
+                treatment_slug=spec["treatment_slug"],
+                created_at=now - timedelta(hours=hours_ago * 5),
+            )
+        )
+    return len(SEED_CONVERSION_EVENTS)
+
+
+async def seed_slug_redirects(db: AsyncSession) -> int:
+    added = 0
+    for spec in SEED_SLUG_REDIRECTS:
+        if await _get_by(
+            db, SlugRedirect, entity_type=spec["entity_type"], old_slug=spec["old_slug"]
+        ):
+            continue
+        db.add(SlugRedirect(**spec))
+        added += 1
+    return added
+
+
+async def run_seed() -> dict[str, int]:
+    """Seeds every table in dependency order and commits once at the end."""
+    async with AsyncSessionLocal() as db:
+        try:
+            images, media_added = await seed_media(db)
+        except HTTPException as exc:
+            raise SystemExit(
+                f"Could not upload placeholder images: {exc.detail}\n"
+                "Is object storage running? Locally, start MinIO with `make docker-up`."
+            ) from exc
+
+        added = {
+            "media": media_added,
+            "treatments": await seed_treatments(db, images),
+            "pages (incl. privacy version + facility gallery)": await seed_pages(db, images),
+            "success stories": await seed_stories(db, images),
+            "enquiries": await seed_enquiries(db),
+            "conversion events": await seed_conversion_events(db),
+            "slug redirects": await seed_slug_redirects(db),
+        }
+        await db.commit()
+    return added
