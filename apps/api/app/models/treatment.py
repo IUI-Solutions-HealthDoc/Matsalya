@@ -25,7 +25,7 @@ class Treatment(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Publ
         UUID(as_uuid=True), ForeignKey("media.id", ondelete="RESTRICT"), nullable=True
     )
 
-    who_its_for: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    who_its_for: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     process_steps: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     body: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
