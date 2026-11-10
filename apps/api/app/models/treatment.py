@@ -1,9 +1,9 @@
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import (
     Base,
@@ -12,6 +12,9 @@ from app.models.base import (
     TimestampMixin,
     UUIDPrimaryKeyMixin,
 )
+
+if TYPE_CHECKING:
+    from app.models.media import Media
 
 
 class Treatment(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, PublishableMixin):
@@ -24,6 +27,8 @@ class Treatment(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Publ
     featured_media_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("media.id", ondelete="RESTRICT"), nullable=True
     )
+    # lazy="raise": callers must selectinload() it; async sessions can't lazy-load
+    featured_media: Mapped["Media | None"] = relationship("Media", lazy="raise")
 
     who_its_for: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     process_steps: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
