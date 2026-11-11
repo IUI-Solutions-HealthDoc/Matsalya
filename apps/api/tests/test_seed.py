@@ -1,10 +1,13 @@
 import re
+import uuid
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app import seed
+from app.schemas.treatment import TreatmentDetail
 from app.services.media import media_service, validate_file_magic_bytes
 
 ALL_SEED_DATA = [
@@ -70,6 +73,15 @@ def test_seed_references_point_to_seeded_rows():
         assert event["treatment_slug"] in treatment_slugs | {None}
     for redirect in seed.SEED_SLUG_REDIRECTS:
         assert redirect["new_slug"] in treatment_slugs
+
+
+def test_seed_treatments_load_into_public_detail_schema():
+    # id and updated_at are filled in by the database, so supply stand-ins here
+    db_fields = {"id": uuid.uuid4(), "updated_at": datetime.now(UTC)}
+
+    for spec in seed.SEED_TREATMENTS:
+        detail = TreatmentDetail.model_validate({**spec, **db_fields})
+        assert detail.who_its_for, spec["slug"]
 
 
 def test_seed_enquiries_are_fictional_and_valid():
