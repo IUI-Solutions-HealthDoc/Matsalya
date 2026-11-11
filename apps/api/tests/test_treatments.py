@@ -1,4 +1,4 @@
-"""Offline tests for Treatment: public schemas and the GET /treatments endpoint."""
+"""Offline tests for Treatment: public schemas, GET /treatments and the slug index."""
 
 import uuid
 from datetime import UTC, datetime
@@ -7,6 +7,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Index
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateIndex
 
 from app.core.database import get_db
 from app.main import app
@@ -218,13 +221,11 @@ def test_list_without_image_is_null(mock_db):
     item = TestClient(app).get("/api/v1/treatments").json()["data"][0]
 
     assert item["featured_media"] is None
-from sqlalchemy import Index
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.schema import CreateIndex
-
-from app.models.treatment import Treatment
 
 
+# ------------------------------------------------------------------------------
+# Slug uniqueness (partial index that ignores soft-deleted rows)
+# ------------------------------------------------------------------------------
 def _slug_indexes() -> list[Index]:
     return [ix for ix in Treatment.__table__.indexes if [c.name for c in ix.columns] == ["slug"]]
 
