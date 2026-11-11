@@ -48,8 +48,21 @@ export function BlogEditorModal({
       title={isEditing ? `Edit: ${post?.title}` : "New Blog Article"}
       description="Write evidence-based fertility knowledge, clinical insights, and patient guides."
       size="xl"
+      footer={
+        <div className="flex items-center justify-end gap-2.5 w-full">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={saving}>
+            Save Draft
+          </Button>
+          <Button type="button" variant="primary" size="sm" onClick={() => handleSave("published")} disabled={saving}>
+            {saving ? "Publishing..." : "Publish Article"}
+          </Button>
+        </div>
+      }
     >
-      <div className="space-y-4 pt-1 text-xs">
+      <div className="space-y-4 pt-1 text-xs pr-1">
         {/* Title & Slug */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2 space-y-1">
@@ -133,15 +146,6 @@ export function BlogEditorModal({
             onChange={setContent}
             placeholder="Write clinical headings, guidance paragraphs, bullet lists, and links..."
           />
-        </div>
-
-        {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={saving}>Save Draft</Button>
-          <Button type="button" variant="primary" size="sm" onClick={() => handleSave("published")} disabled={saving}>
-            {saving ? "Publishing..." : "Publish Article"}
-          </Button>
         </div>
       </div>
     </Modal>

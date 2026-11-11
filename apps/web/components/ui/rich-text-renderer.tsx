@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import React from "react";
 
 interface RichTextRendererProps {
@@ -132,6 +133,22 @@ function RenderTipTapNode({ node }: { node: any }) {
     case "horizontalRule":
       return <hr className="my-8 border-line" />;
 
+    case "image":
+      return (
+        <figure className="my-8">
+          <img
+            src={node.attrs?.src}
+            alt={node.attrs?.alt || "Article illustration"}
+            className="rounded-2xl max-w-full mx-auto border border-line shadow-xs object-cover"
+          />
+          {node.attrs?.title && (
+            <figcaption className="text-center text-xs text-mutedInk mt-2">
+              {node.attrs.title}
+            </figcaption>
+          )}
+        </figure>
+      );
+
     default:
       if (node.text) {
         return <RenderTextNode node={node} />;
@@ -178,4 +195,3 @@ function RenderTextNode({ node }: { node: any }) {
 
   return element;
 }
-

@@ -27,10 +27,10 @@ export function BlogHubView({ initialPosts }: BlogHubViewProps) {
 
   return (
     <div className="space-y-10">
-      {/* Category Tabs & Search Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between border-b border-line pb-6">
-        {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
+      {/* Category Tabs & Search Bar Container */}
+      <div className="flex flex-col lg:flex-row gap-5 items-stretch lg:items-center justify-between border-b border-line pb-6">
+        {/* Category Filter Pills (clean wrap, no Windows scrollbar) */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setSelectedCategory("")}
@@ -59,7 +59,7 @@ export function BlogHubView({ initialPosts }: BlogHubViewProps) {
         </div>
 
         {/* Search Input */}
-        <div className="relative flex items-center w-full md:w-80 shrink-0">
+        <div className="relative flex items-center w-full lg:w-72 shrink-0">
           <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-mutedInk/60" />
           <input
             type="text"
@@ -105,7 +105,7 @@ export function BlogHubView({ initialPosts }: BlogHubViewProps) {
                 setSearchTerm("");
                 setSelectedCategory("");
               }}
-              className="inline-flex text-xs font-semibold text-rose hover:underline"
+              className="inline-flex text-xs font-semibold text-rose hover:underline cursor-pointer"
             >
               Reset all filters
             </button>
@@ -115,4 +115,3 @@ export function BlogHubView({ initialPosts }: BlogHubViewProps) {
     </div>
   );
 }
-
