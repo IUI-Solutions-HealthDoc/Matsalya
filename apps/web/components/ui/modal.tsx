@@ -69,7 +69,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-50 flex w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex-col rounded-xl border bg-card p-5 sm:p-6 text-card-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200",
+          "relative z-50 flex w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex-col rounded-xl border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200",
           sizeClasses[size],
           className
         )}

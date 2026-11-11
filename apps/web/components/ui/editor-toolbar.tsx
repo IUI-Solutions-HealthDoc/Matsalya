@@ -206,7 +206,7 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="https://... or /contact"
-            className="flex-1 h-7 rounded border border-input bg-transparent px-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-rose focus:outline-none focus:ring-1 focus:ring-rose"
+            className="flex-1 min-w-0 h-7 rounded border border-input bg-transparent px-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-rose focus:outline-none focus:ring-1 focus:ring-rose"
           />
           <button
             type="submit"

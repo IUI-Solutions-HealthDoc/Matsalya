@@ -49,7 +49,7 @@ export function BlogEditorModal({
       description="Write evidence-based fertility knowledge, clinical insights, and patient guides."
       size="xl"
       footer={
-        <div className="flex items-center justify-end gap-2.5 w-full">
+        <div className="flex flex-wrap items-center justify-end gap-2 w-full">
           <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
