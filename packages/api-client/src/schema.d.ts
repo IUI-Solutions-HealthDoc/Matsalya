@@ -106,6 +106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/treatments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published treatments (Public)
+         * @description All live treatments for the /treatments hub and homepage cards, in display order.
+         */
+        get: operations["list_treatments_api_v1_treatments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/upload": {
         parameters: {
             query?: never;
@@ -141,27 +161,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/media/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get media asset details */
-        get: operations["get_media_api_v1_media__media_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete media asset (Admin)
-         * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
-         */
-        delete: operations["delete_media_api_v1_media__media_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -206,6 +205,27 @@ export interface paths {
          * @description Removes attachment link row. Does NOT delete the global media asset or S3 file.
          */
         delete: operations["delete_attachment_api_v1_media_attachments__attachment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get media asset details */
+        get: operations["get_media_api_v1_media__media_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete media asset (Admin)
+         * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
+         */
+        delete: operations["delete_media_api_v1_media__media_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -296,6 +316,11 @@ export interface components {
         DataEnvelope_list_MediaAttachmentRead__: {
             /** Data */
             data: components["schemas"]["MediaAttachmentRead"][];
+        };
+        /** DataEnvelope[list[TreatmentListItem]] */
+        DataEnvelope_list_TreatmentListItem__: {
+            /** Data */
+            data: components["schemas"]["TreatmentListItem"][];
         };
         /** EnquiryCreate */
         EnquiryCreate: {
@@ -536,6 +561,40 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /**
+         * TreatmentImage
+         * @description Public subset of Media: never exposes storage keys or uploader ids.
+         */
+        TreatmentImage: {
+            /** Url */
+            url: string;
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+        };
+        /**
+         * TreatmentListItem
+         * @description A treatment card on the /treatments hub and the homepage.
+         */
+        TreatmentListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Short Description */
+            short_description?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Order */
+            order: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -780,6 +839,26 @@ export interface operations {
             };
         };
     };
+    list_treatments_api_v1_treatments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_TreatmentListItem__"];
+                };
+            };
+        };
+    };
     upload_media_api_v1_media_upload_post: {
         parameters: {
             query?: never;
@@ -839,66 +918,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedDataEnvelope_MediaRead_"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_media_api_v1_media__media_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataEnvelope_MediaRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_media_api_v1_media__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -986,6 +1005,66 @@ export interface operations {
             header?: never;
             path: {
                 attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_media_api_v1_media__media_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_MediaRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_media_api_v1_media__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
             };
             cookie?: never;
         };
