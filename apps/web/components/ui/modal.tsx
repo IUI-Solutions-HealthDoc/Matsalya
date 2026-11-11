@@ -10,6 +10,7 @@ export interface ModalProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   className?: string;
   size?: "sm" | "md" | "lg" | "xl" | "full";
 }
@@ -28,6 +29,7 @@ export function Modal({
   title,
   description,
   children,
+  footer,
   className,
   size = "md",
 }: ModalProps) {
@@ -54,7 +56,7 @@ export function Modal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in-0 duration-200"
@@ -62,18 +64,18 @@ export function Modal({
         aria-hidden="true"
       />
 
-      {/* Modal Dialog Card */}
+      {/* Modal Dialog Card (Strictly bounded height with flex child scrolling) */}
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-50 flex w-full flex-col rounded-xl border bg-card p-6 text-card-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200",
+          "relative z-50 flex w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex-col rounded-xl border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200",
           sizeClasses[size],
           className
         )}
       >
         {/* Header */}
-        <div className="flex items-start justify-between pb-3">
+        <div className="flex shrink-0 items-start justify-between pb-3 border-b border-border/50">
           <div>
             {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
             {description && (
@@ -83,17 +85,23 @@ export function Modal({
           <button
             onClick={onClose}
             type="button"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto pt-2">{children}</div>
+        {/* Content (Scrollable with min-h-0 to allow flexbox shrinking) */}
+        <div className="flex-1 min-h-0 overflow-y-auto pt-3 pr-1">{children}</div>
+
+        {/* Pinned Footer (Always visible above bottom viewport edge) */}
+        {footer && (
+          <div className="shrink-0 border-t border-border/60 pt-3.5 mt-3">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
 }
-

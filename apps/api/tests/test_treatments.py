@@ -1,13 +1,14 @@
-"""Offline tests for Treatment: public schemas, GET /treatments and the slug index."""
+"""Tests for Treatment: public schemas, GET /api/v1/treatments endpoint, and slug unique index."""
 
 import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Index
+from sqlalchemy import Index, Table
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex
 
@@ -18,6 +19,11 @@ from app.models.treatment import Treatment
 from app.schemas.treatment import TreatmentDetail, TreatmentListItem
 
 PRIVATE_FIELDS = {"pending_changes", "lock_version", "deleted_at", "status"}
+
+
+# ------------------------------------------------------------------------------
+# 1. Public Response Schemas (Offline tests)
+# ------------------------------------------------------------------------------
 
 
 def make_row(**overrides):
@@ -93,8 +99,10 @@ def test_steps_keep_order_and_duration_is_optional():
 
 
 # ------------------------------------------------------------------------------
-# GET /api/v1/treatments (mocked DB can't filter or sort, so those tests inspect the query)
+# 2. GET /api/v1/treatments (Mocked DB query and response shape)
 # ------------------------------------------------------------------------------
+
+
 def make_treatment(**overrides) -> Treatment:
     now = datetime.now(UTC)
     fields = {
@@ -157,7 +165,6 @@ def has_condition(stmt, expected) -> bool:
 
 def order_matches(stmt, *columns) -> bool:
     """True if the query sorts by exactly these table columns, in this order, ascending."""
-    # _order_by_clauses is internal SQLAlchemy API; a version upgrade could make this fail loudly
     clauses = stmt._order_by_clauses
     return len(clauses) == len(columns) and all(
         c.compare(col) for c, col in zip(clauses, columns, strict=True)
@@ -173,12 +180,12 @@ def test_list_excludes_soft_deleted(sent_query):
 
 
 def test_list_sorted_by_order_then_title(sent_query):
-    cols = Treatment.__table__.c
+    table = cast(Table, Treatment.__table__)
+    cols = table.c
     assert order_matches(sent_query, cols.order, cols.title)
 
 
 def test_list_preloads_featured_media(sent_query):
-    # Without this, lazy="raise" on Treatment.featured_media would fail at runtime
     loads = [opt for load in sent_query._with_options for opt in load.context]
     assert any(
         opt.strategy == (("lazy", "selectin"),) and "Treatment.featured_media" in str(opt.path)
@@ -224,10 +231,13 @@ def test_list_without_image_is_null(mock_db):
 
 
 # ------------------------------------------------------------------------------
-# Slug uniqueness (partial index that ignores soft-deleted rows)
+# 3. Slug Uniqueness (Partial index that ignores soft-deleted rows)
 # ------------------------------------------------------------------------------
+
+
 def _slug_indexes() -> list[Index]:
-    return [ix for ix in Treatment.__table__.indexes if [c.name for c in ix.columns] == ["slug"]]
+    table = cast(Table, Treatment.__table__)
+    return [ix for ix in table.indexes if [c.name for c in ix.columns] == ["slug"]]
 
 
 def test_treatment_slug_has_one_unique_index():
@@ -250,4 +260,5 @@ def test_treatment_slug_unique_index_ignores_soft_deleted_rows():
 
 def test_treatment_slug_column_is_not_fully_unique():
     # A plain unique=True would block reusing a soft-deleted treatment's slug
-    assert not Treatment.__table__.c.slug.unique
+    table = cast(Table, Treatment.__table__)
+    assert not table.c.slug.unique

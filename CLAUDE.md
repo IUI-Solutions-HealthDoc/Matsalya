@@ -23,6 +23,7 @@
 3. **Database & Storage Integrity:**
    - Commit DB changes *before* deleting objects from S3. Catch `IntegrityError` and return HTTP 409 Conflict.
    - Enforce `ON DELETE RESTRICT` for referenced media.
+   - Slugs must use partial unique indexes filtering `WHERE deleted_at IS NULL` (`uq_<entity>_slug_active`) so soft-deleted records do not block reusing URL slugs.
 4. **Code Quality:** Ensure all code passes `ruff check .` and `ruff format --check .` with 0 errors.
 5. **Generated API Client:** Any PR that changes an endpoint or schema must run `make generate-client` and commit `packages/api-client`; CI fails on drift.
 
@@ -35,6 +36,18 @@
    - Break large JSX trees into smaller, single-responsibility sub-components.
    - Extract state machine logic, data fetching, and side effects into custom hooks (`use...`).
    - Separate pure presentation from business logic for readability and maintainability.
+4. **Modal Viewport & Pinned Action Bar:**
+   - Dialog modals containing long forms or dynamic content (like rich text editors) must specify `max-h-[calc(100dvh-2rem)]`, `flex flex-col`, and `min-h-0 overflow-y-auto` on the content container to prevent modal cards from overflowing past the browser viewport.
+   - Action buttons (Save, Submit, Cancel) in tall modals must be placed in the modal `footer` prop so they remain pinned and accessible at all times without forcing the user to scroll through the entire form body.
+5. **Rich Text Formatting & Preflight Resets:**
+   - Because Tailwind CSS Preflight resets headings and list styles, rich text containers (`EditorContent` in TipTap and `RichTextRenderer` in public views) must apply explicit descendant classes (`[&_.tiptap_h2]`, `[&_.tiptap_ul]`, `[&_.tiptap_blockquote]`, etc.).
+   - Never use native browser dialogs (`window.prompt`, `window.alert`) for links or content input; always use inline toolbar controls or modals (`MediaPicker`).
+6. **Universal Responsive Design for All Displays:**
+   - All layouts, pages, forms, modals, tables, and toolbars must be tested and responsive across mobile (< 640px), tablet (640px–1024px), and desktop (> 1024px) viewports.
+   - Never use rigid pixel widths (`w-[500px]`); use fluid sizing (`w-full max-w-...`), flex wrapping (`flex-wrap gap-2`), and responsive grids (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`).
+   - Use `min-w-0` on shrinking flex children (like text inputs and search bars) to prevent horizontal blowout.
+   - Always wrap data tables and wide lists in `overflow-x-auto` with clean padding.
+   - Ensure touch targets on mobile are at least 36–44px and maintain bottom breathing room (`pb-16 md:pb-0`) when fixed mobile bars are present.
 
 ## Living Guardrails Protocol
 Whenever you make a major architectural decision, introduce a new pattern, or solve a tricky security/data bug:
@@ -44,6 +57,7 @@ Whenever you make a major architectural decision, introduce a new pattern, or so
 ## Pre-Completion Verification Checklist
 Before completing any task, verify:
 - [ ] **Modularity:** Are frontend components lean, properly abstracted, and reusing common UI?
+- [ ] **Responsive Design:** Did you verify mobile (< 640px), tablet (640px-1024px), and desktop layouts with zero horizontal scroll blowout?
 - [ ] **Invariants:** Are existing upload validators, DB transaction sequences, and security checks intact?
 - [ ] **Automated Tests:** Did `pytest` pass with any new tests added?
 - [ ] **Linter & Formatting:** Did `ruff check .` and `npm run lint` pass with 0 errors?

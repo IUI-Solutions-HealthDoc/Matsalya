@@ -99,6 +99,7 @@ All endpoints in `apps/api/app/api/v1/` must adhere to Section 8 conventions:
   - Code must pass `npm run lint` and TypeScript build checks.
   - **Component Reuse & Common Library:** Before building any UI element, inspect `components/ui/` and shared layout components. Never duplicate buttons, cards, badges, dialogs, or inputs across different pages.
   - **Lean & Modular Files:** Keep component files concise (target < 150–200 lines). Break large JSX trees into focused sub-components; extract form state, data fetching, and side effects into custom hooks (`use...`).
+  - **Universal Responsive Design for All Displays:** Ensure all pages, modals, forms, tables, and toolbars adapt gracefully across mobile (< 640px), tablet (640px–1024px), and desktop (> 1024px). Avoid rigid pixel widths; use fluid responsive classes (`w-full max-w-...`), flex wrapping (`flex-wrap`), responsive grids (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`), `min-w-0` on shrinking flex children, and horizontal scroll wrappers (`overflow-x-auto`) for data tables. Modals must never overflow the screen height (`max-h-[calc(100dvh-2rem)]`), with action buttons pinned to the modal footer.
   - Prefer React Server Components for public content; use Client Components only for interactivity.
   - Public fetches must specify caching and revalidation tags (`cache: 'force-cache'`, `next: { tags: [...] }`).
 

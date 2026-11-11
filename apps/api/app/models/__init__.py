@@ -1,4 +1,5 @@
 from app.models.base import Base
+from app.models.blog_post import BlogPost
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
@@ -11,6 +12,7 @@ from app.models.treatment import Treatment
 
 __all__ = [
     "Base",
+    "BlogPost",
     "ConversionEvent",
     "Enquiry",
     "Media",
