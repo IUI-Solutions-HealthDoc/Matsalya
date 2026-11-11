@@ -309,6 +309,29 @@ def test_api_delete_media_blocked_when_referenced():
         assert "Cannot delete media" in response.json()["detail"]
 
 
+def test_api_list_attachments_not_captured_by_media_id_route():
+    """Test GET /api/v1/media/attachments reaches list_attachments, not GET /{media_id}."""
+    entity_id = uuid.uuid4()
+    mock_db = AsyncMock()
+
+    with patch.object(
+        MediaService, "list_attachments", new_callable=AsyncMock, return_value=[]
+    ) as mock_list:
+        app.dependency_overrides[get_db] = lambda: mock_db
+        client = TestClient(app)
+
+        response = client.get(
+            f"/api/v1/media/attachments?entity_type=page&entity_id={entity_id}&category=gallery"
+        )
+        app.dependency_overrides.clear()
+
+        assert response.status_code == 200
+        assert response.json()["data"] == []
+        mock_list.assert_awaited_once_with(
+            db=mock_db, entity_type="page", entity_id=entity_id, category="gallery"
+        )
+
+
 @pytest.mark.asyncio
 async def test_delete_media_transactional_safety_integrity_error():
     """
