@@ -4,6 +4,7 @@
 
 ## Quick Command Reference
 
+- **Install backend deps:** `cd apps/api && pip install -r requirements.txt -c constraints.txt` (exact versions, same as CI)
 - **Run backend tests:** `cd apps/api && pytest`
 - **Run Python linter:** `cd apps/api && ruff check .`
 - **Run Python formatter:** `cd apps/api && ruff format .`
@@ -23,6 +24,7 @@
    - Commit DB changes *before* deleting objects from S3. Catch `IntegrityError` and return HTTP 409 Conflict.
    - Enforce `ON DELETE RESTRICT` for referenced media.
 4. **Code Quality:** Ensure all code passes `ruff check .` and `ruff format --check .` with 0 errors.
+5. **Generated API Client:** Any PR that changes an endpoint or schema must run `make generate-client` and commit `packages/api-client`; CI fails on drift.
 
 ## Frontend Architecture & Modularity (`apps/web`)
 
