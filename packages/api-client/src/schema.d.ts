@@ -86,6 +86,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List blog articles
+         * @description Retrieve paginated list of blog articles with optional category, search, and status filtering.
+         */
+        get: operations["list_blog_posts_api_v1_blog_get"];
+        put?: never;
+        /**
+         * Create blog article (Admin)
+         * @description Create a new blog article in draft or published state.
+         */
+        post: operations["create_blog_post_api_v1_blog_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get blog article by slug
+         * @description Retrieve a single published blog article by its unique URL slug.
+         */
+        get: operations["get_blog_post_by_slug_api_v1_blog__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Soft-delete blog article (Admin)
+         * @description Soft-delete a blog article by setting deleted_at timestamp.
+         */
+        delete: operations["delete_blog_post_api_v1_blog__post_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update blog article (Admin)
+         * @description Update blog article fields with optimistic concurrency locking.
+         */
+        patch: operations["update_blog_post_api_v1_blog__post_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/blog/{post_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish blog article (Admin)
+         * @description Transition an article from draft to published status.
+         */
+        post: operations["publish_blog_post_api_v1_blog__post_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events/call-click": {
         parameters: {
             query?: never;
@@ -100,6 +188,26 @@ export interface paths {
          * @description Logs conversion events when visitors click to telephone the hospital.
          */
         post: operations["record_call_click_api_v1_events_call_click_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treatments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published treatments (Public)
+         * @description All live treatments for the /treatments hub and homepage cards, in display order.
+         */
+        get: operations["list_treatments_api_v1_treatments_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -141,27 +249,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/media/{media_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get media asset details */
-        get: operations["get_media_api_v1_media__media_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete media asset (Admin)
-         * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
-         */
-        delete: operations["delete_media_api_v1_media__media_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -211,6 +298,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get media asset details */
+        get: operations["get_media_api_v1_media__media_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete media asset (Admin)
+         * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
+         */
+        delete: operations["delete_media_api_v1_media__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -232,6 +340,121 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BlogPostCreate */
+        BlogPostCreate: {
+            /** Title */
+            title: string;
+            /** Slug */
+            slug?: string | null;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Cover Media Id */
+            cover_media_id?: string | null;
+            /**
+             * Category
+             * @default ivf_basics
+             */
+            category: string;
+            /** Author Name */
+            author_name?: string | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /**
+             * Status
+             * @default draft
+             */
+            status: string;
+        };
+        /** BlogPostRead */
+        BlogPostRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Cover Media Id */
+            cover_media_id?: string | null;
+            cover_media?: components["schemas"]["MediaRead"] | null;
+            /** Category */
+            category: string;
+            /** Author Name */
+            author_name?: string | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Status */
+            status: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Pending Changes */
+            pending_changes?: {
+                [key: string]: unknown;
+            } | null;
+            /** Lock Version */
+            lock_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Display Author */
+            readonly display_author: string;
+        };
+        /** BlogPostUpdate */
+        BlogPostUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Cover Media Id */
+            cover_media_id?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Author Name */
+            author_name?: string | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Pending Changes */
+            pending_changes?: {
+                [key: string]: unknown;
+            } | null;
+            /** Lock Version */
+            lock_version?: number | null;
+        };
         /** Body_upload_media_api_v1_media_upload_post */
         Body_upload_media_api_v1_media_upload_post: {
             /**
@@ -276,6 +499,10 @@ export interface components {
              */
             created_at: string;
         };
+        /** DataEnvelope[BlogPostRead] */
+        DataEnvelope_BlogPostRead_: {
+            data: components["schemas"]["BlogPostRead"];
+        };
         /** DataEnvelope[ConversionEventRead] */
         DataEnvelope_ConversionEventRead_: {
             data: components["schemas"]["ConversionEventRead"];
@@ -296,6 +523,11 @@ export interface components {
         DataEnvelope_list_MediaAttachmentRead__: {
             /** Data */
             data: components["schemas"]["MediaAttachmentRead"][];
+        };
+        /** DataEnvelope[list[TreatmentListItem]] */
+        DataEnvelope_list_TreatmentListItem__: {
+            /** Data */
+            data: components["schemas"]["TreatmentListItem"][];
         };
         /** EnquiryCreate */
         EnquiryCreate: {
@@ -516,6 +748,12 @@ export interface components {
              */
             reference_count: number;
         };
+        /** PaginatedDataEnvelope[BlogPostRead] */
+        PaginatedDataEnvelope_BlogPostRead_: {
+            /** Data */
+            data: components["schemas"]["BlogPostRead"][];
+            meta: components["schemas"]["PaginationMeta"];
+        };
         /** PaginatedDataEnvelope[EnquiryRead] */
         PaginatedDataEnvelope_EnquiryRead_: {
             /** Data */
@@ -536,6 +774,40 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /**
+         * TreatmentImage
+         * @description Public subset of Media: never exposes storage keys or uploader ids.
+         */
+        TreatmentImage: {
+            /** Url */
+            url: string;
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+        };
+        /**
+         * TreatmentListItem
+         * @description A treatment card on the /treatments hub and the homepage.
+         */
+        TreatmentListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Short Description */
+            short_description?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Order */
+            order: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -747,6 +1019,210 @@ export interface operations {
             };
         };
     };
+    list_blog_posts_api_v1_blog_get: {
+        parameters: {
+            query?: {
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+                /** @description Filter by category slug */
+                category?: string | null;
+                /** @description Filter by status (default: 'published'; use 'all' for admin) */
+                status?: string | null;
+                /** @description Search query across title and excerpt */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_blog_post_api_v1_blog_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogPostCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_blog_post_by_slug_api_v1_blog__slug__get: {
+        parameters: {
+            query?: {
+                /** @description Whether to include draft articles (admin preview) */
+                include_drafts?: boolean;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_blog_post_api_v1_blog__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_blog_post_api_v1_blog__post_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogPostUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_blog_post_api_v1_blog__post_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_call_click_api_v1_events_call_click_post: {
         parameters: {
             query?: never;
@@ -776,6 +1252,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_treatments_api_v1_treatments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_TreatmentListItem__"];
                 };
             };
         };
@@ -839,66 +1335,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedDataEnvelope_MediaRead_"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_media_api_v1_media__media_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataEnvelope_MediaRead_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_media_api_v1_media__media_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                media_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -986,6 +1422,66 @@ export interface operations {
             header?: never;
             path: {
                 attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_media_api_v1_media__media_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_MediaRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_media_api_v1_media__media_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
             };
             cookie?: never;
         };
