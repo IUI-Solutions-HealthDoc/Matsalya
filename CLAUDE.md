@@ -22,6 +22,7 @@
 3. **Database & Storage Integrity:**
    - Commit DB changes *before* deleting objects from S3. Catch `IntegrityError` and return HTTP 409 Conflict.
    - Enforce `ON DELETE RESTRICT` for referenced media.
+   - Slugs must use partial unique indexes filtering `WHERE deleted_at IS NULL` (`uq_<entity>_slug_active`) so soft-deleted records do not block reusing URL slugs.
 4. **Code Quality:** Ensure all code passes `ruff check .` and `ruff format --check .` with 0 errors.
 
 ## Frontend Architecture & Modularity (`apps/web`)
@@ -33,6 +34,12 @@
    - Break large JSX trees into smaller, single-responsibility sub-components.
    - Extract state machine logic, data fetching, and side effects into custom hooks (`use...`).
    - Separate pure presentation from business logic for readability and maintainability.
+4. **Modal Viewport & Pinned Action Bar:**
+   - Dialog modals containing long forms or dynamic content (like rich text editors) must specify `max-h-[calc(100dvh-2rem)]`, `flex flex-col`, and `min-h-0 overflow-y-auto` on the content container to prevent modal cards from overflowing past the browser viewport.
+   - Action buttons (Save, Submit, Cancel) in tall modals must be placed in the modal `footer` prop so they remain pinned and accessible at all times without forcing the user to scroll through the entire form body.
+5. **Rich Text Formatting & Preflight Resets:**
+   - Because Tailwind CSS Preflight resets headings and list styles, rich text containers (`EditorContent` in TipTap and `RichTextRenderer` in public views) must apply explicit descendant classes (`[&_.tiptap_h2]`, `[&_.tiptap_ul]`, `[&_.tiptap_blockquote]`, etc.).
+   - Never use native browser dialogs (`window.prompt`, `window.alert`) for links or content input; always use inline toolbar controls or modals (`MediaPicker`).
 
 ## Living Guardrails Protocol
 Whenever you make a major architectural decision, introduce a new pattern, or solve a tricky security/data bug:

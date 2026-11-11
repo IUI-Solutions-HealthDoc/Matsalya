@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -22,8 +22,17 @@ class BlogPost(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Publi
     """
 
     __tablename__ = "blog_posts"
+    __table_args__ = (
+        # Slug is unique among live rows only, so a soft-deleted post's slug can be reused
+        Index(
+            "uq_blog_posts_slug_active",
+            "slug",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
 
-    slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
     content: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)

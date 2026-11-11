@@ -1,8 +1,12 @@
 import uuid
 from datetime import UTC, datetime
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 from fastapi.testclient import TestClient
+from sqlalchemy import Index, Table
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateIndex
 
 from app.core.database import get_db
 from app.main import app
@@ -244,3 +248,28 @@ def test_delete_blog_post():
         assert post.deleted_at is not None
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def _blog_slug_indexes() -> list[Index]:
+    table = cast(Table, BlogPost.__table__)
+    return [ix for ix in table.indexes if [c.name for c in ix.columns] == ["slug"]]
+
+
+def test_blog_post_slug_has_one_unique_index():
+    indexes = _blog_slug_indexes()
+    assert len(indexes) == 1
+    assert indexes[0].unique is True
+
+
+def test_blog_post_slug_unique_index_ignores_soft_deleted_rows():
+    (index,) = _blog_slug_indexes()
+    sql = str(CreateIndex(index).compile(dialect=postgresql.dialect()))
+    assert sql == (
+        "CREATE UNIQUE INDEX uq_blog_posts_slug_active ON blog_posts (slug) "
+        "WHERE deleted_at IS NULL"
+    )
+
+
+def test_blog_post_slug_column_is_not_fully_unique():
+    table = cast(Table, BlogPost.__table__)
+    assert not table.c.slug.unique
