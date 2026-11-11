@@ -56,7 +56,7 @@ export function Navbar() {
           </a>
           <Link
             href="/contact"
-            className={cn(buttonVariants({ size: "sm" }), "hidden md:inline-flex rounded-full px-5")}
+            className={cn(buttonVariants({ size: "md" }), "hidden md:inline-flex")}
           >
             Book Your Consultation
           </Link>
