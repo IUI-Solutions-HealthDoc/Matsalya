@@ -189,12 +189,13 @@ npm run dev
 cd apps/api
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt  # exact versions, same as CI
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 
-# Generate API Client
-cd apps/api && python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > ../../packages/api-client/openapi.json
+# Generate API Client (commit the result; CI fails if it is out of date)
+cd packages/api-client && npm install && cd ../..
+cd apps/api && python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))" > ../../packages/api-client/openapi.json
 cd ../../packages/api-client && npx openapi-typescript openapi.json -o src/schema.d.ts
 ```
 </details>

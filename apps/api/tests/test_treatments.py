@@ -1,18 +1,29 @@
-"""Offline tests for the public Treatment response schemas (no database needed)."""
+"""Tests for Treatment: public schemas, GET /api/v1/treatments endpoint, and slug unique index."""
 
 import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Index, Table
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex
 
+from app.core.database import get_db
+from app.main import app
+from app.models.media import Media
 from app.models.treatment import Treatment
 from app.schemas.treatment import TreatmentDetail, TreatmentListItem
 
 PRIVATE_FIELDS = {"pending_changes", "lock_version", "deleted_at", "status"}
+
+
+# ------------------------------------------------------------------------------
+# 1. Public Response Schemas (Offline tests)
+# ------------------------------------------------------------------------------
 
 
 def make_row(**overrides):
@@ -85,6 +96,143 @@ def test_steps_keep_order_and_duration_is_optional():
     assert [s.title for s in steps] == ["Stimulation", "Egg retrieval"]
     assert steps[0].duration == "10–12 days"
     assert steps[1].duration is None
+
+
+# ------------------------------------------------------------------------------
+# 2. GET /api/v1/treatments (Mocked DB query and response shape)
+# ------------------------------------------------------------------------------
+
+
+def make_treatment(**overrides) -> Treatment:
+    now = datetime.now(UTC)
+    fields = {
+        "id": uuid.uuid4(),
+        "slug": "ivf",
+        "title": "IVF",
+        "short_description": "In vitro fertilisation",
+        "order": 1,
+        "status": "published",
+        "featured_media": None,
+        "created_at": now,
+        "updated_at": now,
+    }
+    fields.update(overrides)
+    return Treatment(**fields)
+
+
+def make_media() -> Media:
+    return Media(
+        id=uuid.uuid4(),
+        filename="ivf.jpg",
+        url="https://cdn.example.com/media/ivf.jpg",
+        key="media/2026/ivf.jpg",  # internal: must not reach the public
+        kind="image",
+        alt_text="Embryologist at work",
+        mime_type="image/jpeg",
+        size=12345,
+        width=1200,
+        height=800,
+        uploaded_by=uuid.uuid4(),  # internal: must not reach the public
+    )
+
+
+@pytest.fixture
+def mock_db():
+    db = AsyncMock()
+    db.rows = []
+    result = MagicMock()
+    result.scalars.return_value.all.side_effect = lambda: db.rows
+    db.execute.return_value = result
+    app.dependency_overrides[get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()  # runs even if the test fails
+
+
+@pytest.fixture
+def sent_query(mock_db):
+    TestClient(app).get("/api/v1/treatments")
+    return mock_db.execute.call_args.args[0]
+
+
+def has_condition(stmt, expected) -> bool:
+    """True if `expected` is one of the WHERE conditions, in any order."""
+    where = stmt.whereclause
+    if where is None:
+        return False
+    conditions = getattr(where, "clauses", [where])
+    return any(c.compare(expected) for c in conditions)
+
+
+def order_matches(stmt, *columns) -> bool:
+    """True if the query sorts by exactly these table columns, in this order, ascending."""
+    clauses = stmt._order_by_clauses
+    return len(clauses) == len(columns) and all(
+        c.compare(col) for c, col in zip(clauses, columns, strict=True)
+    )
+
+
+def test_list_excludes_drafts(sent_query):
+    assert has_condition(sent_query, Treatment.status == "published")
+
+
+def test_list_excludes_soft_deleted(sent_query):
+    assert has_condition(sent_query, Treatment.deleted_at.is_(None))
+
+
+def test_list_sorted_by_order_then_title(sent_query):
+    table = cast(Table, Treatment.__table__)
+    cols = table.c
+    assert order_matches(sent_query, cols.order, cols.title)
+
+
+def test_list_preloads_featured_media(sent_query):
+    loads = [opt for load in sent_query._with_options for opt in load.context]
+    assert any(
+        opt.strategy == (("lazy", "selectin"),) and "Treatment.featured_media" in str(opt.path)
+        for opt in loads
+    )
+
+
+def test_list_response_shape(mock_db):
+    client = TestClient(app)
+
+    empty = client.get("/api/v1/treatments")
+    assert empty.status_code == 200
+    assert empty.json() == {"data": []}
+
+    mock_db.rows = [make_treatment(slug="ivf"), make_treatment(slug="icsi", title="ICSI")]
+    response = client.get("/api/v1/treatments")
+    body = response.json()
+
+    assert response.status_code == 200
+    assert set(body) == {"data"}
+    assert [t["slug"] for t in body["data"]] == ["ivf", "icsi"]
+
+
+def test_list_image_exposes_only_public_fields(mock_db):
+    mock_db.rows = [make_treatment(featured_media=make_media())]
+
+    image = TestClient(app).get("/api/v1/treatments").json()["data"][0]["featured_media"]
+
+    assert image == {
+        "url": "https://cdn.example.com/media/ivf.jpg",
+        "alt_text": "Embryologist at work",
+        "width": 1200,
+        "height": 800,
+    }
+
+
+def test_list_without_image_is_null(mock_db):
+    mock_db.rows = [make_treatment(featured_media=None)]
+
+    item = TestClient(app).get("/api/v1/treatments").json()["data"][0]
+
+    assert item["featured_media"] is None
+
+
+# ------------------------------------------------------------------------------
+# 3. Slug Uniqueness (Partial index that ignores soft-deleted rows)
+# ------------------------------------------------------------------------------
 
 
 def _slug_indexes() -> list[Index]:

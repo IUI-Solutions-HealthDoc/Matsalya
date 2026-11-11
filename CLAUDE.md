@@ -4,6 +4,7 @@
 
 ## Quick Command Reference
 
+- **Install backend deps:** `cd apps/api && pip install -r requirements.txt -c constraints.txt` (exact versions, same as CI)
 - **Run backend tests:** `cd apps/api && pytest`
 - **Run Python linter:** `cd apps/api && ruff check .`
 - **Run Python formatter:** `cd apps/api && ruff format .`
@@ -24,6 +25,7 @@
    - Enforce `ON DELETE RESTRICT` for referenced media.
    - Slugs must use partial unique indexes filtering `WHERE deleted_at IS NULL` (`uq_<entity>_slug_active`) so soft-deleted records do not block reusing URL slugs.
 4. **Code Quality:** Ensure all code passes `ruff check .` and `ruff format --check .` with 0 errors.
+5. **Generated API Client:** Any PR that changes an endpoint or schema must run `make generate-client` and commit `packages/api-client`; CI fails on drift.
 
 ## Frontend Architecture & Modularity (`apps/web`)
 

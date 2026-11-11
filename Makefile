@@ -15,7 +15,8 @@ docker-logs: ## View logs from Docker services
 
 install: ## Install dependencies for both frontend and backend
 	cd apps/web && npm install
-	cd apps/api && pip install -r requirements.txt
+	cd apps/api && pip install -r requirements.txt -c constraints.txt
+	cd packages/api-client && npm install
 
 dev: ## Run both web frontend and API backend in parallel
 	@echo "Starting development servers..."
@@ -51,6 +52,6 @@ format: ## Auto-format code
 	cd apps/web && npm run format
 
 generate-client: ## Regenerate TypeScript API client from OpenAPI schema
-	cd apps/api && python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > ../../packages/api-client/openapi.json
+	cd apps/api && python -c "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))" > ../../packages/api-client/openapi.json
 	cd packages/api-client && npx openapi-typescript openapi.json -o src/schema.d.ts
 

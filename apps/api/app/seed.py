@@ -118,13 +118,20 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
         "short_description": "Eggs and sperm are combined in the lab and an embryo is "
         "transferred to the uterus.",
         "image": "seed-ivf.jpg",
-        "who_its_for": {
-            "items": [
-                "Blocked or damaged fallopian tubes",
-                "Unexplained infertility after other treatments",
-                "Low sperm count or motility",
-            ]
-        },
+        "who_its_for": [
+            {
+                "title": "Blocked or damaged fallopian tubes",
+                "text": "Fertilisation happens in the lab, so the tubes are not needed.",
+            },
+            {
+                "title": "Unexplained infertility after other treatments",
+                "text": "IVF may be considered when simpler treatments such as IUI have not worked.",
+            },
+            {
+                "title": "Low sperm count or motility",
+                "text": "IVF needs fewer sperm than natural conception, and ICSI can be added.",
+            },
+        ],
         "process_steps": [
             {"title": "Consultation", "description": "Review history, tests and options."},
             {"title": "Ovarian stimulation", "description": "Medication to grow several eggs."},
@@ -139,9 +146,20 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
         "title": "IUI (Intrauterine Insemination)",
         "short_description": "Prepared sperm is placed directly in the uterus around ovulation.",
         "image": "seed-iui.jpg",
-        "who_its_for": {
-            "items": ["Mild male-factor infertility", "Cervical factor", "Use of donor sperm"]
-        },
+        "who_its_for": [
+            {
+                "title": "Mild male-factor infertility",
+                "text": "Washed, concentrated sperm can help when count or motility is slightly low.",
+            },
+            {
+                "title": "Cervical factor",
+                "text": "Placing sperm directly in the uterus bypasses the cervix.",
+            },
+            {
+                "title": "Use of donor sperm",
+                "text": "IUI is a common, simple way to use donor sperm.",
+            },
+        ],
         "process_steps": [
             {"title": "Cycle monitoring", "description": "Track ovulation with scans."},
             {"title": "Sperm preparation", "description": "The sample is washed in the lab."},
@@ -154,9 +172,16 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
         "title": "ICSI (Intracytoplasmic Sperm Injection)",
         "short_description": "A single sperm is injected into each egg as part of IVF.",
         "image": "seed-icsi.jpg",
-        "who_its_for": {
-            "items": ["Very low sperm count", "Previous fertilisation failure with IVF"]
-        },
+        "who_its_for": [
+            {
+                "title": "Very low sperm count",
+                "text": "Only one sperm is needed for each egg.",
+            },
+            {
+                "title": "Previous fertilisation failure with IVF",
+                "text": "Injecting the sperm can help when eggs did not fertilise in an earlier cycle.",
+            },
+        ],
         "process_steps": [
             {"title": "IVF stimulation", "description": "Same first steps as IVF."},
             {"title": "Sperm injection", "description": "One sperm is injected into each egg."},
@@ -169,9 +194,16 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
         "title": "Egg Freezing",
         "short_description": "Eggs are collected and frozen for possible use in the future.",
         "image": "seed-egg-freezing.jpg",
-        "who_its_for": {
-            "items": ["Planning pregnancy later", "Before medical treatment such as chemotherapy"]
-        },
+        "who_its_for": [
+            {
+                "title": "Planning pregnancy later",
+                "text": "Frozen eggs keep the quality they had at the age they were frozen.",
+            },
+            {
+                "title": "Before medical treatment such as chemotherapy",
+                "text": "Some treatments can harm the ovaries, so eggs may be frozen beforehand.",
+            },
+        ],
         "process_steps": [
             {"title": "Stimulation", "description": "Medication to grow several eggs."},
             {"title": "Egg retrieval", "description": "A short procedure under sedation."},

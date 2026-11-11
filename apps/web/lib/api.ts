@@ -1,8 +1,5 @@
 import createClient from "openapi-fetch";
-// Note: When packages/api-client is generated via `make generate-client`,
-// this imports the full typed schema: import type { paths } from "@packages/api-client";
-// For now, paths is defined as any until the first generation.
-export interface paths {}
+import type { paths } from "@packages/api-client";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -11,7 +8,7 @@ const API_BASE_URL =
  * Type-safe API Client for FastAPI backend
  */
 export const client = createClient<paths>({
-  baseUrl: `${API_BASE_URL}/api/v1`,
+  baseUrl: API_BASE_URL, // generated paths already start with /api/v1
 });
 
 /**
