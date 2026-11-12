@@ -84,6 +84,22 @@ def test_seed_treatments_load_into_public_detail_schema():
         assert detail.who_its_for, spec["slug"]
 
 
+def test_seed_rich_text_uses_tiptap_doc_format():
+    # RichTextRenderer only shows text for TipTap docs: paragraph -> content -> text node
+    bodies = [p["body"] for p in seed.SEED_PAGES]
+    bodies += [t["body"] for t in seed.SEED_TREATMENTS]
+    bodies += [s["content"] for s in seed.SEED_STORIES]
+
+    for body in bodies:
+        assert body["type"] == "doc"
+        assert body["content"]
+        for paragraph in body["content"]:
+            assert paragraph["type"] == "paragraph"
+            (text_node,) = paragraph["content"]
+            assert text_node["type"] == "text"
+            assert text_node["text"].strip()
+
+
 def test_seed_enquiries_are_fictional_and_valid():
     for enquiry in seed.SEED_ENQUIRIES:
         assert enquiry["status"] in {"new", "contacted", "closed", "spam"}
