@@ -1,7 +1,7 @@
 """create_faqs_table
 
 Revision ID: b7e3f1a92c4d
-Revises: ed41653a70d0
+Revises: 00caa9b88dbf
 Create Date: 2026-11-12 10:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b7e3f1a92c4d"
-down_revision: str | Sequence[str] | None = "ed41653a70d0"
+down_revision: str | Sequence[str] | None = "00caa9b88dbf"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

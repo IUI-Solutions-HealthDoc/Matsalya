@@ -214,8 +214,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/faqs": {
     "/api/v1/treatments/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published treatment (Public)
+         * @description One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.
+         */
+        get: operations["get_treatment_api_v1_treatments__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faqs": {
         parameters: {
             query?: never;
             header?: never;
@@ -282,12 +301,6 @@ export interface paths {
         put?: never;
         /** Publish FAQ (Admin) */
         post: operations["publish_faq_api_v1_faqs__faq_id__publish_post"];
-         * Get a published treatment (Public)
-         * @description One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.
-         */
-        get: operations["get_treatment_api_v1_treatments__slug__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -603,13 +616,14 @@ export interface components {
         DataEnvelope_MediaRead_: {
             data: components["schemas"]["MediaRead"];
         };
+        /** DataEnvelope[TreatmentDetail] */
+        DataEnvelope_TreatmentDetail_: {
+            data: components["schemas"]["TreatmentDetail"];
+        };
         /** DataEnvelope[list[FAQItem]] */
         DataEnvelope_list_FAQItem__: {
             /** Data */
             data: components["schemas"]["FAQItem"][];
-        /** DataEnvelope[TreatmentDetail] */
-        DataEnvelope_TreatmentDetail_: {
-            data: components["schemas"]["TreatmentDetail"];
         };
         /** DataEnvelope[list[MediaAttachmentRead]] */
         DataEnvelope_list_MediaAttachmentRead__: {
@@ -1519,6 +1533,37 @@ export interface operations {
             };
         };
     };
+    get_treatment_api_v1_treatments__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_faqs_api_v1_faqs_get: {
         parameters: {
             query?: {
@@ -1681,13 +1726,11 @@ export interface operations {
         };
     };
     publish_faq_api_v1_faqs__faq_id__publish_post: {
-    get_treatment_api_v1_treatments__slug__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 faq_id: string;
-                slug: string;
             };
             cookie?: never;
         };
@@ -1700,7 +1743,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_FAQAdmin_"];
-                    "application/json": components["schemas"]["DataEnvelope_TreatmentDetail_"];
                 };
             };
             /** @description Validation Error */

@@ -716,6 +716,49 @@
         }
       }
     },
+    "/api/v1/treatments/{slug}": {
+      "get": {
+        "tags": [
+          "Treatments"
+        ],
+        "summary": "Get a published treatment (Public)",
+        "description": "One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.",
+        "operationId": "get_treatment_api_v1_treatments__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_TreatmentDetail_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/faqs": {
       "get": {
         "tags": [
@@ -960,24 +1003,12 @@
         "parameters": [
           {
             "name": "faq_id",
-    "/api/v1/treatments/{slug}": {
-      "get": {
-        "tags": [
-          "Treatments"
-        ],
-        "summary": "Get a published treatment (Public)",
-        "description": "One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.",
-        "operationId": "get_treatment_api_v1_treatments__slug__get",
-        "parameters": [
-          {
-            "name": "slug",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "title": "Faq Id"
-              "title": "Slug"
             }
           }
         ],
@@ -988,7 +1019,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DataEnvelope_FAQAdmin_"
-                  "$ref": "#/components/schemas/DataEnvelope_TreatmentDetail_"
                 }
               }
             }
@@ -2007,14 +2037,6 @@
         ],
         "title": "DataEnvelope[MediaRead]"
       },
-      "DataEnvelope_list_FAQItem__": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/FAQItem"
-            },
-            "type": "array",
-            "title": "Data"
       "DataEnvelope_TreatmentDetail_": {
         "properties": {
           "data": {
@@ -2025,8 +2047,23 @@
         "required": [
           "data"
         ],
-        "title": "DataEnvelope[list[FAQItem]]"
         "title": "DataEnvelope[TreatmentDetail]"
+      },
+      "DataEnvelope_list_FAQItem__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FAQItem"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[list[FAQItem]]"
       },
       "DataEnvelope_list_MediaAttachmentRead__": {
         "properties": {
