@@ -1,8 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface UseEnquiryFormProps {
   source?: string;
   treatmentId?: string;
+}
+
+const CONSENT_UNAVAILABLE_MESSAGE =
+  "Online booking is unavailable right now. Please call the clinic.";
+
+/** Live privacy policy version the visitor is agreeing to, or null if none is published. */
+async function fetchConsentVersion(): Promise<number | null> {
+  try {
+    const res = await fetch("/api/v1/consent-version");
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data?.version ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryFormProps) {
@@ -19,6 +34,12 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [policyVersion, setPolicyVersion] = useState<number | null>(null);
+
+  // Load the version when the form opens, so consent is for the policy the visitor could read
+  useEffect(() => {
+    fetchConsentVersion().then(setPolicyVersion);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +68,12 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
     setLoading(true);
 
     try {
+      const consentVersion = policyVersion ?? (await fetchConsentVersion());
+      if (consentVersion === null) {
+        throw new Error(CONSENT_UNAVAILABLE_MESSAGE);
+      }
+      setPolicyVersion(consentVersion);
+
       const response = await fetch("/api/v1/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -60,12 +87,17 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
           source_page: source,
           treatment_id: treatmentId || null,
           consent_given_at: new Date().toISOString(),
-          consent_policy_version: 1,
+          consent_policy_version: consentVersion,
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        if (errorData?.error?.code === "consent_outdated") {
+          // Policy changed while the form was open: load the new version and ask to re-agree
+          setPolicyVersion(await fetchConsentVersion());
+          setFormData((prev) => ({ ...prev, consent: false }));
+        }
         throw new Error(
           errorData?.error?.message || errorData?.detail || "Failed to submit request."
         );
