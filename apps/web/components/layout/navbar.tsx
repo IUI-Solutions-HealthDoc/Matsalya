@@ -1,9 +1,11 @@
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import Image from "next/image";
 import { buttonVariants } from "@/components/ui/button";
 import { MobileMenu } from "@/components/layout/mobile-menu";
-import { SITE } from "@/lib/site";
+import { SITE, formatPhoneHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import type { SiteSettingsData } from "@/components/settings/types";
 
 const NAV_LINKS = [
   { href: "/treatments", label: "Treatments" },
@@ -15,22 +17,47 @@ const NAV_LINKS = [
   { href: "/blog", label: "Blog" },
 ];
 
+interface NavbarProps {
+  settings?: SiteSettingsData | null;
+}
+
 /** Floating pill navbar that sticks to the top of public pages. */
-export function Navbar() {
+export function Navbar({ settings }: NavbarProps) {
+  const hospitalName = settings?.hospital_name || SITE.name;
+  const phoneDisplay = settings?.phone || SITE.phoneDisplay;
+  const phoneHref = formatPhoneHref(phoneDisplay);
+  const logoUrl = settings?.logo_media?.url;
+
   return (
-    <nav className="sticky top-3 z-50 w-full px-4 sm:px-6">
-      <div className="relative mx-auto w-full max-w-[1120px] flex items-center justify-between gap-4 rounded-full border border-line bg-white/95 px-5 sm:px-6 py-2 shadow-sm backdrop-blur-md">
+    <nav className="sticky top-3 z-50 w-full px-3 sm:px-6">
+      <div className="relative mx-auto w-full max-w-[1120px] flex items-center justify-between gap-2 sm:gap-4 rounded-full border border-line bg-white/95 px-4 sm:px-6 py-2 shadow-sm backdrop-blur-md">
         {/* Brand Logo & Name */}
-        <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-rose shrink-0 group">
-          <Image
-            src="/favicon.png"
-            alt="Matsalya IVF Hospital"
-            width={36}
-            height={36}
-            className="h-9 w-9 object-contain transition-transform group-hover:scale-105"
-            priority
-          />
-          <span className="font-bold text-xl tracking-tight text-rose">{SITE.name}</span>
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 font-bold text-xl text-rose shrink min-w-0 group">
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={hospitalName}
+              className="h-8 sm:h-9 w-auto max-w-[120px] sm:max-w-[160px] object-contain transition-transform group-hover:scale-105 shrink-0"
+            />
+          ) : (
+            <Image
+              src="/favicon.png"
+              alt={hospitalName}
+              width={36}
+              height={36}
+              className="h-8 sm:h-9 w-8 sm:w-9 object-contain transition-transform group-hover:scale-105 shrink-0"
+              priority
+            />
+          )}
+          <span
+            className={cn(
+              "font-bold text-base sm:text-lg lg:text-xl tracking-tight text-rose truncate max-w-[130px] sm:max-w-[220px] md:max-w-[280px]",
+              logoUrl ? "hidden sm:inline-block" : "inline-block"
+            )}
+            title={hospitalName}
+          >
+            {hospitalName}
+          </span>
         </Link>
 
         {/* Desktop Navigation Links */}
@@ -47,12 +74,12 @@ export function Navbar() {
         </div>
 
         {/* Actions (Phone, CTA, Mobile Menu) */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <a
-            href={SITE.phoneHref}
+            href={phoneHref}
             className="hidden sm:inline-block whitespace-nowrap text-sm font-bold text-rose px-2 hover:underline"
           >
-            {SITE.phoneDisplay}
+            {phoneDisplay}
           </a>
           <Link
             href="/contact"
