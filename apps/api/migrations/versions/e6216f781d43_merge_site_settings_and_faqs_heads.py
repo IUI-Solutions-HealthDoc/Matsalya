@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 # revision identifiers, used by Alembic.
 revision: str = "e6216f781d43"
-down_revision: str | None = ("b7e3f1a92c4d", "f6e1633fc2d1")
+down_revision: str | Sequence[str] | None = ("b7e3f1a92c4d", "f6e1633fc2d1")
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
