@@ -17,6 +17,7 @@ from app.main import app
 from app.models.faq import FAQ
 from app.models.treatment import Treatment
 from app.schemas.faq import FAQAdmin
+from tests.helpers import has_condition
 
 URL = "/api/v1/faqs"
 COLS = cast(sa.Table, FAQ.__table__).c
@@ -67,15 +68,6 @@ def mock_db():
 def sent_query(mock_db, url=URL):
     TestClient(app).get(url)
     return mock_db.execute.call_args.args[0]
-
-
-def has_condition(stmt, expected) -> bool:
-    """True if `expected` is one of the WHERE conditions, in any order."""
-    where = stmt.whereclause
-    if where is None:
-        return False
-    conditions = getattr(where, "clauses", [where])
-    return any(c.compare(expected) for c in conditions)
 
 
 # ------------------------------------------------------------------------------

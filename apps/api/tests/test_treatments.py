@@ -17,6 +17,7 @@ from app.main import app
 from app.models.media import Media
 from app.models.treatment import Treatment
 from app.schemas.treatment import TreatmentDetail, TreatmentListItem
+from tests.helpers import has_condition
 
 PRIVATE_FIELDS = {"pending_changes", "lock_version", "deleted_at", "status"}
 
@@ -153,15 +154,6 @@ def mock_db():
 def sent_query(mock_db):
     TestClient(app).get("/api/v1/treatments")
     return mock_db.execute.call_args.args[0]
-
-
-def has_condition(stmt, expected) -> bool:
-    """True if `expected` is one of the WHERE conditions, in any order."""
-    where = stmt.whereclause
-    if where is None:
-        return False
-    conditions = getattr(where, "clauses", [where])
-    return any(c.compare(expected) for c in conditions)
 
 
 def order_matches(stmt, *columns) -> bool:

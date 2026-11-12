@@ -307,6 +307,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published site stats (Public)
+         * @description Verified numbers for the homepage, in display order. Never returns drafts.
+         */
+        get: operations["list_stats_api_v1_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/upload": {
         parameters: {
             query?: never;
@@ -629,6 +649,11 @@ export interface components {
         DataEnvelope_list_MediaAttachmentRead__: {
             /** Data */
             data: components["schemas"]["MediaAttachmentRead"][];
+        };
+        /** DataEnvelope[list[SiteStatItem]] */
+        DataEnvelope_list_SiteStatItem__: {
+            /** Data */
+            data: components["schemas"]["SiteStatItem"][];
         };
         /** DataEnvelope[list[TreatmentListItem]] */
         DataEnvelope_list_TreatmentListItem__: {
@@ -985,6 +1010,25 @@ export interface components {
             description: string;
             /** Duration */
             duration?: string | null;
+        };
+        /**
+         * SiteStatItem
+         * @description Public stat. source_note, last_verified_at and publishing fields stay internal.
+         */
+        SiteStatItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Note */
+            note?: string | null;
+            /** Order */
+            order: number;
         };
         /**
          * TreatmentDetail
@@ -1752,6 +1796,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stats_api_v1_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_SiteStatItem__"];
                 };
             };
         };

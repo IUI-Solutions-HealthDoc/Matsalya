@@ -1036,6 +1036,28 @@
         }
       }
     },
+    "/api/v1/stats": {
+      "get": {
+        "tags": [
+          "Site Stats"
+        ],
+        "summary": "List published site stats (Public)",
+        "description": "Verified numbers for the homepage, in display order. Never returns drafts.",
+        "operationId": "list_stats_api_v1_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_list_SiteStatItem__"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/media/upload": {
       "post": {
         "tags": [
@@ -2081,6 +2103,22 @@
         ],
         "title": "DataEnvelope[list[MediaAttachmentRead]]"
       },
+      "DataEnvelope_list_SiteStatItem__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SiteStatItem"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[list[SiteStatItem]]"
+      },
       "DataEnvelope_list_TreatmentListItem__": {
         "properties": {
           "data": {
@@ -3013,6 +3051,47 @@
         ],
         "title": "ProcessStep",
         "description": "One step of the treatment timeline. Steps are shown in list order."
+      },
+      "SiteStatItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "value",
+          "order"
+        ],
+        "title": "SiteStatItem",
+        "description": "Public stat. source_note, last_verified_at and publishing fields stay internal."
       },
       "TreatmentDetail": {
         "properties": {
