@@ -1,4 +1,4 @@
-"""Tests for Treatment: public schemas, GET /api/v1/treatments endpoint, and slug unique index."""
+"""Tests for Treatment: public schemas, list and detail endpoints, and slug unique index."""
 
 import uuid
 from datetime import UTC, datetime
@@ -141,7 +141,8 @@ def mock_db():
     db = AsyncMock()
     db.rows = []
     result = MagicMock()
-    result.scalars.return_value.all.side_effect = lambda: db.rows
+    result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
+    result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None  # detail
     db.execute.return_value = result
     app.dependency_overrides[get_db] = lambda: db
     yield db
@@ -171,6 +172,15 @@ def order_matches(stmt, *columns) -> bool:
     )
 
 
+def preloads_featured_media(stmt) -> bool:
+    """True if the query selectin-loads the image (lazy="raise" would fail without it)."""
+    loads = [opt for load in stmt._with_options for opt in load.context]
+    return any(
+        opt.strategy == (("lazy", "selectin"),) and "Treatment.featured_media" in str(opt.path)
+        for opt in loads
+    )
+
+
 def test_list_excludes_drafts(sent_query):
     assert has_condition(sent_query, Treatment.status == "published")
 
@@ -186,11 +196,7 @@ def test_list_sorted_by_order_then_title(sent_query):
 
 
 def test_list_preloads_featured_media(sent_query):
-    loads = [opt for load in sent_query._with_options for opt in load.context]
-    assert any(
-        opt.strategy == (("lazy", "selectin"),) and "Treatment.featured_media" in str(opt.path)
-        for opt in loads
-    )
+    assert preloads_featured_media(sent_query)
 
 
 def test_list_response_shape(mock_db):
@@ -231,7 +237,65 @@ def test_list_without_image_is_null(mock_db):
 
 
 # ------------------------------------------------------------------------------
-# 3. Slug Uniqueness (Partial index that ignores soft-deleted rows)
+# 3. GET /api/v1/treatments/{slug} (Mocked DB query and response shape)
+# ------------------------------------------------------------------------------
+
+DETAIL_URL = "/api/v1/treatments/ivf"
+
+
+@pytest.fixture
+def sent_detail_query(mock_db):
+    TestClient(app).get(DETAIL_URL)
+    return mock_db.execute.call_args.args[0]
+
+
+def test_detail_excludes_drafts(sent_detail_query):
+    assert has_condition(sent_detail_query, Treatment.status == "published")
+
+
+def test_detail_excludes_soft_deleted(sent_detail_query):
+    assert has_condition(sent_detail_query, Treatment.deleted_at.is_(None))
+
+
+def test_detail_looks_up_slug_from_url(sent_detail_query):
+    assert has_condition(sent_detail_query, Treatment.slug == "ivf")
+
+
+def test_detail_preloads_featured_media(sent_detail_query):
+    assert preloads_featured_media(sent_detail_query)
+
+
+def test_detail_response_shape(mock_db):
+    mock_db.rows = [make_treatment(who_its_for=[{"title": "Blocked tubes", "text": "..."}])]
+
+    response = TestClient(app).get(DETAIL_URL)
+    body = response.json()
+
+    assert response.status_code == 200
+    assert set(body) == {"data"}
+    assert set(body["data"]) == set(TreatmentDetail.model_fields)
+    assert body["data"]["who_its_for"] == [{"title": "Blocked tubes", "text": "..."}]
+
+
+def test_detail_never_exposes_private_fields(mock_db):
+    mock_db.rows = [make_treatment(pending_changes={"title": "Unpublished draft"}, lock_version=3)]
+
+    data = TestClient(app).get(DETAIL_URL).json()["data"]
+
+    assert PRIVATE_FIELDS.isdisjoint(data)
+    assert data["title"] == "IVF"  # the live title, not the draft
+
+
+def test_detail_unknown_slug_is_404(mock_db):
+    # Drafts and deleted rows are filtered out by the query, so they reach this same path
+    response = TestClient(app).get("/api/v1/treatments/does-not-exist")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Treatment not found"}
+
+
+# ------------------------------------------------------------------------------
+# 4. Slug Uniqueness (Partial index that ignores soft-deleted rows)
 # ------------------------------------------------------------------------------
 
 

@@ -960,12 +960,24 @@
         "parameters": [
           {
             "name": "faq_id",
+    "/api/v1/treatments/{slug}": {
+      "get": {
+        "tags": [
+          "Treatments"
+        ],
+        "summary": "Get a published treatment (Public)",
+        "description": "One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.",
+        "operationId": "get_treatment_api_v1_treatments__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "title": "Faq Id"
+              "title": "Slug"
             }
           }
         ],
@@ -976,6 +988,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DataEnvelope_FAQAdmin_"
+                  "$ref": "#/components/schemas/DataEnvelope_TreatmentDetail_"
                 }
               }
             }
@@ -2002,6 +2015,10 @@
             },
             "type": "array",
             "title": "Data"
+      "DataEnvelope_TreatmentDetail_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TreatmentDetail"
           }
         },
         "type": "object",
@@ -2009,6 +2026,7 @@
           "data"
         ],
         "title": "DataEnvelope[list[FAQItem]]"
+        "title": "DataEnvelope[TreatmentDetail]"
       },
       "DataEnvelope_list_MediaAttachmentRead__": {
         "properties": {
@@ -2929,6 +2947,153 @@
         ],
         "title": "PaginationMeta"
       },
+      "ProcessStep": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "ProcessStep",
+        "description": "One step of the treatment timeline. Steps are shown in list order."
+      },
+      "TreatmentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "short_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Description"
+          },
+          "featured_media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TreatmentImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "who_its_for": {
+            "items": {
+              "$ref": "#/components/schemas/WhoItsForItem"
+            },
+            "type": "array",
+            "title": "Who Its For"
+          },
+          "process_steps": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessStep"
+            },
+            "type": "array",
+            "title": "Process Steps"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "meta_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "order",
+          "updated_at"
+        ],
+        "title": "TreatmentDetail",
+        "description": "The full /treatments/[slug] page. Never includes pending_changes or lock_version."
+      },
       "TreatmentImage": {
         "properties": {
           "url": {
@@ -3066,6 +3231,24 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WhoItsForItem": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "WhoItsForItem"
       }
     }
   }

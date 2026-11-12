@@ -215,6 +215,7 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/faqs": {
+    "/api/v1/treatments/{slug}": {
         parameters: {
             query?: never;
             header?: never;
@@ -281,6 +282,12 @@ export interface paths {
         put?: never;
         /** Publish FAQ (Admin) */
         post: operations["publish_faq_api_v1_faqs__faq_id__publish_post"];
+         * Get a published treatment (Public)
+         * @description One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.
+         */
+        get: operations["get_treatment_api_v1_treatments__slug__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -600,6 +607,9 @@ export interface components {
         DataEnvelope_list_FAQItem__: {
             /** Data */
             data: components["schemas"]["FAQItem"][];
+        /** DataEnvelope[TreatmentDetail] */
+        DataEnvelope_TreatmentDetail_: {
+            data: components["schemas"]["TreatmentDetail"];
         };
         /** DataEnvelope[list[MediaAttachmentRead]] */
         DataEnvelope_list_MediaAttachmentRead__: {
@@ -951,6 +961,57 @@ export interface components {
             total: number;
         };
         /**
+         * ProcessStep
+         * @description One step of the treatment timeline. Steps are shown in list order.
+         */
+        ProcessStep: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Duration */
+            duration?: string | null;
+        };
+        /**
+         * TreatmentDetail
+         * @description The full /treatments/[slug] page. Never includes pending_changes or lock_version.
+         */
+        TreatmentDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Short Description */
+            short_description?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Order */
+            order: number;
+            /** Who Its For */
+            who_its_for?: components["schemas"]["WhoItsForItem"][];
+            /** Process Steps */
+            process_steps?: components["schemas"]["ProcessStep"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * TreatmentImage
          * @description Public subset of Media: never exposes storage keys or uploader ids.
          */
@@ -996,6 +1057,13 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WhoItsForItem */
+        WhoItsForItem: {
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -1613,11 +1681,13 @@ export interface operations {
         };
     };
     publish_faq_api_v1_faqs__faq_id__publish_post: {
+    get_treatment_api_v1_treatments__slug__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 faq_id: string;
+                slug: string;
             };
             cookie?: never;
         };
@@ -1630,6 +1700,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_FAQAdmin_"];
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentDetail_"];
                 };
             };
             /** @description Validation Error */
