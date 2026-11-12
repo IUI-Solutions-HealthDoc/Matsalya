@@ -6,6 +6,7 @@ from app.models.media import Media, MediaAttachment
 from app.models.page import Page
 from app.models.page_version import PageVersion
 from app.models.rate_limit_bucket import RateLimitBucket
+from app.models.site_settings import SiteSettings
 from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
@@ -20,6 +21,7 @@ __all__ = [
     "Page",
     "PageVersion",
     "RateLimitBucket",
+    "SiteSettings",
     "SlugRedirect",
     "SuccessStory",
     "Treatment",

@@ -1,6 +1,7 @@
 import React from "react";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { MapPin, Clock, Phone, Mail, Compass } from "lucide-react";
+import { getSiteSettings, formatPhoneHref } from "@/lib/site";
 
 export const metadata = {
   title: "Book Your Consultation & Contact | Matsalya IVF Hospital",
@@ -8,7 +9,9 @@ export const metadata = {
     "Request an in-person or virtual fertility consultation with our clinical coordination team at Matsalya IVF Hospital in Noida.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const settings = await getSiteSettings();
+
   return (
     <div className="py-16 md:py-24 bg-gradient-to-b from-blush/60 via-white to-sky/30">
       <div className="container mx-auto max-w-[1120px] px-6">
@@ -27,7 +30,7 @@ export default function ContactPage() {
           <div className="lg:col-span-5 bg-gradient-to-br from-blush-2 via-sky-2 to-blush p-8 sm:p-10 flex flex-col justify-between">
             <div className="space-y-6">
               <div>
-                <h2 className="text-xl font-bold text-ink mb-1">Matsalya IVF Centre</h2>
+                <h2 className="text-xl font-bold text-ink mb-1">{settings.hospital_name}</h2>
                 <p className="text-xs text-mutedInk">Advanced Reproductive Medicine &amp; Embryology</p>
               </div>
 
@@ -39,7 +42,7 @@ export default function ContactPage() {
                   <div>
                     <span className="font-semibold block">Address</span>
                     <span className="text-xs text-mutedInk leading-relaxed">
-                      24 Rosewood Avenue, Sector 18, Noida, Uttar Pradesh 201301
+                      {settings.address}
                     </span>
                   </div>
                 </div>
@@ -50,9 +53,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <span className="font-semibold block">OPD Hours</span>
-                    <span className="text-xs text-mutedInk">
-                      Monday to Saturday: 9:00 AM – 6:00 PM (IST)<br />
-                      Sunday: Emergency embryology only
+                    <span className="text-xs text-mutedInk whitespace-pre-line">
+                      {settings.opd_timings}
                     </span>
                   </div>
                 </div>
@@ -63,8 +65,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <span className="font-semibold block">Direct Telephone</span>
-                    <a href="tel:+919876543210" className="text-xs text-rose font-bold hover:underline">
-                      +91 98765 43210
+                    <a href={formatPhoneHref(settings.phone)} className="text-xs text-rose font-bold hover:underline">
+                      {settings.phone}
                     </a>
                   </div>
                 </div>
@@ -75,8 +77,8 @@ export default function ContactPage() {
                   </div>
                   <div>
                     <span className="font-semibold block">Clinical Email</span>
-                    <a href="mailto:care@matsalya.com" className="text-xs text-rose font-bold hover:underline">
-                      care@matsalya.com
+                    <a href={`mailto:${settings.email}`} className="text-xs text-rose font-bold hover:underline">
+                      {settings.email}
                     </a>
                   </div>
                 </div>
@@ -96,8 +98,8 @@ export default function ContactPage() {
             </div>
 
             <div className="mt-8 pt-6 border-t border-line/60">
-              <span className="block text-xs font-mono text-mutedInk">
-                ART Registration: ART-0000-2026
+              <span className="block text-xs font-mono text-mutedInk font-semibold">
+                ART Registration: {settings.art_registration_no}
               </span>
             </div>
           </div>
@@ -111,4 +113,3 @@ export default function ContactPage() {
     </div>
   );
 }
-

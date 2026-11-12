@@ -46,7 +46,7 @@ export function MediaField({
   const isImage = value?.kind === "image";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 w-full min-w-0">
       {/* Field Label & Description */}
       <div>
         <label className="text-sm font-semibold text-foreground flex items-center gap-1">
@@ -54,7 +54,7 @@ export function MediaField({
           {required && <span className="text-destructive">*</span>}
         </label>
         {description && (
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{description}</p>
         )}
       </div>
 
@@ -70,42 +70,52 @@ export function MediaField({
 
       {/* Selected Media Card or Empty Drop Area */}
       {value ? (
-        <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-4 rounded-lg border bg-card p-3 shadow-sm border-border">
-          {/* Thumbnail preview */}
-          <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-md border bg-muted/30 flex items-center justify-center">
-            {isImage ? (
-              <img
-                src={value.url}
-                alt={value.alt_text || value.filename}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <FileText className="h-8 w-8 text-primary/70" />
-            )}
-            <Badge
-              variant="secondary"
-              className="absolute bottom-1 right-1 text-[9px] font-mono px-1 py-0 backdrop-blur-md bg-black/60 text-white"
-            >
-              {value.mime_type.split("/")[1]?.toUpperCase()}
-            </Badge>
-          </div>
+        <div className="relative flex flex-col gap-3 rounded-lg border bg-card p-3 shadow-sm border-border w-full min-w-0">
+          {/* Top row: Thumbnail preview + Metadata info */}
+          <div className="flex items-center gap-3 w-full min-w-0">
+            <div className="relative h-16 w-20 sm:h-18 sm:w-24 shrink-0 overflow-hidden rounded-md border bg-muted/30 flex items-center justify-center">
+              {isImage ? (
+                <img
+                  src={value.url}
+                  alt={value.alt_text || value.filename}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <FileText className="h-8 w-8 text-primary/70" />
+              )}
+              <Badge
+                variant="secondary"
+                className="absolute bottom-1 right-1 text-[9px] font-mono px-1 py-0 backdrop-blur-md bg-black/60 text-white"
+              >
+                {value.mime_type.split("/")[1]?.toUpperCase()}
+              </Badge>
+            </div>
 
-          {/* Details */}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-foreground truncate">{value.filename}</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {formatBytes(value.size)}
-              {value.width && value.height && ` · ${value.width} × ${value.height} px`}
-            </p>
-            {value.alt_text && (
-              <p className="text-[11px] text-muted-foreground italic truncate mt-1">
-                Alt: &ldquo;{value.alt_text}&rdquo;
+            {/* Details */}
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <p
+                className="text-xs font-semibold text-foreground truncate"
+                title={value.filename}
+              >
+                {value.filename}
               </p>
-            )}
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                {formatBytes(value.size)}
+                {value.width && value.height && ` · ${value.width} × ${value.height} px`}
+              </p>
+              {value.alt_text && (
+                <p
+                  className="text-[11px] text-muted-foreground italic truncate mt-0.5"
+                  title={value.alt_text}
+                >
+                  Alt: &ldquo;{value.alt_text}&rdquo;
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* Actions: Replace vs Detach Locally */}
-          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          {/* Bottom row: Actions pinned to action strip */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/50">
             <Button
               type="button"
               variant="outline"
@@ -125,14 +135,14 @@ export function MediaField({
               className="gap-1 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
               <X className="h-3.5 w-3.5" />
-              <span>Detach from Page</span>
+              <span>Detach</span>
             </Button>
           </div>
         </div>
       ) : (
         <div
           onClick={() => setIsPickerOpen(true)}
-          className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-border hover:border-primary/50 bg-muted/10 p-6 text-center cursor-pointer transition-colors"
+          className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-border hover:border-primary/50 bg-muted/10 p-6 text-center cursor-pointer transition-colors w-full"
         >
           <ImageIcon className="h-8 w-8 text-muted-foreground/60 mb-2" />
           <p className="text-xs font-semibold text-foreground">
@@ -161,4 +171,3 @@ export function MediaField({
     </div>
   );
 }
-

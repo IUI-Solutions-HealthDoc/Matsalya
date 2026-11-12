@@ -6,6 +6,7 @@ import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
 import { FAQChat } from "@/components/home/faq-chat";
 import { ReviewTabs } from "@/components/home/review-tabs";
 import { EnquiryForm } from "@/components/enquiry-form";
+import { getSiteSettings, formatPhoneHref } from "@/lib/site";
 
 export const metadata = {
   title: "Matsalya IVF Hospital | World-Class Fertility Care in Noida",
@@ -13,7 +14,8 @@ export const metadata = {
     "Accessible and world-class fertility care. Advanced embryology cleanroom laboratories, ethical care, and transparent clinical guidance.",
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const settings = await getSiteSettings();
   return (
     <div className="flex flex-col">
       {/* --------------------------------------------------------------------- */}
@@ -42,10 +44,10 @@ export default function HomePage() {
                   Book Your Consultation
                 </Link>
                 <a
-                  href="tel:+919876543210"
+                  href={formatPhoneHref(settings.phone)}
                   className="rounded-full border border-rose bg-white px-7 py-3.5 text-sm font-semibold text-rose hover:bg-blush transition-colors"
                 >
-                  Call +91 98765 43210
+                  Call {settings.phone}
                 </a>
               </div>
 
@@ -535,10 +537,15 @@ export default function HomePage() {
 
                 <div className="rounded-2xl bg-white/80 p-4 border border-line/60 space-y-1.5">
                   <div className="text-xs font-bold text-rose uppercase tracking-wide">Prefer to call right now?</div>
-                  <a href="tel:+919876543210" className="block text-lg font-bold text-ink hover:text-rose transition-colors">
-                    +91 98765 43210
+                  <a
+                    href={formatPhoneHref(settings.phone)}
+                    className="block text-lg font-bold text-ink hover:text-rose transition-colors"
+                  >
+                    {settings.phone}
                   </a>
-                  <div className="text-xs text-mutedInk">OPD: Mon to Sat, 9:00 AM – 6:00 PM</div>
+                  <div className="text-xs text-mutedInk whitespace-pre-line">
+                    OPD: {settings.opd_timings}
+                  </div>
                 </div>
               </div>
 
