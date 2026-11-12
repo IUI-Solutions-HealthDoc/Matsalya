@@ -242,6 +242,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/treatments/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published treatment (Public)
+         * @description One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.
+         */
+        get: operations["get_treatment_api_v1_treatments__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published FAQs (Public)
+         * @description Global FAQs for /faqs, or one treatment's FAQs with ?treatment=<slug>. Never returns drafts.
+         */
+        get: operations["list_faqs_api_v1_faqs_get"];
+        put?: never;
+        /** Create FAQ as a draft (Admin) */
+        post: operations["create_faq_api_v1_faqs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faqs/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all FAQs, drafts included (Admin) */
+        get: operations["list_all_faqs_api_v1_faqs_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faqs/{faq_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete FAQ (Admin) */
+        delete: operations["delete_faq_api_v1_faqs__faq_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit FAQ; changes go live directly (Admin) */
+        patch: operations["update_faq_api_v1_faqs__faq_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/faqs/{faq_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish FAQ (Admin) */
+        post: operations["publish_faq_api_v1_faqs__faq_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get published page by slug (Public)
+         * @description A live static page such as about, facility or privacy-policy.
+         */
+        get: operations["get_page_api_v1_pages__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/upload": {
         parameters: {
             query?: never;
@@ -342,6 +455,26 @@ export interface paths {
          * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
          */
         delete: operations["delete_media_api_v1_media__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consent-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current privacy policy version (Public)
+         * @description The version the Book Your Consultation form must send as consent_policy_version.
+         */
+        get: operations["get_consent_version_api_v1_consent_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -496,6 +629,14 @@ export interface components {
              */
             alt_text?: string | null;
         };
+        /**
+         * ConsentVersionRead
+         * @description The privacy policy version a visitor agrees to when submitting the enquiry form.
+         */
+        ConsentVersionRead: {
+            /** Version */
+            version: number;
+        };
         /** ConversionEventCreate */
         ConversionEventCreate: {
             /**
@@ -531,6 +672,10 @@ export interface components {
         DataEnvelope_BlogPostRead_: {
             data: components["schemas"]["BlogPostRead"];
         };
+        /** DataEnvelope[ConsentVersionRead] */
+        DataEnvelope_ConsentVersionRead_: {
+            data: components["schemas"]["ConsentVersionRead"];
+        };
         /** DataEnvelope[ConversionEventRead] */
         DataEnvelope_ConversionEventRead_: {
             data: components["schemas"]["ConversionEventRead"];
@@ -538,6 +683,10 @@ export interface components {
         /** DataEnvelope[EnquiryRead] */
         DataEnvelope_EnquiryRead_: {
             data: components["schemas"]["EnquiryRead"];
+        };
+        /** DataEnvelope[FAQAdmin] */
+        DataEnvelope_FAQAdmin_: {
+            data: components["schemas"]["FAQAdmin"];
         };
         /** DataEnvelope[MediaAttachmentRead] */
         DataEnvelope_MediaAttachmentRead_: {
@@ -547,9 +696,22 @@ export interface components {
         DataEnvelope_MediaRead_: {
             data: components["schemas"]["MediaRead"];
         };
+        /** DataEnvelope[PageRead] */
+        DataEnvelope_PageRead_: {
+            data: components["schemas"]["PageRead"];
+        };
         /** DataEnvelope[SiteSettingsRead] */
         DataEnvelope_SiteSettingsRead_: {
             data: components["schemas"]["SiteSettingsRead"];
+        };
+        /** DataEnvelope[TreatmentDetail] */
+        DataEnvelope_TreatmentDetail_: {
+            data: components["schemas"]["TreatmentDetail"];
+        };
+        /** DataEnvelope[list[FAQItem]] */
+        DataEnvelope_list_FAQItem__: {
+            /** Data */
+            data: components["schemas"]["FAQItem"][];
         };
         /** DataEnvelope[list[MediaAttachmentRead]] */
         DataEnvelope_list_MediaAttachmentRead__: {
@@ -677,6 +839,109 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** ErrorDetail */
+        ErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details?: unknown | null;
+        };
+        /**
+         * ErrorEnvelope
+         * @description Standard error response envelope.
+         */
+        ErrorEnvelope: {
+            error: components["schemas"]["ErrorDetail"];
+        };
+        /**
+         * FAQAdmin
+         * @description FAQ as the admin sees it, drafts included.
+         */
+        FAQAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Category */
+            category: string;
+            /** Order */
+            order: number;
+            /** Treatment Id */
+            treatment_id: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FAQCreate */
+        FAQCreate: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /**
+             * Category
+             * @default general
+             */
+            category: string;
+            /** Treatment Id */
+            treatment_id?: string | null;
+            /**
+             * Order
+             * @default 0
+             */
+            order: number;
+        };
+        /**
+         * FAQItem
+         * @description Public FAQ. Never includes status, treatment_id or deleted_at.
+         */
+        FAQItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Category */
+            category: string;
+            /** Order */
+            order: number;
+        };
+        /**
+         * FAQUpdate
+         * @description Only the fields sent are changed. treatment_id may be null (makes the FAQ global).
+         */
+        FAQUpdate: {
+            /** Question */
+            question?: string | null;
+            /** Answer */
+            answer?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Treatment Id */
+            treatment_id?: string | null;
+            /** Order */
+            order?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -780,6 +1045,39 @@ export interface components {
              */
             reference_count: number;
         };
+        /**
+         * PageRead
+         * @description A published static page (about, facility, privacy-policy, ...).
+         *
+         *     Never includes pending_changes, lock_version, status or the legal reviewer's name.
+         */
+        PageRead: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Sections */
+            sections?: unknown[] | null;
+            /** Version */
+            version: number;
+            /** Is Legal */
+            is_legal: boolean;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {
             /** Data */
@@ -790,6 +1088,12 @@ export interface components {
         PaginatedDataEnvelope_EnquiryRead_: {
             /** Data */
             data: components["schemas"]["EnquiryRead"][];
+            meta: components["schemas"]["PaginationMeta"];
+        };
+        /** PaginatedDataEnvelope[FAQAdmin] */
+        PaginatedDataEnvelope_FAQAdmin_: {
+            /** Data */
+            data: components["schemas"]["FAQAdmin"][];
             meta: components["schemas"]["PaginationMeta"];
         };
         /** PaginatedDataEnvelope[MediaRead] */
@@ -806,6 +1110,18 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /**
+         * ProcessStep
+         * @description One step of the treatment timeline. Steps are shown in list order.
+         */
+        ProcessStep: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Duration */
+            duration?: string | null;
         };
         /** SiteSettingsRead */
         SiteSettingsRead: {
@@ -895,6 +1211,45 @@ export interface components {
             } | null;
         };
         /**
+         * TreatmentDetail
+         * @description The full /treatments/[slug] page. Never includes pending_changes or lock_version.
+         */
+        TreatmentDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Short Description */
+            short_description?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Order */
+            order: number;
+            /** Who Its For */
+            who_its_for?: components["schemas"]["WhoItsForItem"][];
+            /** Process Steps */
+            process_steps?: components["schemas"]["ProcessStep"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
          * TreatmentImage
          * @description Public subset of Media: never exposes storage keys or uploader ids.
          */
@@ -940,6 +1295,13 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WhoItsForItem */
+        WhoItsForItem: {
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -1030,6 +1392,15 @@ export interface operations {
                     "application/json": components["schemas"]["DataEnvelope_EnquiryRead_"];
                 };
             };
+            /** @description consent_outdated: policy version changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1037,6 +1408,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description consent_unavailable: no published policy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };
@@ -1481,6 +1861,260 @@ export interface operations {
             };
         };
     };
+    get_treatment_api_v1_treatments__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_faqs_api_v1_faqs_get: {
+        parameters: {
+            query?: {
+                /** @description Treatment slug */
+                treatment?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_FAQItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_faq_api_v1_faqs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FAQCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_FAQAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_faqs_api_v1_faqs_all_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDataEnvelope_FAQAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_faq_api_v1_faqs__faq_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                faq_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_faq_api_v1_faqs__faq_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                faq_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FAQUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_FAQAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_faq_api_v1_faqs__faq_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                faq_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_FAQAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_api_v1_pages__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PageRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_media_api_v1_media_upload_post: {
         parameters: {
             query?: never;
@@ -1706,6 +2340,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_consent_version_api_v1_consent_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_ConsentVersionRead_"];
                 };
             };
         };

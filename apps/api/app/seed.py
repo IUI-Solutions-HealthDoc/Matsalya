@@ -31,8 +31,13 @@ from app.services.media import media_service
 
 
 def _body(*paragraphs: str) -> dict[str, Any]:
-    """Minimal rich-text JSON: a list of paragraph blocks."""
-    return {"blocks": [{"type": "paragraph", "text": p} for p in paragraphs]}
+    """TipTap document JSON (the format RichTextRenderer reads): one paragraph per string."""
+    return {
+        "type": "doc",
+        "content": [
+            {"type": "paragraph", "content": [{"type": "text", "text": p}]} for p in paragraphs
+        ],
+    }
 
 
 # ------------------------------------------------------------------------------
