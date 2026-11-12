@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers
 
 from app.core.database import AsyncSessionLocal
+from app.core.security import get_password_hash
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
@@ -27,6 +28,7 @@ from app.models.page_version import PageVersion
 from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
+from app.models.user import User
 from app.services.media import media_service
 
 
@@ -546,6 +548,26 @@ async def seed_slug_redirects(db: AsyncSession) -> int:
     return added
 
 
+async def seed_users(db: AsyncSession) -> int:
+    """Seeds the default administrator account if not present."""
+    default_email = "admin@matsalya.com"
+    existing = (
+        await db.execute(select(User).where(func.lower(User.email) == default_email))
+    ).scalar_one_or_none()
+    if existing:
+        return 0
+
+    admin = User(
+        email=default_email,
+        hashed_password=get_password_hash("AdminPassword123!"),
+        full_name="Hospital Administrator",
+        role="admin",
+        is_active=True,
+    )
+    db.add(admin)
+    return 1
+
+
 async def run_seed() -> dict[str, int]:
     """Seeds every table in dependency order and commits once at the end."""
     async with AsyncSessionLocal() as db:
@@ -558,6 +580,7 @@ async def run_seed() -> dict[str, int]:
             ) from exc
 
         added = {
+            "users": await seed_users(db),
             "media": media_added,
             "treatments": await seed_treatments(db, images),
             "pages (incl. privacy version + facility gallery)": await seed_pages(db, images),

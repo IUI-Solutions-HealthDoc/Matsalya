@@ -11,14 +11,16 @@ import { GeneralSettingsCard } from "@/components/settings/general-settings-card
 import { LegalComplianceCard } from "@/components/settings/legal-compliance-card";
 import { BrandingSettingsCard } from "@/components/settings/branding-settings-card";
 import { SeoSocialCard } from "@/components/settings/seo-social-card";
+import { SecuritySettingsCard } from "@/components/settings/security-settings-card";
 
-type SettingsTab = "general" | "compliance" | "branding" | "seo";
+type SettingsTab = "general" | "compliance" | "branding" | "seo" | "security";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General & Contact" },
   { id: "compliance", label: "Legal & Compliance" },
   { id: "branding", label: "Branding Assets" },
   { id: "seo", label: "SEO & Social" },
+  { id: "security", label: "Security & Account" },
 ];
 
 export default function AdminSettingsPage() {
@@ -125,37 +127,41 @@ export default function AdminSettingsPage() {
             setSocialLinks={settings.setSocialLinks}
           />
         )}
+
+        {activeTab === "security" && <SecuritySettingsCard />}
       </div>
 
-      {/* Sticky Save Action Bar (bounded to form width only) */}
-      <div className="sticky bottom-4 z-20 rounded-xl border border-border bg-card/95 backdrop-blur-md px-4 sm:px-6 py-3 shadow-md mt-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-xs text-muted-foreground hidden sm:block">
-            {settings.isDirty ? "Remember to save your configuration changes." : "All changes saved."}
-          </div>
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-            <Button
-              type="button"
-              variant="primary"
-              onClick={settings.handleSave}
-              disabled={settings.saving}
-              className="gap-2 w-full sm:w-auto font-medium"
-            >
-              {settings.saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving Settings...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Save Changes</span>
-                </>
-              )}
-            </Button>
+      {/* Sticky Save Action Bar (bounded to form width only; omitted on security tab which has its own update button) */}
+      {activeTab !== "security" && (
+        <div className="sticky bottom-4 z-20 rounded-xl border border-border bg-card/95 backdrop-blur-md px-4 sm:px-6 py-3 shadow-md mt-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="text-xs text-muted-foreground hidden sm:block">
+              {settings.isDirty ? "Remember to save your configuration changes." : "All changes saved."}
+            </div>
+            <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={settings.handleSave}
+                disabled={settings.saving}
+                className="gap-2 w-full sm:w-auto font-medium"
+              >
+                {settings.saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Saving Settings...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Save Changes</span>
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

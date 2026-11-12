@@ -9,6 +9,7 @@ const API_BASE_URL =
  */
 export const client = createClient<paths>({
   baseUrl: API_BASE_URL, // generated paths already start with /api/v1
+  credentials: "include",
 });
 
 /**

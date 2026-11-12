@@ -1,17 +1,98 @@
 import argparse
 import asyncio
+import getpass
 import sys
+from datetime import timedelta
+
+from sqlalchemy import and_, delete, func, or_, select, update
+
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.core.security import get_password_hash
+from app.models.base import utc_now
+from app.models.enquiry import Enquiry
+from app.models.refresh_token import RefreshToken
+from app.models.user import User
 
 
-async def create_admin():
-    print("Executing: create-admin...")
-    # Will prompt for email & password, hash password and create User with role='admin'
-    print("Admin creation CLI ready for implementation.")
+async def create_admin(
+    email: str | None = None, password: str | None = None, name: str | None = None
+) -> None:
+    """Create an administrator account with role='admin'."""
+    if not email:
+        email = input("Admin email: ").strip()
+    if not email:
+        print("Error: Email is required.", file=sys.stderr)
+        sys.exit(1)
+
+    if not password:
+        password = getpass.getpass("Admin password (min 8 chars): ").strip()
+    if not password or len(password) < 8:
+        print("Error: Password must be at least 8 characters long.", file=sys.stderr)
+        sys.exit(1)
+
+    normalized_email = email.lower().strip()
+
+    async with AsyncSessionLocal() as db:
+        stmt = select(User).where(func.lower(User.email) == normalized_email)
+        result = await db.execute(stmt)
+        existing = result.scalar_one_or_none()
+
+        if existing:
+            print(f"Admin user with email '{normalized_email}' already exists.")
+            return
+
+        hashed = get_password_hash(password)
+        new_admin = User(
+            email=normalized_email,
+            hashed_password=hashed,
+            full_name=name.strip() if name else "Hospital Administrator",
+            role="admin",
+            is_active=True,
+        )
+        db.add(new_admin)
+        await db.commit()
+        print(f"Admin user '{normalized_email}' successfully created.")
 
 
-async def reset_password():
-    print("Executing: reset-password...")
-    print("Password reset CLI ready for implementation.")
+async def reset_password(email: str | None = None, new_password: str | None = None) -> None:
+    """Reset password for an existing administrator and revoke all active sessions."""
+    if not email:
+        email = input("Admin email to reset: ").strip()
+    if not email:
+        print("Error: Email is required.", file=sys.stderr)
+        sys.exit(1)
+
+    if not new_password:
+        new_password = getpass.getpass("New password (min 8 chars): ").strip()
+    if not new_password or len(new_password) < 8:
+        print("Error: Password must be at least 8 characters long.", file=sys.stderr)
+        sys.exit(1)
+
+    normalized_email = email.lower().strip()
+
+    async with AsyncSessionLocal() as db:
+        stmt = select(User).where(func.lower(User.email) == normalized_email)
+        result = await db.execute(stmt)
+        user = result.scalar_one_or_none()
+
+        if not user:
+            print(f"Error: User with email '{normalized_email}' not found.", file=sys.stderr)
+            sys.exit(1)
+
+        user.hashed_password = get_password_hash(new_password)
+
+        # Invalidate all active sessions for security
+        now = utc_now()
+        await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        await db.commit()
+        print(
+            f"Password for user '{normalized_email}' successfully reset, and active sessions revoked."
+        )
 
 
 async def retry_notifications():
@@ -20,14 +101,48 @@ async def retry_notifications():
 
 
 async def purge_expired_enquiries():
+    """Daily retention job: anonymize expired enquiries and purge stale tokens."""
     print("Executing: purge-expired-enquiries...")
-    # Daily retention job: anonymizes expired enquiries, purges expired RefreshTokens and RateLimitBuckets
-    print("Enquiry anonymization & token purge job ready for implementation.")
+    now = utc_now()
+    retention_cutoff = now - timedelta(days=settings.ENQUIRY_RETENTION_DAYS)
+    stale_revoked_cutoff = now - timedelta(days=30)
+
+    async with AsyncSessionLocal() as db:
+        # 1. Anonymize enquiries past retention period
+        stmt = (
+            update(Enquiry)
+            .where(Enquiry.created_at < retention_cutoff, Enquiry.status != "anonymized")
+            .values(
+                name="Anonymized Patient",
+                phone="[REDACTED]",
+                email=None,
+                message="[REDACTED PER DATA RETENTION POLICY]",
+                notes=None,
+                status="anonymized",
+            )
+        )
+        enquiry_res = await db.execute(stmt)
+
+        # 2. Purge expired tokens and tokens revoked > 30 days ago
+        token_stmt = delete(RefreshToken).where(
+            or_(
+                RefreshToken.expires_at < now,
+                and_(
+                    RefreshToken.revoked_at.is_not(None),
+                    RefreshToken.revoked_at < stale_revoked_cutoff,
+                ),
+            )
+        )
+        token_res = await db.execute(token_stmt)
+        await db.commit()
+
+        print(
+            f"Retention complete: {enquiry_res.rowcount} enquiries anonymized, {token_res.rowcount} stale tokens purged."
+        )
 
 
 async def seed():
     print("Executing: seed...")
-    # Imported here so the other commands don't load models and the media service
     from app.seed import run_seed
 
     added = await run_seed()
@@ -40,8 +155,17 @@ def main():
     parser = argparse.ArgumentParser(description="Matsalya IVF Hospital CLI Tools (v5.0)")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
-    subparsers.add_parser("create-admin", help="Create the initial admin user")
-    subparsers.add_parser("reset-password", help="Reset an administrator password")
+    # create-admin
+    create_parser = subparsers.add_parser("create-admin", help="Create the initial admin user")
+    create_parser.add_argument("--email", required=False, help="Administrator email address")
+    create_parser.add_argument("--password", required=False, help="Administrator password")
+    create_parser.add_argument("--name", required=False, help="Administrator full name")
+
+    # reset-password
+    reset_parser = subparsers.add_parser("reset-password", help="Reset an administrator password")
+    reset_parser.add_argument("--email", required=False, help="Administrator email address")
+    reset_parser.add_argument("--new-password", required=False, help="New administrator password")
+
     subparsers.add_parser(
         "retry-notifications", help="Retry failed email notifications (run every 5 min)"
     )
@@ -52,16 +176,16 @@ def main():
 
     args = parser.parse_args()
 
-    commands = {
-        "create-admin": create_admin,
-        "reset-password": reset_password,
-        "retry-notifications": retry_notifications,
-        "purge-expired-enquiries": purge_expired_enquiries,
-        "seed": seed,
-    }
-
-    if args.command in commands:
-        asyncio.run(commands[args.command]())
+    if args.command == "create-admin":
+        asyncio.run(create_admin(args.email, args.password, args.name))
+    elif args.command == "reset-password":
+        asyncio.run(reset_password(args.email, args.new_password))
+    elif args.command == "retry-notifications":
+        asyncio.run(retry_notifications())
+    elif args.command == "purge-expired-enquiries":
+        asyncio.run(purge_expired_enquiries())
+    elif args.command == "seed":
+        asyncio.run(seed())
     else:
         parser.print_help()
         sys.exit(1)

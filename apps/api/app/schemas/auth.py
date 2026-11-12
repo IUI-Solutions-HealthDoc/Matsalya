@@ -1,0 +1,53 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class LoginRequest(BaseModel):
+    """Admin staff login payload."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserRead(BaseModel):
+    """Publicly safe user representation."""
+
+    id: UUID
+    email: EmailStr
+    full_name: str | None = None
+    role: str = "admin"
+    is_active: bool = True
+    last_login_at: datetime | None = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TokenResponse(BaseModel):
+    """Authentication token response payload."""
+
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int = 900
+    user: UserRead
+
+
+class RefreshTokenRequest(BaseModel):
+    """Optional payload for clients unable to use httpOnly cookies."""
+
+    refresh_token: str | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    """Self-service password change payload for authenticated staff."""
+
+    current_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class AuthMessage(BaseModel):
+    """Generic status response message."""
+
+    message: str
