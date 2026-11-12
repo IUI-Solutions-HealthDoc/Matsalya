@@ -3,6 +3,7 @@
 import React from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { SeoDefaults, SocialLinks } from "./types";
 
 interface SeoSocialCardProps {
@@ -46,14 +47,14 @@ export function SeoSocialCard({
 
           <div>
             <label className="text-xs font-semibold text-foreground">Default Meta Description</label>
-            <textarea
+            <Textarea
               value={seoDefaults.meta_description || ""}
               onChange={(e) =>
                 setSeoDefaults({ ...seoDefaults, meta_description: e.target.value })
               }
               rows={2}
               placeholder="Default description displayed when an individual page lacks custom meta tags"
-              className="w-full mt-1 px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="mt-1"
             />
           </div>
         </div>

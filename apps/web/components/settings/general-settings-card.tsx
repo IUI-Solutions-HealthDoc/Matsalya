@@ -3,6 +3,7 @@
 import React from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 interface GeneralSettingsCardProps {
   hospitalName: string;
@@ -91,35 +92,35 @@ export function GeneralSettingsCard({
 
         <div>
           <label className="text-xs font-semibold text-foreground">Hospital Address *</label>
-          <textarea
+          <Textarea
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             rows={2}
             placeholder="Full physical postal address for navigation and footfall"
-            className="w-full mt-1 px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="mt-1"
           />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="text-xs font-semibold text-foreground">OPD Timings *</label>
-            <textarea
+            <Textarea
               value={opdTimings}
               onChange={(e) => setOpdTimings(e.target.value)}
               rows={3}
               placeholder="e.g. Mon–Sat: 9:00 AM – 6:00 PM (IST)"
-              className="w-full mt-1 px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="mt-1"
             />
           </div>
 
           <div>
             <label className="text-xs font-semibold text-foreground">Google Map Embed URL</label>
-            <textarea
+            <Textarea
               value={mapEmbedUrl}
               onChange={(e) => setMapEmbedUrl(e.target.value)}
               rows={3}
               placeholder="https://www.google.com/maps/embed?pb=..."
-              className="w-full mt-1 px-3 py-2 text-sm rounded-md border border-input bg-background text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono text-xs"
+              className="mt-1 font-mono text-xs"
             />
           </div>
         </div>
