@@ -46,6 +46,15 @@ def make_test_enquiry(**kwargs) -> Enquiry:
     return Enquiry(**defaults)
 
 
+def current_policy_version(version: int | None = 1):
+    """Patches the live privacy policy version that submissions are checked against."""
+    return patch(
+        "app.api.v1.enquiries.get_current_policy_version",
+        new_callable=AsyncMock,
+        return_value=version,
+    )
+
+
 # ------------------------------------------------------------------------------
 # 1. Public Submission & Validation Tests
 # ------------------------------------------------------------------------------
@@ -78,7 +87,10 @@ def test_submit_enquiry_success():
         "consent_policy_version": 1,
     }
 
-    with patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock):
+    with (
+        current_policy_version(1),
+        patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock),
+    ):
         response = client.post("/api/v1/enquiries", json=payload)
 
     app.dependency_overrides.clear()
@@ -114,7 +126,10 @@ def test_submit_enquiry_success_without_email():
         "consent_policy_version": 1,
     }
 
-    with patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock):
+    with (
+        current_policy_version(1),
+        patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock),
+    ):
         response = client.post("/api/v1/enquiries", json=payload)
 
     app.dependency_overrides.clear()
@@ -176,9 +191,12 @@ def test_submit_enquiry_spam_honeypot_detection():
         "consent_given_at": datetime.now(UTC).isoformat(),
     }
 
-    with patch.object(
-        NotificationService, "process_enquiry_notifications", new_callable=AsyncMock
-    ) as mock_notify:
+    with (
+        current_policy_version(1),
+        patch.object(
+            NotificationService, "process_enquiry_notifications", new_callable=AsyncMock
+        ) as mock_notify,
+    ):
         response = client.post("/api/v1/enquiries", json=payload)
 
     app.dependency_overrides.clear()
@@ -187,6 +205,39 @@ def test_submit_enquiry_spam_honeypot_detection():
     assert response.json()["data"]["status"] == "spam"
     # Visitor notifications must NOT be triggered for spam submissions
     mock_notify.assert_not_called()
+
+
+def _consent_payload(version: int) -> dict:
+    return {
+        "name": "Meera Iyer",
+        "phone": "+91 98765 43210",
+        "email": "meera@example.com",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+        "consent_policy_version": version,
+    }
+
+
+@pytest.mark.parametrize(
+    ("current", "status_code", "code"),
+    [(2, 409, "consent_outdated"), (None, 503, "consent_unavailable")],
+)
+def test_submit_enquiry_rejects_consent_not_for_live_policy(current, status_code, code):
+    """Consent must be for the published privacy policy version, or nothing is saved."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    with current_policy_version(current):
+        response = TestClient(app).post("/api/v1/enquiries", json=_consent_payload(1))
+    app.dependency_overrides.clear()
+
+    assert response.status_code == status_code
+    assert response.json()["error"]["code"] == code
+    saved = [call.args[0] for call in mock_db.add.call_args_list]
+    assert not any(isinstance(row, Enquiry) for row in saved)
 
 
 # ------------------------------------------------------------------------------

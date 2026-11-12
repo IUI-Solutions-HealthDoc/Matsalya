@@ -307,6 +307,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get published page by slug (Public)
+         * @description A live static page such as about, facility or privacy-policy.
+         */
+        get: operations["get_page_api_v1_pages__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/upload": {
         parameters: {
             query?: never;
@@ -407,6 +427,26 @@ export interface paths {
          * @description Deletes media from S3/MinIO and database. Returns HTTP 409 if asset is referenced by content.
          */
         delete: operations["delete_media_api_v1_media__media_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consent-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current privacy policy version (Public)
+         * @description The version the Book Your Consultation form must send as consent_policy_version.
+         */
+        get: operations["get_consent_version_api_v1_consent_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -561,6 +601,14 @@ export interface components {
              */
             alt_text?: string | null;
         };
+        /**
+         * ConsentVersionRead
+         * @description The privacy policy version a visitor agrees to when submitting the enquiry form.
+         */
+        ConsentVersionRead: {
+            /** Version */
+            version: number;
+        };
         /** ConversionEventCreate */
         ConversionEventCreate: {
             /**
@@ -596,6 +644,10 @@ export interface components {
         DataEnvelope_BlogPostRead_: {
             data: components["schemas"]["BlogPostRead"];
         };
+        /** DataEnvelope[ConsentVersionRead] */
+        DataEnvelope_ConsentVersionRead_: {
+            data: components["schemas"]["ConsentVersionRead"];
+        };
         /** DataEnvelope[ConversionEventRead] */
         DataEnvelope_ConversionEventRead_: {
             data: components["schemas"]["ConversionEventRead"];
@@ -615,6 +667,10 @@ export interface components {
         /** DataEnvelope[MediaRead] */
         DataEnvelope_MediaRead_: {
             data: components["schemas"]["MediaRead"];
+        };
+        /** DataEnvelope[PageRead] */
+        DataEnvelope_PageRead_: {
+            data: components["schemas"]["PageRead"];
         };
         /** DataEnvelope[TreatmentDetail] */
         DataEnvelope_TreatmentDetail_: {
@@ -750,6 +806,22 @@ export interface components {
             status?: ("new" | "contacted" | "closed" | "spam") | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** ErrorDetail */
+        ErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details?: unknown | null;
+        };
+        /**
+         * ErrorEnvelope
+         * @description Standard error response envelope.
+         */
+        ErrorEnvelope: {
+            error: components["schemas"]["ErrorDetail"];
         };
         /**
          * FAQAdmin
@@ -940,6 +1012,39 @@ export interface components {
              * @default 0
              */
             reference_count: number;
+        };
+        /**
+         * PageRead
+         * @description A published static page (about, facility, privacy-policy, ...).
+         *
+         *     Never includes pending_changes, lock_version, status or the legal reviewer's name.
+         */
+        PageRead: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Sections */
+            sections?: unknown[] | null;
+            /** Version */
+            version: number;
+            /** Is Legal */
+            is_legal: boolean;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {
@@ -1168,6 +1273,15 @@ export interface operations {
                     "application/json": components["schemas"]["DataEnvelope_EnquiryRead_"];
                 };
             };
+            /** @description consent_outdated: policy version changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1175,6 +1289,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description consent_unavailable: no published policy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };
@@ -1756,6 +1879,37 @@ export interface operations {
             };
         };
     };
+    get_page_api_v1_pages__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PageRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_media_api_v1_media_upload_post: {
         parameters: {
             query?: never;
@@ -1981,6 +2135,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_consent_version_api_v1_consent_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_ConsentVersionRead_"];
                 };
             };
         };
