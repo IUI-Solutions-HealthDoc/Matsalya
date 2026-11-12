@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,8 +10,15 @@ from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
 from app.models.enquiry import Enquiry
-from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
+from app.schemas.common import (
+    DataEnvelope,
+    ErrorDetail,
+    ErrorEnvelope,
+    PaginatedDataEnvelope,
+    PaginationMeta,
+)
 from app.schemas.enquiry import EnquiryCreate, EnquiryRead, EnquiryUpdate
+from app.services.consent import get_current_policy_version
 from app.services.notifications import notification_service
 
 router = APIRouter()
@@ -22,6 +30,10 @@ router = APIRouter()
     status_code=status.HTTP_201_CREATED,
     summary="Submit consultation request (Public)",
     description="Submit a consultation request from the public website. Triggers confirmation email and clinic alert.",
+    responses={
+        409: {"model": ErrorEnvelope, "description": "consent_outdated: policy version changed"},
+        503: {"model": ErrorEnvelope, "description": "consent_unavailable: no published policy"},
+    },
 )
 async def create_enquiry(
     enquiry_in: EnquiryCreate,
@@ -38,11 +50,26 @@ async def create_enquiry(
         window_seconds=600,
     )
 
-    # 2. Check spam honeypot
+    # 2. Consent must be for the live privacy policy version (ARCHITECTURE.md §9.1)
+    current_version = await get_current_policy_version(db)
+    if current_version is None:
+        return _error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "consent_unavailable",
+            "Online booking is unavailable right now. Please call the clinic.",
+        )
+    if enquiry_in.consent_policy_version != current_version:
+        return _error(
+            status.HTTP_409_CONFLICT,
+            "consent_outdated",
+            "Our privacy policy has been updated. Please review it and submit again.",
+        )
+
+    # 3. Check spam honeypot
     is_spam = bool(enquiry_in.honeypot and enquiry_in.honeypot.strip())
     initial_status = "spam" if is_spam else "new"
 
-    # 3. Create database record
+    # 4. Create database record
     enquiry_data = enquiry_in.model_dump(exclude={"honeypot", "turnstile_token"})
     if not enquiry_data.get("email"):
         enquiry_data["email"] = ""
@@ -61,7 +88,7 @@ async def create_enquiry(
     await db.commit()
     await db.refresh(enquiry)
 
-    # 4. Trigger notifications if not flagged as spam
+    # 5. Trigger notifications if not flagged as spam
     if not is_spam:
         # Background task allows immediate API response while emails dispatch safely
         background_tasks.add_task(
@@ -70,6 +97,11 @@ async def create_enquiry(
         )
 
     return DataEnvelope(data=enquiry)
+
+
+def _error(status_code: int, code: str, message: str) -> JSONResponse:
+    body = ErrorEnvelope(error=ErrorDetail(code=code, message=message))
+    return JSONResponse(status_code=status_code, content=body.model_dump())
 
 
 async def _dispatch_notifications_task(enquiry_id: uuid.UUID) -> None:
