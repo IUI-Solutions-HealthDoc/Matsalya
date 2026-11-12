@@ -1,15 +1,17 @@
+import type { SiteSettingsData } from "@/components/settings/types";
+
 /**
- * Global site-wide constants and hospital metadata.
+ * Fallback site-wide constants if the backend API is unreachable.
  */
 export const SITE = {
-  name: "Matsalya",
+  name: "Matsalya IVF Hospital",
   tagline: "Affordable + Premium IVF Hospital",
-  address: "24 Rosewood Avenue, Sector 18, Noida 201301",
-  opdTimings: "Monday to Saturday, 9:00 AM – 6:00 PM (IST)",
-  email: "care@matsalya.com",
+  address: "24 Rosewood Avenue, Sector 18, Noida, Uttar Pradesh 201301",
+  opdTimings: "Monday to Saturday: 9:00 AM – 6:00 PM (IST)",
+  email: "care@matsalyaivf.com",
   phoneDisplay: "+91 98765 43210",
   phoneHref: "tel:+919876543210",
-  artRegistrationNo: "ART-0000-2026",
+  artRegistrationNo: "UP/ART/2023/00481",
   links: {
     whatsapp: "https://wa.me/919876543210",
   },
@@ -17,3 +19,55 @@ export const SITE = {
 
 export type SiteConfig = typeof SITE;
 
+/**
+ * Fetch singleton site settings dynamically from the backend API.
+ * Uses cache: "no-store" so updates saved in /admin/settings reflect
+ * immediately on the live public site without stale cache delays.
+ */
+export async function getSiteSettings(): Promise<SiteSettingsData> {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  try {
+    const res = await fetch(`${apiUrl}/api/v1/settings`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.data) {
+        return json.data;
+      }
+    }
+  } catch (error) {
+    console.error(
+      "Failed to fetch dynamic site settings, falling back to static config:",
+      error
+    );
+  }
+
+  // Fallback defaults if API is offline or during static build
+  return {
+    id: "00000000-0000-0000-0000-000000000001",
+    hospital_name: SITE.name,
+    phone: SITE.phoneDisplay,
+    email: SITE.email,
+    emergency_phone: null,
+    address: SITE.address,
+    map_embed_url: null,
+    opd_timings: SITE.opdTimings,
+    art_registration_no: SITE.artRegistrationNo,
+    logo_media_id: null,
+    favicon_media_id: null,
+    logo_media: null,
+    favicon_media: null,
+    social_links: null,
+    accreditations: null,
+    seo_defaults: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function formatPhoneHref(phone?: string | null): string {
+  if (!phone) return SITE.phoneHref;
+  const digits = phone.replace(/[^\d+]/g, "");
+  return `tel:${digits}`;
+}

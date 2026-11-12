@@ -174,6 +174,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get site settings
+         * @description Retrieve public clinic contact, legal ART Act compliance, OPD timings, branding, and metadata.
+         */
+        get: operations["get_site_settings_api_v1_settings_get"];
+        /**
+         * Update site settings (Admin)
+         * @description Update clinic details, ART Act registration number, contact info, OPD timings, branding, and metadata.
+         */
+        put: operations["update_site_settings_api_v1_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update site settings (Admin)
+         * @description Update clinic details, ART Act registration number, contact info, OPD timings, branding, and metadata.
+         */
+        patch: operations["update_site_settings_api_v1_settings_patch"];
+        trace?: never;
+    };
     "/api/v1/events/call-click": {
         parameters: {
             query?: never;
@@ -692,6 +720,10 @@ export interface components {
         DataEnvelope_PageRead_: {
             data: components["schemas"]["PageRead"];
         };
+        /** DataEnvelope[SiteSettingsRead] */
+        DataEnvelope_SiteSettingsRead_: {
+            data: components["schemas"]["SiteSettingsRead"];
+        };
         /** DataEnvelope[TreatmentDetail] */
         DataEnvelope_TreatmentDetail_: {
             data: components["schemas"]["TreatmentDetail"];
@@ -1115,6 +1147,93 @@ export interface components {
             description: string;
             /** Duration */
             duration?: string | null;
+        };
+        /** SiteSettingsRead */
+        SiteSettingsRead: {
+            /** Hospital Name */
+            hospital_name: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Emergency Phone */
+            emergency_phone?: string | null;
+            /** Address */
+            address: string;
+            /** Map Embed Url */
+            map_embed_url?: string | null;
+            /** Opd Timings */
+            opd_timings: string;
+            /** Art Registration No */
+            art_registration_no: string;
+            /** Social Links */
+            social_links?: {
+                [key: string]: unknown;
+            } | null;
+            /** Accreditations */
+            accreditations?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Seo Defaults */
+            seo_defaults?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Logo Media Id */
+            logo_media_id?: string | null;
+            /** Favicon Media Id */
+            favicon_media_id?: string | null;
+            logo_media?: components["schemas"]["MediaRead"] | null;
+            favicon_media?: components["schemas"]["MediaRead"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SiteSettingsUpdate */
+        SiteSettingsUpdate: {
+            /** Hospital Name */
+            hospital_name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Emergency Phone */
+            emergency_phone?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Map Embed Url */
+            map_embed_url?: string | null;
+            /** Opd Timings */
+            opd_timings?: string | null;
+            /** Art Registration No */
+            art_registration_no?: string | null;
+            /** Logo Media Id */
+            logo_media_id?: string | null;
+            /** Favicon Media Id */
+            favicon_media_id?: string | null;
+            /** Social Links */
+            social_links?: {
+                [key: string]: unknown;
+            } | null;
+            /** Accreditations */
+            accreditations?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Seo Defaults */
+            seo_defaults?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * SiteStatItem
@@ -1634,6 +1753,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_site_settings_api_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteSettingsRead_"];
+                };
+            };
+        };
+    };
+    update_site_settings_api_v1_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteSettingsRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_site_settings_api_v1_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteSettingsRead_"];
                 };
             };
             /** @description Validation Error */

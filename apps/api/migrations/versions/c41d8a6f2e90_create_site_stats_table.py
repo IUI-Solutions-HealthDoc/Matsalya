@@ -1,7 +1,7 @@
 """create_site_stats_table
 
 Revision ID: c41d8a6f2e90
-Revises: b7e3f1a92c4d
+Revises: e6216f781d43
 Create Date: 2026-11-12 14:00:00.000000
 
 """
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "c41d8a6f2e90"
-down_revision: str | Sequence[str] | None = "b7e3f1a92c4d"
+down_revision: str | Sequence[str] | None = "e6216f781d43"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

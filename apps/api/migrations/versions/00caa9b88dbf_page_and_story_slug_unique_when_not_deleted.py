@@ -26,6 +26,7 @@ def upgrade() -> None:
         ["slug"],
         unique=True,
         postgresql_where=sa.text("deleted_at IS NULL"),
+        if_not_exists=True,
     )
     op.create_index(
         "uq_success_stories_slug_active",
@@ -33,6 +34,7 @@ def upgrade() -> None:
         ["slug"],
         unique=True,
         postgresql_where=sa.text("deleted_at IS NULL"),
+        if_not_exists=True,
     )
 
 
