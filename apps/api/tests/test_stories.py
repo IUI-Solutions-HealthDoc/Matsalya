@@ -1,8 +1,234 @@
+"""Tests for SuccessStory: public list and detail endpoints, and slug unique index."""
+
+import uuid
+from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Index
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex
 
+from app.core.database import get_db
+from app.main import app
+from app.models.media import Media
 from app.models.success_story import SuccessStory
+from app.models.treatment import Treatment
+from app.schemas.success_story import StoryDetail
+from tests.helpers import has_condition
+
+PRIVATE_FIELDS = {
+    "consent_obtained",
+    "consent_date",
+    "consent_note",
+    "pending_changes",
+    "lock_version",
+    "deleted_at",
+    "status",
+    "treatment_id",
+    "featured_media_id",
+}
+
+LIST_URL = "/api/v1/stories"
+DETAIL_URL = "/api/v1/stories/priya-and-rahul"
+
+
+def make_story(**overrides) -> SuccessStory:
+    now = datetime.now(UTC)
+    fields = {
+        "id": uuid.uuid4(),
+        "slug": "priya-and-rahul",
+        "title": "Our IVF journey",
+        "patient_names": "Priya & Rahul",
+        "content": {"type": "doc", "content": []},
+        "video_url": None,
+        "is_featured": False,
+        "status": "published",
+        "published_at": now,
+        "created_at": now,
+        "updated_at": now,
+        "featured_media": None,
+        "treatment": None,
+        # Internal fields
+        "consent_obtained": True,
+        "consent_date": date(2026, 1, 1),
+        "consent_note": "Signed form on file, call recorded",
+        "pending_changes": {"title": "Unpublished draft title"},
+        "lock_version": 3,
+    }
+    fields.update(overrides)
+    return SuccessStory(**fields)
+
+
+def make_media() -> Media:
+    return Media(
+        id=uuid.uuid4(),
+        filename="family.jpg",
+        url="https://cdn.example.com/media/family.jpg",
+        key="media/2026/family.jpg",  # internal: must not reach the public
+        kind="image",
+        alt_text="Parents holding their baby",
+        mime_type="image/jpeg",
+        size=12345,
+        width=1200,
+        height=800,
+        uploaded_by=uuid.uuid4(),  # internal: must not reach the public
+    )
+
+
+@pytest.fixture
+def mock_db():
+    db = AsyncMock()
+    db.rows = []
+    result = MagicMock()
+    result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
+    result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None  # detail
+    db.execute.return_value = result
+    app.dependency_overrides[get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()  # runs even if the test fails
+
+
+def sent_query(mock_db, url):
+    TestClient(app).get(url)
+    return mock_db.execute.call_args.args[0]
+
+
+def preloads(stmt, attribute: str) -> bool:
+    """True if the query selectin-loads this relationship (lazy="raise" would fail without it)."""
+    loads = [opt for load in stmt._with_options for opt in load.context]
+    return any(
+        opt.strategy == (("lazy", "selectin"),) and attribute in str(opt.path) for opt in loads
+    )
+
+
+# ------------------------------------------------------------------------------
+# 1. Both endpoints only ever read live, consented stories
+# ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("url", [LIST_URL, DETAIL_URL])
+def test_query_excludes_drafts_deleted_and_unconsented(mock_db, url):
+    stmt = sent_query(mock_db, url)
+
+    assert has_condition(stmt, SuccessStory.status == "published")
+    assert has_condition(stmt, SuccessStory.deleted_at.is_(None))
+    assert has_condition(stmt, SuccessStory.consent_obtained.is_(True))
+
+
+@pytest.mark.parametrize("url", [LIST_URL, DETAIL_URL])
+def test_query_preloads_image_and_treatment(mock_db, url):
+    stmt = sent_query(mock_db, url)
+
+    assert preloads(stmt, "SuccessStory.featured_media")
+    assert preloads(stmt, "SuccessStory.treatment")
+
+
+# ------------------------------------------------------------------------------
+# 2. GET /api/v1/stories
+# ------------------------------------------------------------------------------
+
+
+def test_list_featured_first_then_newest(mock_db):
+    stmt = sent_query(mock_db, LIST_URL)
+    clauses = stmt._order_by_clauses
+
+    assert len(clauses) == 3
+    assert clauses[0].compare(SuccessStory.is_featured.desc())
+    assert clauses[1].compare(SuccessStory.published_at.desc().nulls_last())
+    assert clauses[2].compare(SuccessStory.__table__.c.title)
+
+
+def test_list_response_shape(mock_db):
+    client = TestClient(app)
+
+    empty = client.get(LIST_URL)
+    assert empty.status_code == 200
+    assert empty.json() == {"data": []}
+
+    mock_db.rows = [make_story(slug="a", is_featured=True), make_story(slug="b")]
+    body = client.get(LIST_URL).json()
+
+    assert set(body) == {"data"}
+    assert [s["slug"] for s in body["data"]] == ["a", "b"]
+    assert body["data"][0]["is_featured"] is True
+
+
+def test_list_never_exposes_private_fields(mock_db):
+    mock_db.rows = [make_story()]
+
+    item = TestClient(app).get(LIST_URL).json()["data"][0]
+
+    assert PRIVATE_FIELDS.isdisjoint(item)
+    assert "content" not in item  # cards don't need the full story text
+
+
+def test_list_image_exposes_only_public_fields(mock_db):
+    mock_db.rows = [make_story(featured_media=make_media())]
+
+    image = TestClient(app).get(LIST_URL).json()["data"][0]["featured_media"]
+
+    assert image == {
+        "url": "https://cdn.example.com/media/family.jpg",
+        "alt_text": "Parents holding their baby",
+        "width": 1200,
+        "height": 800,
+    }
+
+
+# ------------------------------------------------------------------------------
+# 3. GET /api/v1/stories/{slug}
+# ------------------------------------------------------------------------------
+
+
+def test_detail_looks_up_slug_from_url(mock_db):
+    stmt = sent_query(mock_db, DETAIL_URL)
+
+    assert has_condition(stmt, SuccessStory.slug == "priya-and-rahul")
+
+
+def test_detail_response_shape(mock_db):
+    treatment = Treatment(id=uuid.uuid4(), slug="ivf", title="IVF", order=1, status="published")
+    mock_db.rows = [make_story(treatment=treatment, video_url="https://youtu.be/abc")]
+
+    response = TestClient(app).get(DETAIL_URL)
+    data = response.json()["data"]
+
+    assert response.status_code == 200
+    assert set(data) == set(StoryDetail.model_fields)
+    assert data["treatment"] == {"slug": "ivf", "title": "IVF"}
+    assert data["video_url"] == "https://youtu.be/abc"
+
+
+def test_detail_never_exposes_private_fields(mock_db):
+    mock_db.rows = [make_story()]
+
+    data = TestClient(app).get(DETAIL_URL).json()["data"]
+
+    assert PRIVATE_FIELDS.isdisjoint(data)
+    assert data["title"] == "Our IVF journey"  # the live title, not the draft
+
+
+def test_detail_without_treatment_is_null(mock_db):
+    mock_db.rows = [make_story(treatment=None)]
+
+    data = TestClient(app).get(DETAIL_URL).json()["data"]
+
+    assert data["treatment"] is None
+
+
+def test_detail_unknown_slug_is_404(mock_db):
+    # Drafts, deleted and unconsented rows are filtered by the query, so they reach this path
+    response = TestClient(app).get("/api/v1/stories/does-not-exist")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Story not found"}
+
+
+# ------------------------------------------------------------------------------
+# 4. Slug Uniqueness (Partial index that ignores soft-deleted rows)
+# ------------------------------------------------------------------------------
 
 
 def _slug_indexes() -> list[Index]:
