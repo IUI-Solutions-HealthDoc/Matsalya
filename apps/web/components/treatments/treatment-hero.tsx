@@ -1,33 +1,16 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Breadcrumb } from "@/components/common/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import type { TreatmentDetail } from "@/lib/treatments";
 import { TreatmentImage } from "./treatment-image";
+import { treatmentCrumbs } from "./treatment-json-ld";
 
 export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
   const image = treatment.featured_media;
   return (
     <Section tone="blush-fade">
-      <nav aria-label="Breadcrumb" className="mb-8 text-xs text-mutedInk">
-        <ol className="flex items-center gap-1.5">
-          <li>
-            <Link href="/" className="hover:text-rose">
-              Home
-            </Link>
-          </li>
-          <li className="flex items-center gap-1.5">
-            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <Link href="/treatments" className="hover:text-rose">
-              Treatments
-            </Link>
-          </li>
-          <li aria-current="page" className="flex min-w-0 items-center gap-1.5 font-medium text-ink">
-            <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{treatment.title}</span>
-          </li>
-        </ol>
-      </nav>
+      <Breadcrumb crumbs={treatmentCrumbs(treatment)} />
 
       <div className="grid items-center gap-10 md:grid-cols-2">
         <div className="min-w-0">

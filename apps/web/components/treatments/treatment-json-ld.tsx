@@ -1,7 +1,15 @@
-import type { FaqItem, TreatmentDetail } from "@/lib/treatments";
+import { JsonLd } from "@/components/common/json-ld";
+import type { FaqItem } from "@/lib/faqs";
+import { breadcrumbList, faqPage, SITE_URL, type Crumb } from "@/lib/json-ld";
+import type { TreatmentDetail } from "@/lib/treatments";
 
-// Google needs absolute URLs. Same production default as app/sitemap.ts.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.matsalya.com";
+/** The breadcrumb trail for a treatment page, shared by the hero and the JSON-LD. */
+export function treatmentCrumbs(treatment: TreatmentDetail): Crumb[] {
+  return [
+    ["Treatments", "/treatments"],
+    [treatment.title, `/treatments/${treatment.slug}`],
+  ];
+}
 
 interface TreatmentJsonLdProps {
   treatment: TreatmentDetail;
@@ -10,50 +18,16 @@ interface TreatmentJsonLdProps {
 
 /** schema.org data for search engines: MedicalProcedure, BreadcrumbList and FAQPage. */
 export function TreatmentJsonLd({ treatment, faqs }: TreatmentJsonLdProps) {
-  const url = `${SITE_URL}/treatments/${treatment.slug}`;
-  const crumbs = [
-    ["Home", SITE_URL],
-    ["Treatments", `${SITE_URL}/treatments`],
-    [treatment.title, url],
-  ];
-
-  const graph = [
+  const graph: object[] = [
     {
       "@type": "MedicalProcedure",
       name: treatment.title,
       description: treatment.short_description ?? undefined,
-      url,
+      url: `${SITE_URL}/treatments/${treatment.slug}`,
       image: treatment.featured_media?.url,
     },
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: crumbs.map(([name, item], i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        name,
-        item,
-      })),
-    },
-    ...(faqs.length
-      ? [
-          {
-            "@type": "FAQPage",
-            mainEntity: faqs.map((faq) => ({
-              "@type": "Question",
-              name: faq.question,
-              acceptedAnswer: { "@type": "Answer", text: faq.answer },
-            })),
-          },
-        ]
-      : []),
+    breadcrumbList(treatmentCrumbs(treatment)),
   ];
-
-  // Escape "<" so admin-entered text can never close the <script> tag early
-  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: json.replace(/</g, "\\u003c") }}
-    />
-  );
+  if (faqs.length > 0) graph.push(faqPage(faqs));
+  return <JsonLd graph={graph} />;
 }
