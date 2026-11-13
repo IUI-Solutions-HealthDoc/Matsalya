@@ -1107,10 +1107,7 @@ export interface components {
          * @description Admin staff login payload.
          */
         LoginRequest: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;

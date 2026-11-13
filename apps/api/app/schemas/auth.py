@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class LoginRequest(BaseModel):
     """Admin staff login payload."""
 
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    email: str
+    password: str
 
 
 class UserRead(BaseModel):

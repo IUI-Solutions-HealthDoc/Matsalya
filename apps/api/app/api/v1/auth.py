@@ -80,8 +80,11 @@ async def login(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> DataEnvelope[TokenResponse]:
-    # Look up user by lowercase email
-    stmt = select(User).where(func.lower(User.email) == payload.email.lower().strip())
+    # Look up user by lowercase email; allow 'admin' shorthand for default administrator
+    raw_email = payload.email.strip().lower()
+    lookup_email = "admin@matsalya.com" if raw_email == "admin" else raw_email
+
+    stmt = select(User).where(func.lower(User.email) == lookup_email)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 

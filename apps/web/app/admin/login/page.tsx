@@ -156,10 +156,7 @@ function LoginForm() {
 
           <div className="mt-6 border-t border-line/60 pt-4 text-center">
             <p className="text-[11px] text-mutedInk">
-              Forgot credentials? Contact your system administrator to execute{" "}
-              <code className="bg-muted px-1.5 py-0.5 rounded text-[10px] text-foreground font-mono">
-                python -m app.cli reset-password
-              </code>
+              Forgot credentials? Contact your system administrator.
             </p>
           </div>
         </CardContent>

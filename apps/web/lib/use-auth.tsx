@@ -67,7 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { success: true };
         }
 
-        const errorDetail = (error as { detail?: string })?.detail || "Invalid email or password.";
+        let errorDetail = "Invalid email or password.";
+        if (error && typeof error === "object" && "detail" in error) {
+          const detail = (error as { detail: unknown }).detail;
+          if (typeof detail === "string") {
+            errorDetail = detail;
+          } else if (Array.isArray(detail) && detail.length > 0) {
+            errorDetail = detail.map((d: { msg?: string }) => d.msg || "Invalid input").join(", ");
+          }
+        }
         return { success: false, error: errorDetail };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Network error during login.";

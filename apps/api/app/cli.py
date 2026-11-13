@@ -3,8 +3,9 @@ import asyncio
 import getpass
 import sys
 from datetime import timedelta
+from typing import Any, cast
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import CursorResult, and_, delete, func, or_, select, update
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
@@ -111,17 +112,17 @@ async def purge_expired_enquiries():
         # 1. Anonymize enquiries past retention period
         stmt = (
             update(Enquiry)
-            .where(Enquiry.created_at < retention_cutoff, Enquiry.status != "anonymized")
+            .where(Enquiry.created_at < retention_cutoff, Enquiry.anonymized_at.is_(None))
             .values(
-                name="Anonymized Patient",
-                phone="[REDACTED]",
-                email=None,
-                message="[REDACTED PER DATA RETENTION POLICY]",
+                name="[Redacted]",
+                phone="[Redacted]",
+                email="redacted@matsalya.local",
+                message=None,
                 notes=None,
-                status="anonymized",
+                anonymized_at=now,
             )
         )
-        enquiry_res = await db.execute(stmt)
+        enquiry_res = cast(CursorResult[Any], await db.execute(stmt))
 
         # 2. Purge expired tokens and tokens revoked > 30 days ago
         token_stmt = delete(RefreshToken).where(
@@ -133,7 +134,7 @@ async def purge_expired_enquiries():
                 ),
             )
         )
-        token_res = await db.execute(token_stmt)
+        token_res = cast(CursorResult[Any], await db.execute(token_stmt))
         await db.commit()
 
         print(
@@ -141,11 +142,11 @@ async def purge_expired_enquiries():
         )
 
 
-async def seed():
-    print("Executing: seed...")
+async def seed(only: str = "all"):
+    print(f"Executing: seed (dataset: {only})...")
     from app.seed import run_seed
 
-    added = await run_seed()
+    added = await run_seed(only=only)
     for table, count in added.items():
         print(f"  {table}: {count} added")
     print("Seed complete. Re-running only adds rows that are missing.")
@@ -172,7 +173,27 @@ def main():
     subparsers.add_parser(
         "purge-expired-enquiries", help="Anonymize expired enquiries and purge stale tokens (daily)"
     )
-    subparsers.add_parser("seed", help="Populate the database with sample development data")
+    # seed
+    seed_parser = subparsers.add_parser(
+        "seed", help="Populate the database with sample development data"
+    )
+    seed_parser.add_argument(
+        "--only",
+        choices=[
+            "all",
+            "admin",
+            "users",
+            "media",
+            "treatments",
+            "pages",
+            "stories",
+            "enquiries",
+            "events",
+            "redirects",
+        ],
+        default="all",
+        help="Seed only a specific dataset (default: all)",
+    )
 
     args = parser.parse_args()
 
@@ -185,7 +206,7 @@ def main():
     elif args.command == "purge-expired-enquiries":
         asyncio.run(purge_expired_enquiries())
     elif args.command == "seed":
-        asyncio.run(seed())
+        asyncio.run(seed(args.only))
     else:
         parser.print_help()
         sys.exit(1)
