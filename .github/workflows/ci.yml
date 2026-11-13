@@ -28,13 +28,18 @@ jobs:
       - run: npm ci
         working-directory: packages/api-client
 
-      - run: make generate-client
+      - run: python scripts/generate_client.py
+
+      - name: Strip BOM if present (defense-in-depth against Windows editors)
+        shell: bash
+        run: |
+          sed -i '1s/^\xEF\xBB\xBF//' packages/api-client/openapi.json
 
       - name: Fail if the committed client differs from the API
         run: |
           if [ -n "$(git status --porcelain packages/api-client)" ]; then
             git status --short packages/api-client
             git diff --stat packages/api-client
-            echo "::error::API changed but packages/api-client was not regenerated. Run 'make generate-client' and commit the result."
+            echo "::error::API changed but packages/api-client was not regenerated. Run 'npm run generate-client' and commit the result."
             exit 1
           fi

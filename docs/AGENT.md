@@ -125,7 +125,7 @@ ruff format --check .
 
 # 3. If API schemas changed, regenerate client SDK
 cd ../..
-make generate-client
+npm run generate-client
 
 # 4. If frontend was modified, verify Next.js linting
 cd apps/web

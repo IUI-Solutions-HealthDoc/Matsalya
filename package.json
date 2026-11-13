@@ -1,0 +1,28 @@
+{
+  "name": "matsalya",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Matsalya IVF Hospital Portal — Monorepo",
+  "scripts": {
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:api": "cd apps/api && (.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 || .venv/bin/python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 || uvicorn app.main:app --reload --host 0.0.0.0 --port 8000)",
+    "build:web": "npm --prefix apps/web run build",
+    "generate-client": "python scripts/generate_client.py",
+    "generate:client": "python scripts/generate_client.py",
+    "lint": "npm run lint:web && npm run lint:api",
+    "lint:api": "cd apps/api && (.venv\\Scripts\\python.exe -m ruff check . || .venv/bin/python -m ruff check . || ruff check .)",
+    "lint:web": "npm --prefix apps/web run lint",
+    "format": "npm run format:web && npm run format:api",
+    "format:api": "cd apps/api && (.venv\\Scripts\\python.exe -m ruff format . || .venv/bin/python -m ruff format . || ruff format .)",
+    "format:check": "npm run lint:web && cd apps/api && (.venv\\Scripts\\python.exe -m ruff format --check . || .venv/bin/python -m ruff format --check . || ruff format --check .)",
+    "format:web": "npm --prefix apps/web run lint",
+    "test": "npm run test:api",
+    "test:api": "cd apps/api && (.venv\\Scripts\\python.exe -m pytest || .venv/bin/python -m pytest || pytest)",
+    "db:migrate": "cd apps/api && (.venv\\Scripts\\python.exe -m alembic upgrade head || .venv/bin/python -m alembic upgrade head || alembic upgrade head)",
+    "db:seed": "cd apps/api && (.venv\\Scripts\\python.exe -m app.cli seed || .venv/bin/python -m app.cli seed || python -m app.cli seed)",
+    "cli:admin": "cd apps/api && (.venv\\Scripts\\python.exe -m app.cli create-admin || .venv/bin/python -m app.cli create-admin || python -m app.cli create-admin)",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  }
+}

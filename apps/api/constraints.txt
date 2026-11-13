@@ -1,4 +1,4 @@
-# Exact versions for CI and anyone running 'make generate-client'. Install with:
+# Exact versions for CI and anyone generating the API client. Install with:
 #   pip install -r requirements.txt -c constraints.txt
 # Regenerate after upgrading: pip freeze (drop Windows-only entries such as colorama).
 aioboto3==13.4.0
