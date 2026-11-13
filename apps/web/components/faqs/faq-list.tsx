@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import type { FaqItem } from "@/lib/treatments";
+import type { FaqItem } from "@/lib/faqs";
 
 /** Question/answer list. Native <details>: keyboard and screen-reader friendly, no JS. */
 export function FaqList({ faqs }: { faqs: FaqItem[] }) {
