@@ -18,8 +18,13 @@ import {
   Menu,
   X,
   ExternalLink,
+  LogOut,
+  User as UserIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AuthProvider, useAuth } from "@/lib/use-auth";
+import { AdminUserMenu } from "@/components/layout/admin-user-menu";
+import { ChangePasswordModal } from "@/components/auth/change-password-modal";
 
 const navigationItems = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
@@ -34,24 +39,28 @@ const navigationItems = [
   { name: "Site Settings", href: "/admin/settings", icon: Settings },
 ];
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const pathname = usePathname();
+  const { user, logout } = useAuth();
 
   // Close mobile drawer whenever route changes
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  // If on login page, render clean full-screen content without admin shell
+  if (pathname === "/admin/login") {
+    return <>{children}</>;
+  }
+
   const renderNavLinks = () => (
     <nav className="space-y-1">
       {navigationItems.map((item) => {
         const Icon = item.icon;
-        const isActive = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
+        const isActive =
+          pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
         return (
           <Link
             key={item.href}
@@ -156,10 +165,11 @@ export default function AdminLayout({
             <span>View Live Site</span>
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
-          <div className="px-3 py-2 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Role: Admin</span>
-            <button className="text-destructive hover:underline font-medium">Logout</button>
-          </div>
+          <AdminUserMenu
+            user={user}
+            onLogout={logout}
+            onChangePassword={() => setIsPasswordModalOpen(true)}
+          />
         </div>
       </aside>
 
@@ -186,14 +196,16 @@ export default function AdminLayout({
           <Link
             href="/"
             target="_blank"
-            className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
           >
-            ↗ View Live Site
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>View Live Site</span>
           </Link>
-          <div className="px-3 py-2 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Role: Admin</span>
-            <button className="text-destructive hover:underline font-medium">Logout</button>
-          </div>
+          <AdminUserMenu
+            user={user}
+            onLogout={logout}
+            onChangePassword={() => setIsPasswordModalOpen(true)}
+          />
         </div>
       </aside>
 
@@ -201,6 +213,20 @@ export default function AdminLayout({
       <main className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8">
         <div className="w-full max-w-7xl">{children}</div>
       </main>
+
+      {/* Standalone Change Password Modal accessible anywhere from admin */}
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+      />
     </div>
+  );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <AdminShell>{children}</AdminShell>
+    </AuthProvider>
   );
 }

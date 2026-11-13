@@ -1,0 +1,87 @@
+import uuid
+from typing import Annotated
+
+from fastapi import Cookie, Depends, Header, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.core.security import decode_access_token
+from app.models.user import User
+
+
+def extract_bearer_token(
+    authorization: Annotated[str | None, Header()] = None,
+    access_token_cookie: Annotated[str | None, Cookie(alias="access_token")] = None,
+) -> str | None:
+    """
+    Extract access token prioritizing cookie, falling back to Authorization Bearer header.
+    """
+    if access_token_cookie:
+        return access_token_cookie
+
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization.split(" ", 1)[1].strip()
+
+    return None
+
+
+async def get_current_user(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: Annotated[str | None, Depends(extract_bearer_token)],
+) -> User:
+    """
+    Validate JWT access token and return the active User record.
+    Raises HTTP 401 if token is missing, expired, or invalid.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if not token:
+        raise credentials_exception
+
+    payload = decode_access_token(token)
+    if not payload:
+        raise credentials_exception
+
+    user_id_str: str | None = payload.get("sub")
+    if not user_id_str:
+        raise credentials_exception
+
+    try:
+        user_id = uuid.UUID(user_id_str)
+    except (ValueError, TypeError):
+        raise credentials_exception
+
+    stmt = select(User).where(User.id == user_id)
+    result = await db.execute(stmt)
+    user = result.scalar_one_or_none()
+
+    if not user:
+        raise credentials_exception
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is deactivated",
+        )
+
+    return user
+
+
+async def require_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """
+    Ensure the authenticated user holds the admin role.
+    Raises HTTP 403 Forbidden otherwise.
+    """
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
+    return current_user

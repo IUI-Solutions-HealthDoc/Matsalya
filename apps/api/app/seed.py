@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers
 
 from app.core.database import AsyncSessionLocal
+from app.core.security import get_password_hash
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
@@ -27,6 +28,7 @@ from app.models.page_version import PageVersion
 from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
+from app.models.user import User
 from app.services.media import media_service
 
 
@@ -546,25 +548,96 @@ async def seed_slug_redirects(db: AsyncSession) -> int:
     return added
 
 
-async def run_seed() -> dict[str, int]:
-    """Seeds every table in dependency order and commits once at the end."""
+async def seed_users(db: AsyncSession) -> int:
+    """Seeds the default administrator account if not present."""
+    default_email = "admin@matsalya.com"
+    existing = (
+        await db.execute(select(User).where(func.lower(User.email) == default_email))
+    ).scalar_one_or_none()
+    if existing:
+        return 0
+
+    admin = User(
+        email=default_email,
+        hashed_password=get_password_hash("AdminPassword123!"),
+        full_name="Hospital Administrator",
+        role="admin",
+        is_active=True,
+    )
+    db.add(admin)
+    return 1
+
+
+async def run_seed(only: str = "all") -> dict[str, int]:
+    """
+    Seeds tables in dependency order and commits once at the end.
+    Supports filtering by dataset via the `only` parameter:
+    'all', 'admin'/'users', 'media', 'treatments', 'pages', 'stories', 'enquiries', 'events', 'redirects'.
+    """
+    target = only.lower().strip()
+    added: dict[str, int] = {}
+
     async with AsyncSessionLocal() as db:
+        if target in ("admin", "users"):
+            added["users"] = await seed_users(db)
+            await db.commit()
+            return added
+
+        if target == "enquiries":
+            added["enquiries"] = await seed_enquiries(db)
+            await db.commit()
+            return added
+
+        if target == "events":
+            added["conversion events"] = await seed_conversion_events(db)
+            await db.commit()
+            return added
+
+        if target == "redirects":
+            added["slug redirects"] = await seed_slug_redirects(db)
+            await db.commit()
+            return added
+
+        # Tables requiring media assets:
         try:
             images, media_added = await seed_media(db)
         except HTTPException as exc:
-            raise SystemExit(
-                f"Could not upload placeholder images: {exc.detail}\n"
-                "Is object storage running? Locally, start MinIO with `make docker-up`."
-            ) from exc
+            if target != "all":
+                raise SystemExit(
+                    f"Could not upload placeholder images: {exc.detail}\n"
+                    "Object storage (MinIO) is required for this dataset. Start with `make docker-up`."
+                ) from exc
+            print(
+                f"Notice: Object storage (MinIO) unavailable ({exc.detail}).\n"
+                "Skipping media, treatments, pages, and stories. Start MinIO with `make docker-up`.\n"
+            )
+            images = {}
+            media_added = 0
 
-        added = {
-            "media": media_added,
-            "treatments": await seed_treatments(db, images),
-            "pages (incl. privacy version + facility gallery)": await seed_pages(db, images),
-            "success stories": await seed_stories(db, images),
-            "enquiries": await seed_enquiries(db),
-            "conversion events": await seed_conversion_events(db),
-            "slug redirects": await seed_slug_redirects(db),
-        }
+        if target in ("all", "users", "admin"):
+            added["users"] = await seed_users(db)
+
+        if images or target == "media":
+            added["media"] = media_added
+
+        if images and target in ("all", "treatments"):
+            added["treatments"] = await seed_treatments(db, images)
+
+        if images and target in ("all", "pages"):
+            added["pages (incl. privacy version + facility gallery)"] = await seed_pages(db, images)
+
+        if images and target in ("all", "stories"):
+            added["success stories"] = await seed_stories(db, images)
+
+        if target in ("all", "enquiries"):
+            added["enquiries"] = await seed_enquiries(db)
+
+        if target in ("all", "events"):
+            added["conversion events"] = await seed_conversion_events(db)
+
+        if target in ("all", "redirects"):
+            added["slug redirects"] = await seed_slug_redirects(db)
+
         await db.commit()
+
     return added
