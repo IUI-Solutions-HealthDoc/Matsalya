@@ -455,6 +455,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published success stories (Public)
+         * @description All live, consent-verified stories for /success-stories, featured first.
+         */
+        get: operations["list_stories_api_v1_stories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published success story (Public)
+         * @description One live story for its /success-stories/[slug] page. Drafts, deleted stories and stories without consent return 404, the same as an unknown slug.
+         */
+        get: operations["get_story_api_v1_stories__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/{slug}": {
         parameters: {
             query?: never;
@@ -846,6 +886,10 @@ export interface components {
         DataEnvelope_SiteSettingsRead_: {
             data: components["schemas"]["SiteSettingsRead"];
         };
+        /** DataEnvelope[StoryDetail] */
+        DataEnvelope_StoryDetail_: {
+            data: components["schemas"]["StoryDetail"];
+        };
         /** DataEnvelope[TokenResponse] */
         DataEnvelope_TokenResponse_: {
             data: components["schemas"]["TokenResponse"];
@@ -872,6 +916,11 @@ export interface components {
         DataEnvelope_list_SiteStatItem__: {
             /** Data */
             data: components["schemas"]["SiteStatItem"][];
+        };
+        /** DataEnvelope[list[StoryListItem]] */
+        DataEnvelope_list_StoryListItem__: {
+            /** Data */
+            data: components["schemas"]["StoryListItem"][];
         };
         /** DataEnvelope[list[TreatmentListItem]] */
         DataEnvelope_list_TreatmentListItem__: {
@@ -1401,6 +1450,72 @@ export interface components {
             note?: string | null;
             /** Order */
             order: number;
+        };
+        /**
+         * StoryDetail
+         * @description The full /success-stories/[slug] page. Never includes pending_changes or lock_version.
+         */
+        StoryDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Patient Names */
+            patient_names?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Is Featured */
+            is_featured: boolean;
+            /** Published At */
+            published_at?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Video Url */
+            video_url?: string | null;
+            treatment?: components["schemas"]["StoryTreatmentLink"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * StoryListItem
+         * @description A story card on /success-stories and the homepage.
+         */
+        StoryListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Patient Names */
+            patient_names?: string | null;
+            featured_media?: components["schemas"]["TreatmentImage"] | null;
+            /** Is Featured */
+            is_featured: boolean;
+            /** Published At */
+            published_at?: string | null;
+        };
+        /**
+         * StoryTreatmentLink
+         * @description The treatment a story is about, for a "Read about IVF" link.
+         */
+        StoryTreatmentLink: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
         };
         /**
          * TokenResponse
@@ -2519,6 +2634,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_list_SiteStatItem__"];
+                };
+            };
+        };
+    };
+    list_stories_api_v1_stories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_StoryListItem__"];
+                };
+            };
+        };
+    };
+    get_story_api_v1_stories__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_StoryDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
