@@ -7,6 +7,7 @@ import {
 } from "@/components/enquiries/enquiry-detail-modal";
 import { EnquiryTable } from "@/components/enquiries/enquiry-table";
 import { Button } from "@/components/ui/button";
+import { authFetch } from "@/lib/api";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 
 const STATUS_FILTERS = [
@@ -37,7 +38,7 @@ export default function AdminEnquiriesPage() {
       if (statusFilter) params.append("status", statusFilter);
       if (searchTerm.trim()) params.append("q", searchTerm.trim());
 
-      const res = await fetch(`/api/v1/enquiries?${params.toString()}`);
+      const res = await authFetch(`/api/v1/enquiries?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setEnquiries(json.data || []);

@@ -71,7 +71,7 @@ You do **not** need actual Cloudflare R2 credentials for local development. We e
 
 ```bash
 # Start MinIO server and auto-create the bucket
-make docker-up
+npm run docker:up
 # Or: docker compose up -d
 ```
 
@@ -129,19 +129,19 @@ Using the root **`Makefile`**:
 
 ```bash
 # 1. Install dependencies for both web and api
-make install
+cd apps/web && npm install
+cd apps/api && pip install -r requirements.txt -c constraints.txt
+cd packages/api-client && npm install
 
 # 2. Run initial database migrations
-make db-migrate
+npm run db:migrate
 
 # 3. Create the initial admin account
-make cli-admin
+npm run cli:admin
 
 # 4. (Optional) Populate database with realistic sample data
-make db-seed
+npm run db:seed
 ```
-
-*(If you don't use Make, see the [Manual Commands](#manual-commands) section below).*
 
 ---
 
@@ -151,30 +151,31 @@ Run the frontend and backend in separate terminal tabs:
 
 ```bash
 # Terminal 1: Frontend (Next.js) -> http://localhost:3000
-make dev-web
+npm run dev:web
 
 # Terminal 2: Backend (FastAPI)  -> http://localhost:8000 (Swagger docs at /docs)
-make dev-api
+npm run dev:api
 ```
 
 ---
 
-## 🧰 Useful Make Commands
+## 🧰 Useful NPM Commands
+
+All monorepo developer tasks can be run cross-platform from the repository root:
 
 | Command | Description |
 | :--- | :--- |
-| `make help` | Display all available commands |
-| `make install` | Install npm packages and Python dependencies |
-| `make dev-web` | Start Next.js development server (`localhost:3000`) |
-| `make dev-api` | Start FastAPI development server (`localhost:8000`) |
-| `make db-migrate` | Apply latest Alembic database migrations |
-| `make db-migration m="..."` | Generate a new auto-detected Alembic migration |
-| `make db-seed` | Populate database with sample development records |
-| `make cli-admin` | Interactive CLI to create the initial admin user |
-| `make test` | Run both Pytest and frontend tests |
-| `make lint` | Run linter across both backend and frontend |
-| `make format` | Automatically format codebases |
-| `make generate-client` | Extract OpenAPI schema from FastAPI and update TypeScript client |
+| `npm run dev:web` | Start Next.js development server (`localhost:3000`) |
+| `npm run dev:api` | Start FastAPI development server (`localhost:8000`) |
+| `npm run db:migrate` | Apply latest Alembic database migrations |
+| `npm run db:seed` | Populate database with sample development records |
+| `npm run cli:admin` | Interactive CLI to create the initial admin user |
+| `npm run test` | Run backend and frontend test suites |
+| `npm run lint` | Run linter across both backend and frontend |
+| `npm run format` | Automatically format codebases |
+| `npm run generate-client` | Extract OpenAPI schema from FastAPI and update TypeScript client |
+| `npm run docker:up` | Start MinIO local object storage container |
+| `npm run docker:down` | Stop local Docker services |
 
 <details>
 <summary><b>Manual Commands (without Make)</b></summary>
@@ -221,7 +222,7 @@ After the shared **Foundation Phase** (skeleton, DB base migration, auth shell, 
    - Branch naming convention: `feat/<feature-name>`, `fix/<bug-name>`, or `refactor/<target>`.
    - Example: `git checkout -b feat/treatment-timeline-editor`.
 2. **Never edit `packages/api-client` manually:**
-   - Always update Pydantic models in `apps/api/app/schemas/` and run `make generate-client`.
+   - Always update Pydantic models in `apps/api/app/schemas/` and run `npm run generate-client` (or `python scripts/generate_client.py`).
 3. **Database Migrations:**
    - Every pull request that modifies models in `apps/api/app/models/` must include a corresponding Alembic migration.
    - Maintain a single linear migration history (no multiple heads).

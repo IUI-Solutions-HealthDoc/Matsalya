@@ -22,7 +22,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
         </div>
       }
       description="Update your administrator password. Other active sessions across devices will be revoked."
-      size="sm"
+      size="md"
     >
       <ChangePasswordForm
         onSuccess={() => {

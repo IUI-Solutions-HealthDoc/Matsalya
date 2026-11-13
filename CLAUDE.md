@@ -9,8 +9,8 @@
 - **Run Python linter:** `cd apps/api && ruff check .`
 - **Run Python formatter:** `cd apps/api && ruff format .`
 - **Run Next.js lint:** `cd apps/web && npm run lint`
-- **Start local storage (MinIO):** `make docker-up` (or `docker compose up -d`)
-- **Regenerate API client SDK:** `make generate-client`
+- **Start local storage (MinIO):** `npm run docker:up` (or `docker compose up -d`)
+- **Regenerate API client SDK:** `npm run generate-client` (or `python scripts/generate_client.py`)
 
 ## Non-Negotiable Invariants
 
@@ -25,7 +25,7 @@
    - Enforce `ON DELETE RESTRICT` for referenced media.
    - Slugs must use partial unique indexes filtering `WHERE deleted_at IS NULL` (`uq_<entity>_slug_active`) so soft-deleted records do not block reusing URL slugs.
 4. **Code Quality:** Ensure all code passes `ruff check .` and `ruff format --check .` with 0 errors.
-5. **Generated API Client:** Any PR that changes an endpoint or schema must run `make generate-client` and commit `packages/api-client`; CI fails on drift.
+5. **Generated API Client:** Any PR that changes an endpoint or schema must run `npm run generate-client` and commit `packages/api-client`; CI fails on drift.
 
 ## Frontend Architecture & Modularity (`apps/web`)
 
