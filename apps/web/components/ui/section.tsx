@@ -41,6 +41,8 @@ interface SectionHeaderProps {
   align?: "left" | "center";
   /** Optional link shown on the right, e.g. "View all →" (left-aligned headers only). */
   action?: React.ReactNode;
+  /** Use "h1" for the header that opens a page (one per page). */
+  as?: "h1" | "h2";
   className?: string;
 }
 
@@ -51,12 +53,13 @@ export function SectionHeader({
   description,
   align = "left",
   action,
+  as: Heading = "h2",
   className,
 }: SectionHeaderProps) {
   const text = (
     <div className={cn(align === "center" && "text-center max-w-xl mx-auto")}>
       {eyebrow && <span className="eyebrow block mb-2">{eyebrow}</span>}
-      <h2 className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">{title}</h2>
+      <Heading className="text-3xl sm:text-4xl font-bold text-ink tracking-tight">{title}</Heading>
       {description && (
         <p className={cn("text-mutedInk mt-3", align === "left" && "max-w-xl")}>{description}</p>
       )}

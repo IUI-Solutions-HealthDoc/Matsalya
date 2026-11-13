@@ -1,51 +1,63 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { ConsultationCta } from "@/components/common/consultation-cta";
+import { TreatmentCard } from "@/components/treatments/treatment-card";
+import { TreatmentsFallback } from "@/components/treatments/treatments-fallback";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Section, SectionHeader } from "@/components/ui/section";
+import { getTreatments, type TreatmentListItem } from "@/lib/treatments";
 
-// Placeholder content until the Treatment API is ready
-const PLACEHOLDER_TREATMENTS = [
-  { title: "IVF", description: "Fertilisation in the lab, with embryos cultured to blastocyst." },
-  { title: "ICSI", description: "A single sperm injected into each egg, often for male factor." },
-  { title: "IUI", description: "Prepared sperm placed in the uterus around ovulation." },
-];
+export const metadata: Metadata = {
+  title: "Treatments",
+  description:
+    "Fertility treatments at Matsalya, explained step by step: who each may help and what to expect.",
+};
 
-export default function Page() {
+export default async function TreatmentsPage() {
+  let treatments: TreatmentListItem[] | null = null;
+  try {
+    treatments = await getTreatments();
+  } catch (error) {
+    console.error("Treatments hub is showing the static fallback:", error);
+  }
+  // Render the fallback fresh on every visit, so it's never cached for the hour
+  if (!treatments) await connection();
+
   return (
     <>
       <Section tone="white" spacing="lg">
         <SectionHeader
+          as="h1"
           eyebrow="Evidence-Based Care"
           title="Treatments & Clinical Solutions"
-          description="Placeholder ready for implementation. Content will come from the Treatment API."
+          description="Each treatment explained: who it may help and what the process involves."
           action={
             <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
               Need a second opinion? →
             </Link>
           }
         />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {PLACEHOLDER_TREATMENTS.map((treatment) => (
-            <Card key={treatment.title}>
-              <CardTitle>{treatment.title}</CardTitle>
-              <CardDescription>{treatment.description}</CardDescription>
-            </Card>
-          ))}
-        </div>
+        {!treatments ? (
+          <TreatmentsFallback />
+        ) : treatments.length > 0 ? (
+          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {treatments.map((treatment) => (
+              <li key={treatment.id}>
+                <TreatmentCard treatment={treatment} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="Treatment details are coming soon"
+            description="Our team can talk you through the options in the meantime."
+          />
+        )}
       </Section>
 
-      <Section tone="sky">
-        <SectionHeader
-          align="center"
-          title="Not sure where to start?"
-          description="Our team will call you to talk through your options."
-        />
-        <div className="flex justify-center">
-          <Link href="/contact" className={buttonVariants()}>
-            Book Your Consultation
-          </Link>
-        </div>
-      </Section>
+      <ConsultationCta />
     </>
   );
 }
