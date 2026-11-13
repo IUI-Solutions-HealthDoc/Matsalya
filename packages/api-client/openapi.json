@@ -1564,6 +1564,71 @@
         }
       }
     },
+    "/api/v1/stories": {
+      "get": {
+        "tags": [
+          "Success Stories"
+        ],
+        "summary": "List published success stories (Public)",
+        "description": "All live, consent-verified stories for /success-stories, featured first.",
+        "operationId": "list_stories_api_v1_stories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_list_StoryListItem__"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}": {
+      "get": {
+        "tags": [
+          "Success Stories"
+        ],
+        "summary": "Get a published success story (Public)",
+        "description": "One live story for its /success-stories/[slug] page. Drafts, deleted stories and stories without consent return 404, the same as an unknown slug.",
+        "operationId": "get_story_api_v1_stories__slug__get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_StoryDetail_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pages/{slug}": {
       "get": {
         "tags": [
@@ -2878,6 +2943,18 @@
         ],
         "title": "DataEnvelope[SiteSettingsRead]"
       },
+      "DataEnvelope_StoryDetail_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StoryDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[StoryDetail]"
+      },
       "DataEnvelope_TokenResponse_": {
         "properties": {
           "data": {
@@ -2961,6 +3038,22 @@
           "data"
         ],
         "title": "DataEnvelope[list[SiteStatItem]]"
+      },
+      "DataEnvelope_list_StoryListItem__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StoryListItem"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[list[StoryListItem]]"
       },
       "DataEnvelope_list_TreatmentListItem__": {
         "properties": {
@@ -4488,6 +4581,190 @@
         ],
         "title": "SiteStatItem",
         "description": "Public stat. source_note, last_verified_at and publishing fields stay internal."
+      },
+      "StoryDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "patient_names": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Names"
+          },
+          "featured_media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TreatmentImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_featured": {
+            "type": "boolean",
+            "title": "Is Featured"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTreatmentLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "is_featured",
+          "updated_at"
+        ],
+        "title": "StoryDetail",
+        "description": "The full /success-stories/[slug] page. Never includes pending_changes or lock_version."
+      },
+      "StoryListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "patient_names": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Names"
+          },
+          "featured_media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TreatmentImage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_featured": {
+            "type": "boolean",
+            "title": "Is Featured"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "is_featured"
+        ],
+        "title": "StoryListItem",
+        "description": "A story card on /success-stories and the homepage."
+      },
+      "StoryTreatmentLink": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "title"
+        ],
+        "title": "StoryTreatmentLink",
+        "description": "The treatment a story is about, for a \"Read about IVF\" link."
       },
       "TokenResponse": {
         "properties": {
