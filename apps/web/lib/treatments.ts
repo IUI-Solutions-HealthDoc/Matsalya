@@ -1,16 +1,14 @@
 import { cache } from "react";
 import type { components } from "@packages/api-client";
 import { client } from "@/lib/api";
+import { cachedFor } from "@/lib/cache";
 
 export type TreatmentListItem = components["schemas"]["TreatmentListItem"];
 export type TreatmentDetail = components["schemas"]["TreatmentDetail"];
 export type TreatmentImageData = components["schemas"]["TreatmentImage"];
 export type FaqItem = components["schemas"]["FAQItem"];
 
-/** Cached for an hour; publishing (#11) will refresh pages early by these tags. */
-function cachedFor(tags: string[]) {
-  return { cache: "force-cache", next: { revalidate: 3600, tags } } as const;
-}
+export { cachedFor };
 
 export const getTreatments = cache(async (): Promise<TreatmentListItem[]> => {
   const { data, response } = await client.GET("/api/v1/treatments", cachedFor(["treatments"]));
