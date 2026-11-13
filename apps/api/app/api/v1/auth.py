@@ -180,8 +180,50 @@ async def refresh_session(
 
     now = utc_now()
 
-    # Reuse Detection: If presented token was already revoked, revoke all active sessions for this user!
+    # Reuse Detection: If presented token was already revoked, check rotation grace window
     if token_record.revoked_at is not None:
+        grace_period = timedelta(seconds=30)
+        # If token was rotated less than 30s ago, handle concurrent in-flight requests gracefully
+        if token_record.replaced_by_id and (now - token_record.revoked_at) <= grace_period:
+            replacement = (
+                await db.execute(
+                    select(RefreshToken).where(RefreshToken.id == token_record.replaced_by_id)
+                )
+            ).scalar_one_or_none()
+
+            if replacement and replacement.revoked_at is None and replacement.expires_at > now:
+                user_stmt = select(User).where(User.id == token_record.user_id)
+                user = (await db.execute(user_stmt)).scalar_one_or_none()
+                if user and user.is_active:
+                    new_access_token = create_access_token(
+                        subject=str(user.id),
+                        claims={
+                            "email": user.email,
+                            "role": user.role,
+                            "full_name": user.full_name,
+                        },
+                    )
+                    cookie_domain = settings.COOKIE_DOMAIN if settings.COOKIE_DOMAIN else None
+                    response.set_cookie(
+                        key="access_token",
+                        value=new_access_token,
+                        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+                        httponly=True,
+                        samesite="lax",
+                        secure=settings.COOKIE_SECURE,
+                        domain=cookie_domain,
+                        path="/",
+                    )
+                    return DataEnvelope(
+                        data=TokenResponse(
+                            access_token=new_access_token,
+                            token_type="bearer",
+                            expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+                            user=UserRead.model_validate(user),
+                        )
+                    )
+
+        # Suspicious reuse outside grace window: revoke all active sessions for this user!
         await db.execute(
             update(RefreshToken)
             .where(RefreshToken.user_id == token_record.user_id, RefreshToken.revoked_at.is_(None))
@@ -340,6 +382,8 @@ async def change_password(
     payload: ChangePasswordRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    request: Request,
 ) -> DataEnvelope[AuthMessage]:
     if not verify_password(payload.current_password, current_user.hashed_password):
         raise HTTPException(
@@ -355,7 +399,7 @@ async def change_password(
 
     current_user.hashed_password = get_password_hash(payload.new_password)
 
-    # Invalidate all existing refresh tokens for security
+    # Invalidate all existing refresh tokens for other sessions
     now = utc_now()
     await db.execute(
         update(RefreshToken)
@@ -363,10 +407,40 @@ async def change_password(
         .values(revoked_at=now)
     )
 
+    # Issue a fresh active refresh token and access token for the current session
+    new_raw_token = generate_refresh_token()
+    new_token_hashed = hash_token(new_raw_token)
+
+    user_agent = request.headers.get("user-agent")
+    if user_agent and len(user_agent) > 255:
+        user_agent = user_agent[:255]
+    client_ip = request.client.host if request.client else None
+
+    new_refresh_record = RefreshToken(
+        user_id=current_user.id,
+        token_hash=new_token_hashed,
+        expires_at=now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS),
+        session_started_at=now,
+        last_used_at=now,
+        user_agent=user_agent,
+        ip_address=client_ip,
+    )
+    db.add(new_refresh_record)
     await db.commit()
+    await db.refresh(current_user)
+
+    new_access_token = create_access_token(
+        subject=str(current_user.id),
+        claims={
+            "email": current_user.email,
+            "role": current_user.role,
+            "full_name": current_user.full_name,
+        },
+    )
+    _set_auth_cookies(response, new_access_token, new_raw_token)
 
     return DataEnvelope(
         data=AuthMessage(
-            message="Password changed successfully. Please log in with your new password."
+            message="Password changed successfully. Other active sessions have been revoked."
         )
     )

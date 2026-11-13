@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-# Person A Routers (Contact / Enquiries, Blog, Site Settings, Auth, Conversion Events)
+# Person A Routers (Contact / Enquiries, Blog, Site Settings, Auth, Conversion Events, Dashboard)
 from app.api.v1.auth import router as auth_router
 from app.api.v1.blog import router as blog_router
 from app.api.v1.consent import router as consent_router
+from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.enquiries import router as enquiries_router
 from app.api.v1.events import router as events_router
 from app.api.v1.faqs import router as faqs_router
@@ -32,6 +33,7 @@ api_v1_router.include_router(enquiries_router, prefix="/enquiries", tags=["Enqui
 api_v1_router.include_router(blog_router, prefix="/blog", tags=["Blog"])
 api_v1_router.include_router(settings_router, prefix="/settings", tags=["Settings"])
 api_v1_router.include_router(events_router, prefix="/events", tags=["Conversion Events"])
+api_v1_router.include_router(dashboard_router, prefix="/dashboard", tags=["Dashboard"])
 
 # ------------------------------------------------------------------------------
 # Person B: Treatments, FAQs, Site Stats

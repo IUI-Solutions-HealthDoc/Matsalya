@@ -1,4 +1,4 @@
-{
+﻿{
   "openapi": "3.1.0",
   "info": {
     "title": "Matsalya IVF Hospital API",
@@ -1117,6 +1117,72 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DataEnvelope_ConversionEventRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Get admin dashboard summary metrics",
+        "description": "Aggregates enquiry statistics, call clicks, drafts, and actionable alerts for the admin dashboard.",
+        "operationId": "get_dashboard_summary_api_v1_dashboard_summary_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_DashboardSummaryData_"
                 }
               }
             }
@@ -2423,6 +2489,29 @@
         ],
         "title": "Body_upload_media_api_v1_media_upload_post"
       },
+      "CallClickDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "label",
+          "count"
+        ],
+        "title": "CallClickDay"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -2543,6 +2632,120 @@
         ],
         "title": "ConversionEventRead"
       },
+      "DashboardEnquiryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "source_page": {
+            "type": "string",
+            "title": "Source Page"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "notification_status": {
+            "type": "string",
+            "title": "Notification Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "email",
+          "source_page",
+          "created_at",
+          "status",
+          "notification_status"
+        ],
+        "title": "DashboardEnquiryItem"
+      },
+      "DashboardKPIs": {
+        "properties": {
+          "new_enquiries_count": {
+            "type": "integer",
+            "title": "New Enquiries Count"
+          },
+          "unnotified_enquiries_count": {
+            "type": "integer",
+            "title": "Unnotified Enquiries Count"
+          },
+          "call_clicks_14d_count": {
+            "type": "integer",
+            "title": "Call Clicks 14D Count"
+          },
+          "drafts_and_pending_count": {
+            "type": "integer",
+            "title": "Drafts And Pending Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_enquiries_count",
+          "unnotified_enquiries_count",
+          "call_clicks_14d_count",
+          "drafts_and_pending_count"
+        ],
+        "title": "DashboardKPIs"
+      },
+      "DashboardSummaryData": {
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/DashboardKPIs"
+          },
+          "recent_enquiries": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardEnquiryItem"
+            },
+            "type": "array",
+            "title": "Recent Enquiries"
+          },
+          "call_clicks_chart": {
+            "items": {
+              "$ref": "#/components/schemas/CallClickDay"
+            },
+            "type": "array",
+            "title": "Call Clicks Chart"
+          },
+          "needs_attention": {
+            "items": {
+              "$ref": "#/components/schemas/NeedsAttentionItem"
+            },
+            "type": "array",
+            "title": "Needs Attention"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kpis",
+          "recent_enquiries",
+          "call_clicks_chart",
+          "needs_attention"
+        ],
+        "title": "DashboardSummaryData"
+      },
       "DataEnvelope_AuthMessage_": {
         "properties": {
           "data": {
@@ -2590,6 +2793,18 @@
           "data"
         ],
         "title": "DataEnvelope[ConversionEventRead]"
+      },
+      "DataEnvelope_DashboardSummaryData_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DashboardSummaryData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[DashboardSummaryData]"
       },
       "DataEnvelope_EnquiryRead_": {
         "properties": {
@@ -3605,6 +3820,49 @@
           "created_at"
         ],
         "title": "MediaRead"
+      },
+      "NeedsAttentionItem": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "action_label": {
+            "type": "string",
+            "title": "Action Label"
+          },
+          "action_url": {
+            "type": "string",
+            "title": "Action Url"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "title",
+          "description",
+          "action_label",
+          "action_url",
+          "severity"
+        ],
+        "title": "NeedsAttentionItem"
       },
       "PageRead": {
         "properties": {

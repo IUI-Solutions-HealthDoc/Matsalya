@@ -322,6 +322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get admin dashboard summary metrics
+         * @description Aggregates enquiry statistics, call clicks, drafts, and actionable alerts for the admin dashboard.
+         */
+        get: operations["get_dashboard_summary_api_v1_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/treatments": {
         parameters: {
             query?: never;
@@ -757,6 +777,15 @@ export interface components {
              */
             alt_text?: string | null;
         };
+        /** CallClickDay */
+        CallClickDay: {
+            /** Date */
+            date: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+        };
         /**
          * ChangePasswordRequest
          * @description Self-service password change payload for authenticated staff.
@@ -806,6 +835,52 @@ export interface components {
              */
             created_at: string;
         };
+        /** DashboardEnquiryItem */
+        DashboardEnquiryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Source Page */
+            source_page: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Status */
+            status: string;
+            /** Notification Status */
+            notification_status: string;
+        };
+        /** DashboardKPIs */
+        DashboardKPIs: {
+            /** New Enquiries Count */
+            new_enquiries_count: number;
+            /** Unnotified Enquiries Count */
+            unnotified_enquiries_count: number;
+            /** Call Clicks 14D Count */
+            call_clicks_14d_count: number;
+            /** Drafts And Pending Count */
+            drafts_and_pending_count: number;
+        };
+        /** DashboardSummaryData */
+        DashboardSummaryData: {
+            kpis: components["schemas"]["DashboardKPIs"];
+            /** Recent Enquiries */
+            recent_enquiries: components["schemas"]["DashboardEnquiryItem"][];
+            /** Call Clicks Chart */
+            call_clicks_chart: components["schemas"]["CallClickDay"][];
+            /** Needs Attention */
+            needs_attention: components["schemas"]["NeedsAttentionItem"][];
+        };
         /** DataEnvelope[AuthMessage] */
         DataEnvelope_AuthMessage_: {
             data: components["schemas"]["AuthMessage"];
@@ -821,6 +896,10 @@ export interface components {
         /** DataEnvelope[ConversionEventRead] */
         DataEnvelope_ConversionEventRead_: {
             data: components["schemas"]["ConversionEventRead"];
+        };
+        /** DataEnvelope[DashboardSummaryData] */
+        DataEnvelope_DashboardSummaryData_: {
+            data: components["schemas"]["DashboardSummaryData"];
         };
         /** DataEnvelope[EnquiryRead] */
         DataEnvelope_EnquiryRead_: {
@@ -1209,6 +1288,26 @@ export interface components {
              * @default 0
              */
             reference_count: number;
+        };
+        /** NeedsAttentionItem */
+        NeedsAttentionItem: {
+            /** Category */
+            category: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Action Label */
+            action_label: string;
+            /** Action Url */
+            action_url: string;
+            /** Severity */
+            severity: string;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
         };
         /**
          * PageRead
@@ -2247,6 +2346,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_ConversionEventRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_summary_api_v1_dashboard_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_DashboardSummaryData_"];
                 };
             };
             /** @description Validation Error */
