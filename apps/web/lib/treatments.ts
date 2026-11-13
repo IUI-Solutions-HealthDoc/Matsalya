@@ -2,12 +2,12 @@ import { cache } from "react";
 import type { components } from "@packages/api-client";
 import { client } from "@/lib/api";
 import { cachedFor } from "@/lib/cache";
+import type { FaqItem } from "@/lib/faqs";
 
 export type TreatmentListItem = components["schemas"]["TreatmentListItem"];
 export type TreatmentDetail = components["schemas"]["TreatmentDetail"];
 export type TreatmentImageData = components["schemas"]["TreatmentImage"];
-export type FaqItem = components["schemas"]["FAQItem"];
-
+export type { FaqItem };
 export { cachedFor };
 
 export const getTreatments = cache(async (): Promise<TreatmentListItem[]> => {
