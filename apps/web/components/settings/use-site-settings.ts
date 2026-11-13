@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui/toast";
+import { authFetch } from "@/lib/api";
 import type { MediaItem } from "@/components/media/media-types";
 import type {
   SiteSettingsData,
@@ -77,7 +78,7 @@ export function useSiteSettings() {
   const fetchSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/settings");
+      const res = await authFetch("/api/v1/settings");
       if (!res.ok) {
         throw new Error(`Failed to load settings: ${res.statusText}`);
       }
@@ -154,7 +155,7 @@ export function useSiteSettings() {
         seo_defaults: seoDefaults,
       };
 
-      const res = await fetch("/api/v1/settings", {
+      const res = await authFetch("/api/v1/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

@@ -7,6 +7,8 @@ import type { FaqItem } from "@/lib/faqs";
 export type TreatmentListItem = components["schemas"]["TreatmentListItem"];
 export type TreatmentDetail = components["schemas"]["TreatmentDetail"];
 export type TreatmentImageData = components["schemas"]["TreatmentImage"];
+export type { FaqItem };
+export { cachedFor };
 
 export const getTreatments = cache(async (): Promise<TreatmentListItem[]> => {
   const { data, response } = await client.GET("/api/v1/treatments", cachedFor(["treatments"]));

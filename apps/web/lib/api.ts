@@ -15,6 +15,11 @@ let refreshPromise: Promise<boolean> | null = null;
  * triggering multiple rotation requests and causing token reuse detection conflicts.
  */
 export async function refreshSessionOnce(): Promise<boolean> {
+  // Session refresh is client-side only (relies on browser cookie jar and same-origin proxy)
+  if (typeof window === "undefined") {
+    return false;
+  }
+
   if (refreshPromise) {
     return refreshPromise;
   }
@@ -63,12 +68,30 @@ export async function authFetch(
     // When openapi-fetch passes a Request object, it already contains method, headers, and body.
     // Clone before fetch so that if a 401 occurs and a retry is needed, the body stream can be read again.
     const firstReq = input.clone();
+    // Preserve Next.js cache metadata if present on the input Request
+    const inputExt = input as unknown as { next?: unknown; cache?: RequestCache };
+    const firstReqExt = firstReq as unknown as { next?: unknown; cache?: RequestCache };
+    if ("next" in input) {
+      firstReqExt.next = inputExt.next;
+    }
+    if ("cache" in input && !firstReqExt.cache) {
+      firstReqExt.cache = inputExt.cache;
+    }
+
     response = await fetch(firstReq);
 
     if (response.status === 401 && !isAuthRoute) {
       const refreshed = await refreshSessionOnce();
       if (refreshed) {
-        response = await fetch(input.clone());
+        const retryReq = input.clone();
+        const retryReqExt = retryReq as unknown as { next?: unknown; cache?: RequestCache };
+        if ("next" in input) {
+          retryReqExt.next = inputExt.next;
+        }
+        if ("cache" in input && !retryReqExt.cache) {
+          retryReqExt.cache = inputExt.cache;
+        }
+        response = await fetch(retryReq);
       }
     }
   } else {
@@ -91,12 +114,17 @@ export async function authFetch(
 }
 
 /**
- * Type-safe API Client for FastAPI backend
+ * Type-safe API Client for FastAPI backend.
+ * Uses authFetch in the browser for transparent 401 session recovery.
+ * Uses native fetch on the server (SSR/ISR) so Next.js caching directives and tags are preserved.
  */
 export const client = createClient<paths>({
   baseUrl: API_BASE_URL,
   credentials: "include",
-  fetch: (req: Request) => authFetch(req),
+  fetch:
+    typeof window !== "undefined"
+      ? (req: Request) => authFetch(req)
+      : fetch,
 });
 
 /**

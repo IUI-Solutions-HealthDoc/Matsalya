@@ -1,10 +1,10 @@
 import { connection } from "next/server";
 
 /** Fetch options: keep the response for an hour. Publishing (foundation item 11) refreshes it early by these tags. */
-export function cachedFor(tags: string[]) {
+export function cachedFor(tags: string[], revalidate = 3600) {
   return {
     cache: "force-cache",
-    next: { revalidate: 3600, tags },
+    next: { revalidate, tags },
     // Plain fetch for these public reads: the client's authFetch copies the request, which drops `next`
     fetch: (request: Request) => fetch(request),
   } as const;
