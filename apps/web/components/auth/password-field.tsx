@@ -47,9 +47,9 @@ export function PasswordField({
           required={required}
           disabled={disabled}
           error={error}
-          className="pl-9.5 pr-10 text-sm h-10"
+          className="pl-11 pr-11 text-sm h-10"
         />
-        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70 pointer-events-none" />
+        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/70 pointer-events-none" />
         <button
           type="button"
           onClick={onToggleShowPassword}
