@@ -13,11 +13,13 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.main import app
 from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
 from app.models.treatment import Treatment
+from app.models.user import User
 from app.schemas.faq import FAQAdmin
 from app.services import revalidation
 from tests.helpers import has_condition
@@ -90,6 +92,23 @@ def mock_db():
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()
+
+
+def log_in(role: str | None) -> None:
+    """Fakes who is logged in (None = nobody); the real role check in require_admin still runs."""
+    if role is None:
+        app.dependency_overrides.pop(get_current_user, None)
+    else:
+        user = User(id=uuid.uuid4(), email=f"{role}@example.com", role=role, is_active=True)
+        app.dependency_overrides[get_current_user] = lambda: user
+
+
+@pytest.fixture(autouse=True)
+def admin_logged_in():
+    """Every test runs as a logged-in admin unless it says otherwise."""
+    log_in("admin")
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 @pytest.fixture(autouse=True)
@@ -558,3 +577,49 @@ def test_reorder_route_is_not_mistaken_for_an_faq_id(mock_db):
     # The reorder schema answered (missing "ids"), not a /{faq_id} route
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", "ids"]
+
+
+# ------------------------------------------------------------------------------
+# 6. Admin login: every admin route needs an admin; the public list stays open
+# ------------------------------------------------------------------------------
+
+ADMIN_ROUTES = [
+    ("get", "/all"),
+    ("post", ""),
+    ("post", "/reorder"),
+    ("patch", "/{id}"),
+    ("post", "/{id}/publish"),
+    ("delete", "/{id}"),
+]
+
+
+def call(method, path):
+    url = URL + path.replace("{id}", str(uuid.uuid4()))
+    return TestClient(app).request(method, url, json={})
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+def test_admin_routes_need_login(mock_db, method, path):
+    log_in(None)
+
+    response = call(method, path)
+
+    assert response.status_code == 401
+    mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+def test_admin_routes_reject_non_admins(mock_db, method, path):
+    log_in("editor")
+
+    response = call(method, path)
+
+    assert response.status_code == 403
+    mock_db.commit.assert_not_awaited()
+
+
+def test_public_list_needs_no_login(mock_db):
+    log_in(None)
+
+    assert TestClient(app).get(URL).status_code == 200
+    assert TestClient(app).get(f"{URL}?treatment=ivf").status_code == 200

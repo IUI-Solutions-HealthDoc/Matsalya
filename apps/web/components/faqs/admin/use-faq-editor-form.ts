@@ -62,11 +62,11 @@ export function useFaqEditorForm(faq: FaqAdmin | null, onSaved: (faq: FaqAdmin) 
     setSaving(true);
     setFormError(null);
     try {
-      const { data, error } = faq
+      const { data, error, response } = faq
         ? await client.PATCH("/api/v1/faqs/{faq_id}", { params: { path: { faq_id: faq.id } }, body })
         : await client.POST("/api/v1/faqs", { body });
       if (data) onSaved(data.data);
-      else setFormError(apiErrorMessage(error, "Could not save the FAQ. Please try again."));
+      else setFormError(apiErrorMessage(error, "Could not save the FAQ. Please try again.", response));
     } catch {
       setFormError("Could not reach the server. Please try again.");
     } finally {

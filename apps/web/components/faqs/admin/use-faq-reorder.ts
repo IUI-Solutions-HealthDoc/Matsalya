@@ -40,10 +40,10 @@ export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction
     setAnnouncement(`Moved to position ${toIndex + 1} of ${ids.length}`);
     setSaving(true);
     try {
-      const { data, error } = await client.POST("/api/v1/faqs/reorder", {
+      const { data, error, response } = await client.POST("/api/v1/faqs/reorder", {
         body: { treatment_id: page, ids },
       });
-      if (!data) throw new Error(apiErrorMessage(error, "Please try again."));
+      if (!data) throw new Error(apiErrorMessage(error, "Please try again.", response));
     } catch (e) {
       setFaqs(before);
       setAnnouncement("The order could not be saved");
