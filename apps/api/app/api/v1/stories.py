@@ -1,16 +1,31 @@
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.success_story import SuccessStory
 from app.schemas.common import DataEnvelope
-from app.schemas.success_story import StoryDetail, StoryListItem
+from app.schemas.success_story import (
+    StoryAdmin,
+    StoryAdminListItem,
+    StoryCreate,
+    StoryDetail,
+    StoryListItem,
+    StoryPublish,
+    StoryUpdate,
+)
+from app.services import revalidation
+from app.services import stories as story_service
 
 router = APIRouter()
+
+DB = Annotated[AsyncSession, Depends(get_db)]
+ADMIN = [Depends(require_admin)]
 
 
 def _public_stories() -> Select[tuple[SuccessStory]]:
@@ -36,7 +51,7 @@ def _public_stories() -> Select[tuple[SuccessStory]]:
     summary="List published success stories (Public)",
     description="All live, consent-verified stories for /success-stories, featured first.",
 )
-async def list_stories(db: Annotated[AsyncSession, Depends(get_db)]):
+async def list_stories(db: DB):
     stmt = _public_stories().order_by(
         SuccessStory.is_featured.desc(),
         SuccessStory.published_at.desc().nulls_last(),
@@ -46,6 +61,34 @@ async def list_stories(db: Annotated[AsyncSession, Depends(get_db)]):
     return {"data": [StoryListItem.model_validate(s) for s in stories]}
 
 
+# /admin routes must stay above /{slug}, or "admin" would be read as a story slug
+@router.get(
+    "/admin",
+    response_model=DataEnvelope[list[StoryAdminListItem]],
+    dependencies=ADMIN,
+    summary="List all stories, drafts included (Admin)",
+)
+async def list_admin_stories(db: DB):
+    stmt = (
+        select(SuccessStory)
+        .where(SuccessStory.deleted_at.is_(None))
+        .order_by(SuccessStory.updated_at.desc())
+    )
+    stories = (await db.execute(stmt)).scalars().all()
+    return {"data": [story_service.to_list_item(s) for s in stories]}
+
+
+@router.get(
+    "/admin/{story_id}",
+    response_model=DataEnvelope[StoryAdmin],
+    dependencies=ADMIN,
+    summary="Get one story for the editor (Admin)",
+)
+async def get_admin_story(story_id: uuid.UUID, db: DB):
+    story = await story_service.get_story(db, story_id)
+    return {"data": await story_service.to_admin(db, story)}
+
+
 @router.get(
     "/{slug}",
     response_model=DataEnvelope[StoryDetail],
@@ -53,9 +96,68 @@ async def list_stories(db: Annotated[AsyncSession, Depends(get_db)]):
     description="One live story for its /success-stories/[slug] page. Drafts, deleted "
     "stories and stories without consent return 404, the same as an unknown slug.",
 )
-async def get_story(slug: str, db: Annotated[AsyncSession, Depends(get_db)]):
+async def get_story(slug: str, db: DB):
     stmt = _public_stories().where(SuccessStory.slug == slug)
     story = (await db.execute(stmt)).scalar_one_or_none()
     if story is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
     return {"data": StoryDetail.model_validate(story)}
+
+
+@router.post(
+    "",
+    response_model=DataEnvelope[StoryAdmin],
+    status_code=status.HTTP_201_CREATED,
+    dependencies=ADMIN,
+    summary="Create a story as a draft (Admin)",
+)
+async def create_story(story_in: StoryCreate, db: DB):
+    story = await story_service.create_story(db, story_in)
+    # No cache refresh: a new story is a draft, so no public page shows it yet
+    return {"data": await story_service.to_admin(db, story)}
+
+
+@router.patch(
+    "/{story_id}",
+    response_model=DataEnvelope[StoryAdmin],
+    dependencies=ADMIN,
+    summary="Save edits to a story (Admin)",
+    description="Edits to a live story are kept as a draft until it is published. "
+    "Returns 409 if lock_version is out of date.",
+)
+async def update_story(
+    story_id: uuid.UUID, story_in: StoryUpdate, db: DB, background_tasks: BackgroundTasks
+):
+    story = await story_service.get_story(db, story_id)
+    if await story_service.update_story(db, story, story_in):
+        revalidation.schedule(background_tasks, revalidation.story_tags())
+    return {"data": await story_service.to_admin(db, story)}
+
+
+@router.post(
+    "/{story_id}/publish",
+    response_model=DataEnvelope[StoryAdmin],
+    dependencies=ADMIN,
+    summary="Publish a story and its pending edits (Admin)",
+    description="Refused with 422 unless consent_obtained is true.",
+)
+async def publish_story(
+    story_id: uuid.UUID, body: StoryPublish, db: DB, background_tasks: BackgroundTasks
+):
+    story = await story_service.get_story(db, story_id)
+    await story_service.publish_story(db, story, body.lock_version)
+    revalidation.schedule(background_tasks, revalidation.story_tags())
+    return {"data": await story_service.to_admin(db, story)}
+
+
+@router.delete(
+    "/{story_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=ADMIN,
+    summary="Soft-delete a story (Admin)",
+    description="Used when a family withdraws consent (spec §9.5).",
+)
+async def delete_story(story_id: uuid.UUID, db: DB, background_tasks: BackgroundTasks):
+    story = await story_service.get_story(db, story_id)
+    if await story_service.delete_story(db, story):
+        revalidation.schedule(background_tasks, revalidation.story_tags())
