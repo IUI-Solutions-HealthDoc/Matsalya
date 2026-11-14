@@ -30,7 +30,7 @@ export function useFaqDelete(onUpdated: (faq: FaqAdmin) => void, onDeleted: (faq
     run(async () => {
       const faq = deleting!.faq;
       const { response, error } = await client.DELETE("/api/v1/faqs/{faq_id}", { params: { path: { faq_id: faq.id } } });
-      if (!response.ok) throw new Error(apiErrorMessage(error, "Please try again."));
+      if (!response.ok) throw new Error(apiErrorMessage(error, "Please try again.", response));
       onDeleted(faq.id);
       return "FAQ deleted";
     });
@@ -39,11 +39,11 @@ export function useFaqDelete(onUpdated: (faq: FaqAdmin) => void, onDeleted: (faq
     run(async () => {
       const faq = deleting!.faq;
       const keep = faq.placements.map((p) => p.treatment_id).filter((p) => !pages.includes(p));
-      const { data, error } = await client.PATCH("/api/v1/faqs/{faq_id}", {
+      const { data, error, response } = await client.PATCH("/api/v1/faqs/{faq_id}", {
         params: { path: { faq_id: faq.id } },
         body: { on_faqs_page: keep.includes(null), treatment_ids: keep.filter((p): p is string => p !== null) },
       });
-      if (!data) throw new Error(apiErrorMessage(error, "Please try again."));
+      if (!data) throw new Error(apiErrorMessage(error, "Please try again.", response));
       onUpdated(data.data);
       return `Removed from ${pages.length} page${pages.length === 1 ? "" : "s"}`;
     });

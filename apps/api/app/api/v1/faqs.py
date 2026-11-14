@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
@@ -17,6 +18,7 @@ from app.services import revalidation
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
+ADMIN = [Depends(require_admin)]  # every admin route; the public GET "" stays open
 Page = uuid.UUID | None  # a treatment page, or None for the FAQs page
 
 
@@ -136,6 +138,7 @@ async def list_faqs(
 # Must stay above any future GET "/{faq_id}" route, or "all" would be read as an id
 @router.get(
     "/all",
+    dependencies=ADMIN,
     response_model=PaginatedDataEnvelope[FAQAdmin],
     summary="List all FAQs, drafts included (Admin)",
 )
@@ -156,6 +159,7 @@ async def list_all_faqs(
 
 @router.post(
     "",
+    dependencies=ADMIN,
     response_model=DataEnvelope[FAQAdmin],
     status_code=status.HTTP_201_CREATED,
     summary="Create FAQ as a draft (Admin)",
@@ -174,6 +178,7 @@ async def create_faq(faq_in: FAQCreate, db: DB):
 # Must stay above any future POST "/{faq_id}" route, or "reorder" would be read as an id
 @router.post(
     "/reorder",
+    dependencies=ADMIN,
     response_model=DataEnvelope[list[FAQAdmin]],
     summary="Reorder one category of FAQs on one page (Admin)",
     description="Send every FAQ of one category on one page, in the new order. "
@@ -219,6 +224,7 @@ async def reorder_faqs(body: FAQReorder, db: DB, background_tasks: BackgroundTas
 
 @router.patch(
     "/{faq_id}",
+    dependencies=ADMIN,
     response_model=DataEnvelope[FAQAdmin],
     summary="Edit FAQ; changes go live directly (Admin)",
 )
@@ -242,6 +248,7 @@ async def update_faq(
 
 @router.post(
     "/{faq_id}/publish",
+    dependencies=ADMIN,
     response_model=DataEnvelope[FAQAdmin],
     summary="Publish FAQ (Admin)",
 )
@@ -256,6 +263,7 @@ async def publish_faq(faq_id: uuid.UUID, db: DB, background_tasks: BackgroundTas
 
 @router.delete(
     "/{faq_id}",
+    dependencies=ADMIN,
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Soft-delete FAQ (Admin)",
 )

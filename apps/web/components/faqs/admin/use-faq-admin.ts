@@ -36,7 +36,7 @@ export function useFaqAdmin() {
         client.GET("/api/v1/faqs/all", { params: { query: { page_size: PAGE_SIZE } } }),
         client.GET("/api/v1/treatments"),
       ]);
-      setLoadError(faqRes.data ? null : apiErrorMessage(faqRes.error, "Could not load FAQs."));
+      setLoadError(faqRes.data ? null : apiErrorMessage(faqRes.error, "Could not load FAQs.", faqRes.response));
       setFaqs(faqRes.data?.data ?? []);
       setTotal(faqRes.data?.meta.total ?? 0);
       setTreatments(treatmentRes.data?.data.map(({ id, title }) => ({ id, title })) ?? []);
@@ -68,10 +68,10 @@ export function useFaqAdmin() {
   async function publish(faq: FaqAdmin) {
     setPublishingId(faq.id);
     try {
-      const { data, error } = await client.POST("/api/v1/faqs/{faq_id}/publish", {
+      const { data, error, response } = await client.POST("/api/v1/faqs/{faq_id}/publish", {
         params: { path: { faq_id: faq.id } },
       });
-      if (!data) throw new Error(apiErrorMessage(error, "Please try again."));
+      if (!data) throw new Error(apiErrorMessage(error, "Please try again.", response));
       upsert(data.data);
       toast({ title: "FAQ published", description: "Changes are saved and appear on the website straight away.", variant: "success" });
     } catch (e) {
