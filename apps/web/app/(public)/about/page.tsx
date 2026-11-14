@@ -4,6 +4,7 @@ import { Breadcrumb } from "@/components/common/breadcrumb";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { JsonLd } from "@/components/common/json-ld";
 import { Accreditations } from "@/components/pages/accreditations";
+import { PhotoGallery } from "@/components/pages/photo-gallery";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section, SectionHeader } from "@/components/ui/section";
 import { loadOrDefer } from "@/lib/cache";
@@ -30,6 +31,7 @@ export default async function AboutPage() {
     getSiteSettings(), // falls back to built-in defaults if the API is down
   ]);
   if (!page) notFound(); // not published yet
+  const gallery = page.gallery ?? [];
 
   return (
     <>
@@ -44,6 +46,12 @@ export default async function AboutPage() {
           <RichTextRenderer content={page.body} className="mt-6" />
         </div>
       </Section>
+
+      {gallery.length > 0 && (
+        <Section tone="white">
+          <PhotoGallery images={gallery} />
+        </Section>
+      )}
 
       <Section tone="white">
         <SectionHeader
