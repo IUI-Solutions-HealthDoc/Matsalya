@@ -1,11 +1,7 @@
 import { LegalPage, legalPageMetadata } from "@/components/pages/legal-page";
 
 export function generateMetadata() {
-  return legalPageMetadata(
-    "privacy-policy",
-    "Privacy Policy",
-    "How Matsalya protects your personal data."
-  );
+  return legalPageMetadata("privacy-policy");
 }
 
 export default function PrivacyPolicyPage() {
