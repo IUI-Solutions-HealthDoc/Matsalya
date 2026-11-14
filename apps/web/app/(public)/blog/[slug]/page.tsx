@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import React from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BlogCategoryBadge } from "@/components/blog/blog-category-badge";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { serverFetch } from "@/lib/api";
@@ -36,6 +36,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     post = await serverFetch<BlogPostItem>(`/blog/${slug}`, [`blog:${slug}`], 3600);
   } catch {
     notFound();
+  }
+
+  if (post.slug && post.slug !== slug) {
+    redirect(`/blog/${post.slug}`);
   }
 
   // Calculate reading time
