@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
@@ -17,9 +18,11 @@ from app.main import app
 from app.models.faq import FAQ
 from app.models.treatment import Treatment
 from app.schemas.faq import FAQAdmin
+from app.services import revalidation
 from tests.helpers import has_condition
 
 URL = "/api/v1/faqs"
+REAL_REVALIDATE = revalidation.revalidate  # kept before the `refreshed` fixture replaces it
 COLS = cast(sa.Table, FAQ.__table__).c
 MIGRATION = Path(__file__).parents[1] / "migrations/versions/b7e3f1a92c4d_create_faqs_table.py"
 
@@ -60,9 +63,23 @@ def mock_db():
     db.execute.return_value = result
     db.scalar.return_value = make_faq()  # single-row lookups (FAQ by id, treatment check)
     db.refresh.side_effect = fill_db_defaults
+    db.scalars.return_value = MagicMock()  # treatment slugs for cache tags; .all() isn't async
+    db.scalars.return_value.all.return_value = []
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def refreshed(monkeypatch):
+    """Records the cache tags each request sends to the website, instead of calling it."""
+    calls: list[list[str]] = []
+
+    async def record(tags):
+        calls.append(list(tags))
+
+    monkeypatch.setattr(revalidation, "revalidate", record)
+    return calls
 
 
 def sent_query(mock_db, url=URL):
@@ -273,3 +290,164 @@ def test_admin_unknown_or_deleted_faq_is_404(mock_db, method, path, body):
     assert response.status_code == 404
     assert response.json() == {"detail": "FAQ not found"}
     assert has_condition(lookup, FAQ.deleted_at.is_(None))  # deleted FAQs count as missing
+
+
+# ------------------------------------------------------------------------------
+# 4. Instant updates: which cache tags each change refreshes
+# ------------------------------------------------------------------------------
+
+
+def test_publish_refreshes_faqs_page_and_treatment_page(mock_db, refreshed):
+    faq = make_faq(status="draft", treatment_id=uuid.uuid4())
+    mock_db.scalar.return_value = faq
+    mock_db.scalars.return_value.all.return_value = ["ivf"]
+
+    response = TestClient(app).post(f"{URL}/{faq.id}/publish")
+
+    assert response.status_code == 200
+    assert refreshed == [["faqs", "treatment:ivf"]]
+
+
+def test_moving_a_published_faq_refreshes_old_and_new_treatment(mock_db, refreshed):
+    faq = make_faq(treatment_id=uuid.uuid4())  # published, shown on IVF
+    mock_db.scalar.return_value = faq
+    mock_db.scalars.return_value.all.return_value = ["ivf", "icsi"]
+
+    TestClient(app).patch(f"{URL}/{faq.id}", json={"treatment_id": str(uuid.uuid4())})
+
+    assert refreshed == [["faqs", "treatment:ivf", "treatment:icsi"]]
+
+
+def test_editing_a_draft_refreshes_nothing(mock_db, refreshed):
+    faq = make_faq(status="draft")
+    mock_db.scalar.return_value = faq
+
+    TestClient(app).patch(f"{URL}/{faq.id}", json={"question": "New?"})
+
+    assert refreshed == []
+
+
+@pytest.mark.parametrize(("status", "expected"), [("published", [["faqs"]]), ("draft", [])])
+def test_delete_refreshes_only_if_it_was_public(mock_db, refreshed, status, expected):
+    faq = make_faq(status=status)
+    mock_db.scalar.return_value = faq
+
+    TestClient(app).delete(f"{URL}/{faq.id}")
+
+    assert refreshed == expected
+
+
+def test_create_refreshes_nothing(mock_db, refreshed):
+    TestClient(app).post(URL, json={"question": "Q?", "answer": "A."})
+
+    assert refreshed == []
+
+
+def test_change_is_saved_even_if_the_website_cannot_be_reached(mock_db, monkeypatch):
+    def refuse(request):
+        raise httpx.ConnectError("connection refused", request=request)
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(revalidation, "revalidate", REAL_REVALIDATE)
+    monkeypatch.setattr(
+        revalidation.httpx,
+        "AsyncClient",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(refuse), **kwargs),
+    )
+    faq = make_faq(status="draft")
+    mock_db.scalar.return_value = faq
+
+    response = TestClient(app).post(f"{URL}/{faq.id}/publish")
+
+    assert response.status_code == 200
+    mock_db.commit.assert_awaited_once()
+
+
+# ------------------------------------------------------------------------------
+# 5. POST /api/v1/faqs/reorder
+# ------------------------------------------------------------------------------
+
+
+def reorder(ids):
+    return TestClient(app).post(f"{URL}/reorder", json={"ids": [str(i) for i in ids]})
+
+
+def test_reorder_sets_order_in_the_given_sequence(mock_db, refreshed):
+    first, second, third = (make_faq(order=n) for n in (5, 6, 7))
+    mock_db.rows = [first, second, third]
+    mock_db.scalar.return_value = 3  # every FAQ in the group was sent
+
+    response = reorder([third.id, first.id, second.id])
+
+    assert response.status_code == 200
+    assert [f["id"] for f in response.json()["data"]] == [
+        str(third.id),
+        str(first.id),
+        str(second.id),
+    ]
+    assert (third.order, first.order, second.order) == (0, 1, 2)
+    mock_db.commit.assert_awaited_once()
+    assert refreshed == [["faqs"]]  # the group has published FAQs
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {"category": "costs"},  # different category
+        {"treatment_id": uuid.uuid4()},  # different "Shown on"
+    ],
+)
+def test_reorder_rejects_mixed_groups(mock_db, other):
+    mock_db.rows = [make_faq(), make_faq(**other)]
+
+    response = reorder([f.id for f in mock_db.rows])
+
+    assert response.status_code == 422
+    mock_db.commit.assert_not_awaited()
+
+
+def test_reorder_unknown_or_deleted_faq_is_404(mock_db):
+    known = make_faq()
+    mock_db.rows = [known]  # the second id isn't a live FAQ
+
+    response = reorder([known.id, uuid.uuid4()])
+    lookup = mock_db.execute.call_args.args[0]
+
+    assert response.status_code == 404
+    assert has_condition(lookup, FAQ.deleted_at.is_(None))
+
+
+@pytest.mark.parametrize("ids", [[], "repeat"])
+def test_reorder_rejects_empty_or_repeated_ids(mock_db, ids):
+    same = uuid.uuid4()
+    response = reorder([same, same] if ids == "repeat" else ids)
+
+    assert response.status_code == 422
+    mock_db.execute.assert_not_awaited()
+
+
+def test_reorder_needs_every_faq_in_the_group(mock_db):
+    mock_db.rows = [make_faq(), make_faq()]
+    mock_db.scalar.return_value = 3  # the group has one more FAQ than was sent
+
+    response = reorder([f.id for f in mock_db.rows])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Send every FAQ in the group, in the new order"
+    mock_db.commit.assert_not_awaited()
+
+
+def test_reordering_drafts_only_refreshes_nothing(mock_db, refreshed):
+    mock_db.rows = [make_faq(status="draft"), make_faq(status="draft")]
+    mock_db.scalar.return_value = 2
+
+    assert reorder([f.id for f in mock_db.rows]).status_code == 200
+    assert refreshed == []
+
+
+def test_reorder_route_is_not_mistaken_for_an_faq_id(mock_db):
+    response = TestClient(app).post(f"{URL}/reorder", json={})
+
+    # The reorder schema answered (missing "ids"), not a /{faq_id} route
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "ids"]

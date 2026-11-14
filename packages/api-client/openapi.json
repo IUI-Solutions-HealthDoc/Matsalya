@@ -1412,6 +1412,48 @@
         }
       }
     },
+    "/api/v1/faqs/reorder": {
+      "post": {
+        "tags": [
+          "FAQs"
+        ],
+        "summary": "Reorder one group of FAQs (Admin)",
+        "description": "Send every FAQ of one group (same category and \"Shown on\") in the new order. Their order becomes 0, 1, 2, ...",
+        "operationId": "reorder_faqs_api_v1_faqs_reorder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FAQReorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataEnvelope_list_FAQAdmin__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/faqs/{faq_id}": {
       "patch": {
         "tags": [
@@ -3219,6 +3261,22 @@
         ],
         "title": "DataEnvelope[UserRead]"
       },
+      "DataEnvelope_list_FAQAdmin__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/FAQAdmin"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[list[FAQAdmin]]"
+      },
       "DataEnvelope_list_FAQItem__": {
         "properties": {
           "data": {
@@ -3823,6 +3881,26 @@
         ],
         "title": "FAQItem",
         "description": "Public FAQ. Never includes status, treatment_id or deleted_at."
+      },
+      "FAQReorder": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "FAQReorder",
+        "description": "Every FAQ of one group (same category and \"Shown on\"), in the new order."
       },
       "FAQUpdate": {
         "properties": {

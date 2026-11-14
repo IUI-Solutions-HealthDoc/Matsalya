@@ -61,3 +61,16 @@ class FAQUpdate(BaseModel):
         if v is None:
             raise ValueError("cannot be null")
         return v
+
+
+class FAQReorder(BaseModel):
+    """Every FAQ of one group (same category and "Shown on"), in the new order."""
+
+    ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=100)]
+
+    @field_validator("ids")
+    @classmethod
+    def no_repeats(cls, v):
+        if len(set(v)) != len(v):
+            raise ValueError("ids must not repeat")
+        return v

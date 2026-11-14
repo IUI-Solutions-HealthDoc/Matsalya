@@ -420,6 +420,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/faqs/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder one group of FAQs (Admin)
+         * @description Send every FAQ of one group (same category and "Shown on") in the new order. Their order becomes 0, 1, 2, ...
+         */
+        post: operations["reorder_faqs_api_v1_faqs_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/faqs/{faq_id}": {
         parameters: {
             query?: never;
@@ -981,6 +1001,11 @@ export interface components {
         DataEnvelope_UserRead_: {
             data: components["schemas"]["UserRead"];
         };
+        /** DataEnvelope[list[FAQAdmin]] */
+        DataEnvelope_list_FAQAdmin__: {
+            /** Data */
+            data: components["schemas"]["FAQAdmin"][];
+        };
         /** DataEnvelope[list[FAQItem]] */
         DataEnvelope_list_FAQItem__: {
             /** Data */
@@ -1208,6 +1233,14 @@ export interface components {
             category: string;
             /** Order */
             order: number;
+        };
+        /**
+         * FAQReorder
+         * @description Every FAQ of one group (same category and "Shown on"), in the new order.
+         */
+        FAQReorder: {
+            /** Ids */
+            ids: string[];
         };
         /**
          * FAQUpdate
@@ -2642,6 +2675,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedDataEnvelope_FAQAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_faqs_api_v1_faqs_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FAQReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_FAQAdmin__"];
                 };
             };
             /** @description Validation Error */
