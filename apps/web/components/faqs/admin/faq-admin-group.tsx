@@ -23,8 +23,9 @@ export function FaqAdminGroup({ group, ...actions }: { group: FaqGroup } & FaqRo
     start: setDraggingId,
     over: setOverId,
     drop: (targetId) => {
-      if (draggingId && draggingId !== targetId) {
-        actions.onMove(draggingId, group.faqs.findIndex((f) => f.id === targetId));
+      const dragged = group.rows.find((r) => r.faq.id === draggingId);
+      if (dragged && draggingId !== targetId) {
+        actions.onMove(dragged, group.rows.findIndex((r) => r.faq.id === targetId));
       }
       end();
     },
@@ -38,12 +39,12 @@ export function FaqAdminGroup({ group, ...actions }: { group: FaqGroup } & FaqRo
           {group.shownOn} <span className="font-normal text-muted-foreground">· {group.category}</span>
         </th>
       </tr>
-      {group.faqs.map((faq, index) => (
+      {group.rows.map((row, index) => (
         <FaqAdminRow
-          key={faq.id}
-          faq={faq}
+          key={row.faq.id}
+          row={row}
           index={index}
-          groupSize={group.faqs.length}
+          groupSize={group.rows.length}
           drag={drag}
           {...actions}
         />

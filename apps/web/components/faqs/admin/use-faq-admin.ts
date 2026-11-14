@@ -5,6 +5,7 @@ import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
 import { groupForTable, type FaqAdmin, type TreatmentOption } from "./types";
+import { useFaqDelete } from "./use-faq-delete";
 import { useFaqReorder } from "./use-faq-reorder";
 
 export type StatusFilter = "all" | "published" | "draft";
@@ -22,9 +23,11 @@ export function useFaqAdmin() {
   const [shownOn, setShownOn] = useState("all"); // "all", "global" or a treatment id
   const [editing, setEditing] = useState<FaqAdmin | "new" | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<FaqAdmin | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const reorder = useFaqReorder(faqs, setFaqs);
+  const remove = useFaqDelete(upsert, (faqId) => {
+    setFaqs((prev) => prev.filter((f) => f.id !== faqId));
+    setTotal((n) => n - 1);
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,34 +81,14 @@ export function useFaqAdmin() {
     }
   }
 
-  async function confirmDelete() {
-    if (!deleting) return;
-    setIsDeleting(true);
-    try {
-      const { response, error } = await client.DELETE("/api/v1/faqs/{faq_id}", {
-        params: { path: { faq_id: deleting.id } },
-      });
-      if (!response.ok) throw new Error(apiErrorMessage(error, "Please try again."));
-      setFaqs((prev) => prev.filter((f) => f.id !== deleting.id));
-      setTotal((n) => n - 1);
-      setDeleting(null);
-      toast({ title: "FAQ deleted", variant: "success" });
-    } catch (e) {
-      toast({ title: "Could not delete", description: (e as Error).message, variant: "destructive" });
-    } finally {
-      setIsDeleting(false);
-    }
-  }
-
-  const visible = faqs.filter(
-    (f) =>
-      (status === "all" || f.status === status) &&
-      (shownOn === "all" || (shownOn === "global" ? !f.treatment_id : f.treatment_id === shownOn))
-  );
+  const groups = groupForTable(
+    faqs.filter((f) => status === "all" || f.status === status),
+    treatments
+  ).filter((g) => shownOn === "all" || g.page === (shownOn === "global" ? null : shownOn));
   const categories = Array.from(new Set(faqs.map((f) => f.category))).sort();
 
   return {
-    groups: groupForTable(visible, treatments),
+    groups,
     // Drafts are part of the order too, so reorder only when every FAQ is shown
     canReorder: status === "all",
     move: reorder.move,
@@ -127,9 +110,6 @@ export function useFaqAdmin() {
     saved,
     publish,
     publishingId,
-    deleting,
-    setDeleting,
-    isDeleting,
-    confirmDelete,
+    remove,
   };
 }

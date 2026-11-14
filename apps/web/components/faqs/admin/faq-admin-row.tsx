@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { BlogStatusBadge } from "@/components/blog/blog-status-badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { FaqAdmin } from "./types";
+import type { FaqAdmin, FaqRow } from "./types";
 
 /** Mouse dragging within one group; its state lives in FaqAdminGroup. */
 export interface RowDrag {
@@ -20,21 +20,22 @@ export interface FaqRowActions {
   canReorder: boolean;
   reordering: boolean; // a new order is being saved
   publishingId: string | null;
-  onMove: (faqId: string, toIndex: number) => void;
+  onMove: (row: FaqRow, toIndex: number) => void;
   onEdit: (faq: FaqAdmin) => void;
   onPublish: (faq: FaqAdmin) => void;
-  onDelete: (faq: FaqAdmin) => void;
+  onDelete: (row: FaqRow) => void;
 }
 
 interface FaqAdminRowProps extends FaqRowActions {
-  faq: FaqAdmin;
+  row: FaqRow;
   index: number;
   groupSize: number;
   drag: RowDrag;
 }
 
-export function FaqAdminRow({ faq, index, groupSize, drag, ...actions }: FaqAdminRowProps) {
+export function FaqAdminRow({ row, index, groupSize, drag, ...actions }: FaqAdminRowProps) {
   const { canReorder, reordering, publishingId, onMove, onEdit, onPublish, onDelete } = actions;
+  const { faq } = row;
   const isDragging = drag.draggingId === faq.id;
   const isDropTarget = drag.overId === faq.id && drag.draggingId !== null && !isDragging;
 
@@ -81,7 +82,7 @@ export function FaqAdminRow({ faq, index, groupSize, drag, ...actions }: FaqAdmi
         <p className="font-semibold text-foreground">{faq.question}</p>
         <p className="mt-0.5 line-clamp-1 text-muted-foreground">{faq.answer}</p>
       </td>
-      <td className="px-4 py-3">{faq.order}</td>
+      <td className="px-4 py-3">{row.order}</td>
       <td className="px-4 py-3">
         <BlogStatusBadge status={faq.status} />
       </td>
@@ -97,7 +98,7 @@ export function FaqAdminRow({ faq, index, groupSize, drag, ...actions }: FaqAdmi
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => onMove(faq.id, index - 1)}
+                onClick={() => onMove(row, index - 1)}
                 disabled={index === 0 || reordering}
                 aria-label={`Move up: ${faq.question}`}
               >
@@ -106,7 +107,7 @@ export function FaqAdminRow({ faq, index, groupSize, drag, ...actions }: FaqAdmi
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => onMove(faq.id, index + 1)}
+                onClick={() => onMove(row, index + 1)}
                 disabled={index === groupSize - 1 || reordering}
                 aria-label={`Move down: ${faq.question}`}
               >
@@ -120,7 +121,7 @@ export function FaqAdminRow({ faq, index, groupSize, drag, ...actions }: FaqAdmi
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => onDelete(faq)}
+            onClick={() => onDelete(row)}
             aria-label={`Delete: ${faq.question}`}
             className="text-destructive"
           >

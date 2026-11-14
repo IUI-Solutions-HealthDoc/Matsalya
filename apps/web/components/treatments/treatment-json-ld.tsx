@@ -28,6 +28,7 @@ export function TreatmentJsonLd({ treatment, faqs }: TreatmentJsonLdProps) {
     },
     breadcrumbList(treatmentCrumbs(treatment)),
   ];
-  if (faqs.length > 0) graph.push(faqPage(faqs));
+  const faqLd = faqPage(faqs);
+  if (faqLd) graph.push(faqLd);
   return <JsonLd graph={graph} />;
 }

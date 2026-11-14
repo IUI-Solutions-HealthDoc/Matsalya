@@ -391,7 +391,7 @@ export interface paths {
         };
         /**
          * List published FAQs (Public)
-         * @description Global FAQs for /faqs, or one treatment's FAQs with ?treatment=<slug>. Never returns drafts.
+         * @description FAQs shown on /faqs, or on one treatment's page with ?treatment=<slug>. Never returns drafts.
          */
         get: operations["list_faqs_api_v1_faqs_get"];
         put?: never;
@@ -430,8 +430,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reorder one group of FAQs (Admin)
-         * @description Send every FAQ of one group (same category and "Shown on") in the new order. Their order becomes 0, 1, 2, ...
+         * Reorder one category of FAQs on one page (Admin)
+         * @description Send every FAQ of one category on one page, in the new order. Their order on that page becomes 0, 1, 2, ...
          */
         post: operations["reorder_faqs_api_v1_faqs_reorder_post"];
         delete?: never;
@@ -1165,7 +1165,7 @@ export interface components {
         };
         /**
          * FAQAdmin
-         * @description FAQ as the admin sees it, drafts included.
+         * @description FAQ as the admin sees it, drafts included, with every page it's shown on.
          */
         FAQAdmin: {
             /**
@@ -1179,10 +1179,8 @@ export interface components {
             answer: string;
             /** Category */
             category: string;
-            /** Order */
-            order: number;
-            /** Treatment Id */
-            treatment_id: string | null;
+            /** Placements */
+            placements: components["schemas"]["FAQPlacementRead"][];
             /** Status */
             status: string;
             /**
@@ -1196,7 +1194,10 @@ export interface components {
              */
             updated_at: string;
         };
-        /** FAQCreate */
+        /**
+         * FAQCreate
+         * @description At least one page: the FAQs page and/or any number of treatment pages.
+         */
         FAQCreate: {
             /** Question */
             question: string;
@@ -1207,17 +1208,20 @@ export interface components {
              * @default general
              */
             category: string;
-            /** Treatment Id */
-            treatment_id?: string | null;
             /**
-             * Order
-             * @default 0
+             * On Faqs Page
+             * @default false
              */
-            order: number;
+            on_faqs_page: boolean;
+            /**
+             * Treatment Ids
+             * @default []
+             */
+            treatment_ids: string[];
         };
         /**
          * FAQItem
-         * @description Public FAQ. Never includes status, treatment_id or deleted_at.
+         * @description Public FAQ on one page. Never includes status, its other pages or deleted_at.
          */
         FAQItem: {
             /**
@@ -1233,18 +1237,29 @@ export interface components {
             category: string;
             /** Order */
             order: number;
+            /** In Schema */
+            in_schema: boolean;
+        };
+        /** FAQPlacementRead */
+        FAQPlacementRead: {
+            /** Treatment Id */
+            treatment_id: string | null;
+            /** Order */
+            order: number;
         };
         /**
          * FAQReorder
-         * @description Every FAQ of one group (same category and "Shown on"), in the new order.
+         * @description Every FAQ of one category on one page, in the new order.
          */
         FAQReorder: {
+            /** Treatment Id */
+            treatment_id?: string | null;
             /** Ids */
             ids: string[];
         };
         /**
          * FAQUpdate
-         * @description Only the fields sent are changed. treatment_id may be null (makes the FAQ global).
+         * @description Only the fields sent are changed. Pages sent replace the current ones.
          */
         FAQUpdate: {
             /** Question */
@@ -1253,10 +1268,10 @@ export interface components {
             answer?: string | null;
             /** Category */
             category?: string | null;
-            /** Treatment Id */
-            treatment_id?: string | null;
-            /** Order */
-            order?: number | null;
+            /** On Faqs Page */
+            on_faqs_page?: boolean | null;
+            /** Treatment Ids */
+            treatment_ids?: string[] | null;
         };
         /**
          * GalleryImage

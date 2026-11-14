@@ -19,10 +19,13 @@ export function breadcrumbList(crumbs: Crumb[]) {
   };
 }
 
+/** Only FAQs whose JSON-LD belongs on this page (the API picks one page per FAQ); null if none. */
 export function faqPage(faqs: FaqItem[]) {
+  const own = faqs.filter((faq) => faq.in_schema !== false); // missing = cached before in_schema existed
+  if (own.length === 0) return null;
   return {
     "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
+    mainEntity: own.map((faq) => ({
       "@type": "Question",
       name: faq.question,
       acceptedAnswer: { "@type": "Answer", text: faq.answer },
