@@ -9,9 +9,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.exc import IntegrityError
 
+from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.main import app
 from app.models.media import Media, MediaAttachment
+from app.models.user import User
 from app.services.media import (
     MAX_FILE_SIZE,
     MAX_IMAGE_DIMENSION,
@@ -215,7 +217,64 @@ async def test_create_media_pdf_document_success():
 # ------------------------------------------------------------------------------
 
 
-def test_api_upload_image_success():
+def make_user(role: str = "admin") -> User:
+    now = datetime.now(UTC)
+    return User(
+        id=uuid.uuid4(),
+        email=f"{role}@matsalya.com",
+        hashed_password="hashed_secret",
+        role=role,
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+@pytest.fixture
+def admin():
+    """Logs in a fake admin for API tests; the real role check in require_admin still runs."""
+    user = make_user()
+    app.dependency_overrides[get_current_user] = lambda: user
+    yield user
+    app.dependency_overrides.clear()
+
+
+ANY_ID = uuid.uuid4()
+MEDIA_ROUTES = [
+    ("POST", "/api/v1/media/upload"),
+    ("GET", "/api/v1/media"),
+    ("POST", "/api/v1/media/attachments"),
+    ("GET", f"/api/v1/media/attachments?entity_type=page&entity_id={ANY_ID}"),
+    ("DELETE", f"/api/v1/media/attachments/{ANY_ID}"),
+    ("GET", f"/api/v1/media/{ANY_ID}"),
+    ("DELETE", f"/api/v1/media/{ANY_ID}"),
+]
+
+
+@pytest.mark.parametrize(("method", "url"), MEDIA_ROUTES)
+def test_api_media_routes_reject_anonymous_requests(method, url):
+    app.dependency_overrides[get_db] = lambda: AsyncMock()
+    try:
+        response = TestClient(app).request(method, url)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "url"), MEDIA_ROUTES)
+def test_api_media_routes_reject_non_admin_users(method, url):
+    app.dependency_overrides[get_db] = lambda: AsyncMock()
+    app.dependency_overrides[get_current_user] = lambda: make_user(role="editor")
+    try:
+        response = TestClient(app).request(method, url)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 403
+
+
+def test_api_upload_image_success(admin):
     """Test POST /api/v1/media/upload successfully uploads image and returns envelope."""
     test_bytes = create_test_image(width=200, height=150)
 
@@ -247,10 +306,11 @@ def test_api_upload_image_success():
         assert data["height"] == 150
         assert "uploads/" in data["key"]
         assert data["key"].endswith(".jpg")
+        assert data["uploaded_by"] == str(admin.id)  # records who uploaded it
         mock_s3.assert_awaited_once()
 
 
-def test_api_list_media():
+def test_api_list_media(admin):
     """Test GET /api/v1/media returns paginated media list with envelope."""
     mock_db = AsyncMock()
     mock_db.add = MagicMock()
@@ -286,7 +346,7 @@ def test_api_list_media():
         assert payload["meta"]["page"] == 1
 
 
-def test_api_delete_media_blocked_when_referenced():
+def test_api_delete_media_blocked_when_referenced(admin):
     """Test DELETE /api/v1/media/{id} returns 409 Conflict if media is attached to content."""
     fake_id = uuid.uuid4()
     mock_db = AsyncMock()
@@ -309,7 +369,7 @@ def test_api_delete_media_blocked_when_referenced():
         assert "Cannot delete media" in response.json()["detail"]
 
 
-def test_api_list_attachments_not_captured_by_media_id_route():
+def test_api_list_attachments_not_captured_by_media_id_route(admin):
     """Test GET /api/v1/media/attachments reaches list_attachments, not GET /{media_id}."""
     entity_id = uuid.uuid4()
     mock_db = AsyncMock()

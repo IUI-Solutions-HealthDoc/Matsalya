@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { authFetch } from "@/lib/api";
 import { MediaItem, MediaKindFilter, PaginationMeta } from "./media-types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Media routes are admin-only: authFetch sends the login cookie (relative URLs go
+// through the Next.js proxy, same-origin) and refreshes an expired session once
 
 export function useMediaLibrary() {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -40,7 +42,7 @@ export function useMediaLibrary() {
         params.append("q", searchQuery.trim());
       }
 
-      const res = await fetch(`${API_BASE}/api/v1/media?${params.toString()}`);
+      const res = await authFetch(`/api/v1/media?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`Failed to load media assets (${res.status})`);
       }
@@ -66,7 +68,7 @@ export function useMediaLibrary() {
       formData.append("alt_text", altText);
     }
 
-    const res = await fetch(`${API_BASE}/api/v1/media/upload`, {
+    const res = await authFetch("/api/v1/media/upload", {
       method: "POST",
       body: formData,
     });
@@ -94,7 +96,7 @@ export function useMediaLibrary() {
     setIsDeleting(true);
     setDeleteError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/media/${mediaToDelete.id}`, {
+      const res = await authFetch(`/api/v1/media/${mediaToDelete.id}`, {
         method: "DELETE",
       });
 
