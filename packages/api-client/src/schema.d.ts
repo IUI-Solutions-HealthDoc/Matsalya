@@ -508,6 +508,41 @@ export interface paths {
          */
         get: operations["list_stories_api_v1_stories_get"];
         put?: never;
+        /** Create a story as a draft (Admin) */
+        post: operations["create_story_api_v1_stories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all stories, drafts included (Admin) */
+        get: operations["list_admin_stories_api_v1_stories_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/admin/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one story for the editor (Admin) */
+        get: operations["get_admin_story_api_v1_stories_admin__story_id__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -529,6 +564,50 @@ export interface paths {
         get: operations["get_story_api_v1_stories__slug__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{story_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Soft-delete a story (Admin)
+         * @description Used when a family withdraws consent (spec §9.5).
+         */
+        delete: operations["delete_story_api_v1_stories__story_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Save edits to a story (Admin)
+         * @description Edits to a live story are kept as a draft until it is published. Returns 409 if lock_version is out of date.
+         */
+        patch: operations["update_story_api_v1_stories__story_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/stories/{story_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a story and its pending edits (Admin)
+         * @description Refused with 422 unless consent_obtained is true.
+         */
+        post: operations["publish_story_api_v1_stories__story_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -985,6 +1064,10 @@ export interface components {
         DataEnvelope_SiteSettingsRead_: {
             data: components["schemas"]["SiteSettingsRead"];
         };
+        /** DataEnvelope[StoryAdmin] */
+        DataEnvelope_StoryAdmin_: {
+            data: components["schemas"]["StoryAdmin"];
+        };
         /** DataEnvelope[StoryDetail] */
         DataEnvelope_StoryDetail_: {
             data: components["schemas"]["StoryDetail"];
@@ -1020,6 +1103,11 @@ export interface components {
         DataEnvelope_list_SiteStatItem__: {
             /** Data */
             data: components["schemas"]["SiteStatItem"][];
+        };
+        /** DataEnvelope[list[StoryAdminListItem]] */
+        DataEnvelope_list_StoryAdminListItem__: {
+            /** Data */
+            data: components["schemas"]["StoryAdminListItem"][];
         };
         /** DataEnvelope[list[StoryListItem]] */
         DataEnvelope_list_StoryListItem__: {
@@ -1617,6 +1705,126 @@ export interface components {
             order: number;
         };
         /**
+         * StoryAdmin
+         * @description One story in the admin editor, with its internal consent record.
+         */
+        StoryAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Patient Names */
+            patient_names?: string | null;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Is Featured */
+            is_featured: boolean;
+            /** Consent Obtained */
+            consent_obtained: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Treatment Id */
+            treatment_id?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            featured_media?: components["schemas"]["MediaRead"] | null;
+            /** Video Url */
+            video_url?: string | null;
+            /** Consent Date */
+            consent_date?: string | null;
+            /** Consent Note */
+            consent_note?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Lock Version */
+            lock_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * StoryAdminListItem
+         * @description A row in /admin/stories. Values include unpublished edits (the admin's draft view).
+         */
+        StoryAdminListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Patient Names */
+            patient_names?: string | null;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Is Featured */
+            is_featured: boolean;
+            /** Consent Obtained */
+            consent_obtained: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * StoryCreate
+         * @description A new story, saved as a draft. The slug is made from the title when left out.
+         */
+        StoryCreate: {
+            /** Title */
+            title: string;
+            /** Slug */
+            slug?: string | null;
+            /** Patient Names */
+            patient_names?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Treatment Id */
+            treatment_id?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
+            /**
+             * Is Featured
+             * @default false
+             */
+            is_featured: boolean;
+            /**
+             * Consent Obtained
+             * @default false
+             */
+            consent_obtained: boolean;
+            /** Consent Date */
+            consent_date?: string | null;
+            /** Consent Note */
+            consent_note?: string | null;
+        };
+        /**
          * StoryDetail
          * @description The full /success-stories/[slug] page. Never includes pending_changes or lock_version.
          */
@@ -1673,6 +1881,14 @@ export interface components {
             published_at?: string | null;
         };
         /**
+         * StoryPublish
+         * @description lock_version must match, so a publish never goes out over someone else's newer save.
+         */
+        StoryPublish: {
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
          * StoryTreatmentLink
          * @description The treatment a story is about, for a "Read about IVF" link.
          */
@@ -1681,6 +1897,38 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+        };
+        /**
+         * StoryUpdate
+         * @description Only the fields sent are changed. lock_version must match, or the save is refused.
+         */
+        StoryUpdate: {
+            /** Lock Version */
+            lock_version: number;
+            /** Title */
+            title?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Patient Names */
+            patient_names?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Treatment Id */
+            treatment_id?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
+            /** Is Featured */
+            is_featured?: boolean | null;
+            /** Consent Obtained */
+            consent_obtained?: boolean | null;
+            /** Consent Date */
+            consent_date?: string | null;
+            /** Consent Note */
+            consent_note?: string | null;
         };
         /**
          * TokenResponse
@@ -2913,6 +3161,111 @@ export interface operations {
             };
         };
     };
+    create_story_api_v1_stories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_StoryAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_stories_api_v1_stories_admin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_StoryAdminListItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_story_api_v1_stories_admin__story_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                story_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_StoryAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_story_api_v1_stories__slug__get: {
         parameters: {
             query?: never;
@@ -2931,6 +3284,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_StoryDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_story_api_v1_stories__story_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                story_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_story_api_v1_stories__story_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                story_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_StoryAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_story_api_v1_stories__story_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                story_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryPublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_StoryAdmin_"];
                 };
             };
             /** @description Validation Error */
