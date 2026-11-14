@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { categoryLabel } from "@/components/faqs/faq-groups";
+import { categoryLabel, SUGGESTED_CATEGORIES } from "@/components/faqs/categories";
 import { Input } from "@/components/ui/input";
-import { SUGGESTED_CATEGORIES } from "./types";
 
 const NEW = "__new__";
 
