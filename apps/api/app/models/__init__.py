@@ -3,6 +3,7 @@ from app.models.blog_post import BlogPost
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.faq import FAQ
+from app.models.faq_placement import FAQPlacement
 from app.models.media import Media, MediaAttachment
 from app.models.page import Page
 from app.models.page_version import PageVersion
@@ -21,6 +22,7 @@ __all__ = [
     "BlogPost",
     "ConversionEvent",
     "Enquiry",
+    "FAQPlacement",
     "Media",
     "MediaAttachment",
     "Page",

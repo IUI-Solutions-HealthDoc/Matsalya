@@ -15,10 +15,11 @@ export const metadata: Metadata = {
 
 export default async function FaqsPage() {
   const faqs = await loadOrDefer(getGlobalFaqs());
+  const faqLd = faqPage(faqs);
 
   return (
     <>
-      {faqs.length > 0 && <JsonLd graph={[faqPage(faqs)]} />}
+      {faqLd && <JsonLd graph={[faqLd]} />}
       <Section spacing="lg">
         <div className="max-w-3xl">
           <SectionHeader

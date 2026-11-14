@@ -2,7 +2,7 @@ import type { FaqItem } from "@/lib/faqs";
 import { FaqList } from "./faq-list";
 
 /** "costs-and-payment" → "Costs and payment" */
-function categoryLabel(category: string) {
+export function categoryLabel(category: string) {
   const words = category.replace(/-/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

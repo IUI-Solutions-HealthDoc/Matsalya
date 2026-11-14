@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { FaqAdminFilters } from "@/components/faqs/admin/faq-admin-filters";
 import { FaqAdminTable } from "@/components/faqs/admin/faq-admin-table";
+import { FaqDeleteDialog } from "@/components/faqs/admin/faq-delete-dialog";
 import { FaqEditorModal } from "@/components/faqs/admin/faq-editor-modal";
 import { useFaqAdmin } from "@/components/faqs/admin/use-faq-admin";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export default function AdminFaqsPage() {
   const admin = useFaqAdmin();
+  const { deleting } = admin.remove;
 
   return (
     <div className="space-y-6">
@@ -61,7 +63,7 @@ export default function AdminFaqsPage() {
           onMove={admin.move}
           onEdit={admin.setEditing}
           onPublish={admin.publish}
-          onDelete={admin.setDeleting}
+          onDelete={admin.remove.setDeleting}
         />
       </div>
       {admin.total > admin.loadedCount && (
@@ -82,14 +84,27 @@ export default function AdminFaqsPage() {
         />
       )}
 
-      <ConfirmDialog
-        isOpen={admin.deleting !== null}
-        onClose={() => admin.setDeleting(null)}
-        onConfirm={admin.confirmDelete}
-        title="Delete this FAQ?"
-        description={`"${admin.deleting?.question ?? ""}" will be removed from the website straight away.`}
-        isLoading={admin.isDeleting}
-      />
+      {/* On several pages: choose which to remove it from. On one page: a plain delete. */}
+      {deleting && deleting.faq.placements.length > 1 ? (
+        <FaqDeleteDialog
+          key={deleting.faq.id + deleting.page}
+          row={deleting}
+          treatments={admin.treatments}
+          busy={admin.remove.busy}
+          onRemove={admin.remove.removeFromPages}
+          onDeleteEverywhere={admin.remove.deleteEverywhere}
+          onClose={() => admin.remove.setDeleting(null)}
+        />
+      ) : (
+        <ConfirmDialog
+          isOpen={deleting !== null}
+          onClose={() => admin.remove.setDeleting(null)}
+          onConfirm={admin.remove.deleteEverywhere}
+          title="Delete this FAQ?"
+          description={`"${deleting?.faq.question ?? ""}" will be removed from the website straight away.`}
+          isLoading={admin.remove.busy}
+        />
+      )}
     </div>
   );
 }

@@ -106,7 +106,7 @@
 | File Storage      | Cloudflare R2                                                              | Images & documents |
 | Spam protection   | Cloudflare Turnstile + honeypot + rate limiting (DB-backed)                | |
 | Notifications     | Email (Resend/SES or similar) via FastAPI BackgroundTasks                  | Auto-reply to visitor + notify clinic |
-| SEO               | Next.js Metadata API + JSON-LD                                             | MedicalOrganization, MedicalProcedure, FAQPage, BreadcrumbList |
+| SEO               | Next.js Metadata API + JSON-LD                                             | MedicalOrganization, MedicalProcedure, FAQPage, BreadcrumbList. Each FAQ's FAQPage entry is on one page only: the FAQs page if ticked, otherwise its first published treatment page (slug A–Z) |
 | Observability     | Sentry (web + api), structured logs (no PII), uptime check                 | |
 | CI                | GitHub Actions: lint, typecheck, pytest, build, OpenAPI-drift, migration-head | |
 | Deployment        | Frontend: Vercel (preferred for ISR) · Backend + DB: Railway · Media: R2   | |
@@ -178,7 +178,7 @@ ivf-hospital/
 | `/blog`, `/blog/[slug]` | Knowledge hub | A | BlogPost | 1 |
 | `/treatments`, `/treatments/[slug]` | Hub + detail pages for each treatment | B | Treatment, FAQ | 1 |
 | `/second-opinion` | For patients after failed cycles or recurrent loss | B | Page | 1 |
-| `/faqs` | Global FAQs | B | FAQ | 1 |
+| `/faqs` | FAQs ticked for the FAQs page | B | FAQ | 1 |
 | `/success-stories`, `/success-stories/[slug]` | Consent-verified stories (no doctor names) | C | SuccessStory | 1 |
 | `/about` | Why us, philosophy, accreditations, approach | C | Page, SiteSettings | 1 |
 | `/facility` | Lab, suites, multi-image tour gallery | C | Page, MediaAttachment | 1 |
@@ -322,8 +322,13 @@ BlogPost
 FAQ
 ├── id, question, answer
 ├── category (general | process | ...)
-├── treatment_id (FK, nullable = global)
-├── order, status                   # no drafts: edits go live directly
+├── status                          # no drafts: edits go live directly
+
+FAQPlacement                        # one row per page an FAQ is shown on
+├── faq_id (FK, cascade)
+├── treatment_id (FK, restrict; empty = the FAQs page)
+├── order                           # position on that page (within its category)
+└── unique per FAQ and page (two partial unique indexes)
 
 Enquiry                             # Book Your Consultation submission (website only)
 ├── id
@@ -467,7 +472,7 @@ Phase 1 English-only. Use `next-intl` for UI strings from day one. Keep slugs lo
 | Change | Also refreshes |
 |--------|----------------|
 | Treatment | `home`, related FAQs |
-| FAQ | Its treatment page (if linked), `faqs` |
+| FAQ | `faqs` + every treatment page it's shown on (before and after an edit) |
 | Story / Blog / Stat / Settings | own tag + `home` |
 | Page | `page:{slug}`, `home` if about/facility |
 | Delete | item + its list page + pages it appeared on |

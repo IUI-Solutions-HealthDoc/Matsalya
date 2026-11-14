@@ -3,15 +3,13 @@
 import { useState } from "react";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
-import { CATEGORY_PATTERN, type FaqAdmin } from "./types";
+import { CATEGORY_PATTERN, type FaqAdmin, type Page } from "./types";
 
-// Form fields are kept as strings, the way inputs give them to us
 export interface FaqFormValues {
   question: string;
   answer: string;
   category: string;
-  treatmentId: string; // "" means Global
-  order: string;
+  pages: Page[]; // the ticked pages; null = the FAQs page
 }
 type FormErrors = Partial<Record<keyof FaqFormValues, string>>;
 
@@ -20,8 +18,7 @@ function initialValues(faq: FaqAdmin | null): FaqFormValues {
     question: faq?.question ?? "",
     answer: faq?.answer ?? "",
     category: faq?.category ?? "general",
-    treatmentId: faq?.treatment_id ?? "",
-    order: String(faq?.order ?? 0),
+    pages: faq ? faq.placements.map((p) => p.treatment_id) : [null], // new: the FAQs page
   };
 }
 
@@ -35,7 +32,7 @@ function validate(v: FaqFormValues): FormErrors {
   if (!CATEGORY_PATTERN.test(v.category) || v.category.length > 50) {
     errors.category = "Use lowercase words joined by hyphens, e.g. costs-and-payment.";
   }
-  if (!/^\d+$/.test(v.order)) errors.order = "Use a whole number, 0 or more.";
+  if (v.pages.length === 0) errors.pages = "Tick at least one page.";
   return errors;
 }
 
@@ -45,7 +42,7 @@ export function useFaqEditorForm(faq: FaqAdmin | null, onSaved: (faq: FaqAdmin) 
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  function setField(name: keyof FaqFormValues, value: string) {
+  function setField<K extends keyof FaqFormValues>(name: K, value: FaqFormValues[K]) {
     setValues((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: undefined })); // clear that field's error while typing
   }
@@ -59,8 +56,8 @@ export function useFaqEditorForm(faq: FaqAdmin | null, onSaved: (faq: FaqAdmin) 
       question: values.question.trim(),
       answer: values.answer.trim(),
       category: values.category,
-      treatment_id: values.treatmentId || null,
-      order: Number(values.order),
+      on_faqs_page: values.pages.includes(null),
+      treatment_ids: values.pages.filter((p): p is string => p !== null),
     };
     setSaving(true);
     setFormError(null);

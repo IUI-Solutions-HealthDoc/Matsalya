@@ -9,52 +9,64 @@ Question = Annotated[str, Field(min_length=1, max_length=500)]
 Answer = Annotated[str, Field(min_length=1, max_length=5000)]
 # Open-ended list (general, process, ...): check the format, not a fixed set
 Category = Annotated[str, Field(max_length=50, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
-Order = Annotated[int, Field(ge=0)]
 
 
-class FAQItem(BaseModel):
-    """Public FAQ. Never includes status, treatment_id or deleted_at."""
-
+class FAQBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     question: str
     answer: str
     category: str
+
+
+class FAQItem(FAQBase):
+    """Public FAQ on one page. Never includes status, its other pages or deleted_at."""
+
+    order: int  # its position on this page
+    in_schema: bool  # include in this page's FAQPage JSON-LD (one page per FAQ)
+
+
+class FAQPlacementRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    treatment_id: uuid.UUID | None  # None = the FAQs page
     order: int
 
 
-class FAQAdmin(FAQItem):
-    """FAQ as the admin sees it, drafts included."""
+class FAQAdmin(FAQBase):
+    """FAQ as the admin sees it, drafts included, with every page it's shown on."""
 
-    treatment_id: uuid.UUID | None
+    placements: list[FAQPlacementRead]
     status: str
     created_at: datetime
     updated_at: datetime
 
 
 class FAQCreate(BaseModel):
+    """At least one page: the FAQs page and/or any number of treatment pages."""
+
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: Question
     answer: Answer
     category: Category = "general"
-    treatment_id: uuid.UUID | None = None  # None = global FAQ
-    order: Order = 0
+    on_faqs_page: bool = False
+    treatment_ids: list[uuid.UUID] = []
 
 
 class FAQUpdate(BaseModel):
-    """Only the fields sent are changed. treatment_id may be null (makes the FAQ global)."""
+    """Only the fields sent are changed. Pages sent replace the current ones."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: Question | None = None
     answer: Answer | None = None
     category: Category | None = None
-    treatment_id: uuid.UUID | None = None
-    order: Order | None = None
+    on_faqs_page: bool | None = None
+    treatment_ids: list[uuid.UUID] | None = None
 
-    @field_validator("question", "answer", "category", "order")
+    @field_validator("question", "answer", "category", "on_faqs_page", "treatment_ids")
     @classmethod
     def not_null(cls, v):
         # Runs only for fields that were sent: these columns can't be emptied
@@ -64,8 +76,9 @@ class FAQUpdate(BaseModel):
 
 
 class FAQReorder(BaseModel):
-    """Every FAQ of one group (same category and "Shown on"), in the new order."""
+    """Every FAQ of one category on one page, in the new order."""
 
+    treatment_id: uuid.UUID | None = None  # the page; None = the FAQs page
     ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=100)]
 
     @field_validator("ids")

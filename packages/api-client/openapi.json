@@ -1271,7 +1271,7 @@
           "FAQs"
         ],
         "summary": "List published FAQs (Public)",
-        "description": "Global FAQs for /faqs, or one treatment's FAQs with ?treatment=<slug>. Never returns drafts.",
+        "description": "FAQs shown on /faqs, or on one treatment's page with ?treatment=<slug>. Never returns drafts.",
         "operationId": "list_faqs_api_v1_faqs_get",
         "parameters": [
           {
@@ -1417,8 +1417,8 @@
         "tags": [
           "FAQs"
         ],
-        "summary": "Reorder one group of FAQs (Admin)",
-        "description": "Send every FAQ of one group (same category and \"Shown on\") in the new order. Their order becomes 0, 1, 2, ...",
+        "summary": "Reorder one category of FAQs on one page (Admin)",
+        "description": "Send every FAQ of one category on one page, in the new order. Their order on that page becomes 0, 1, 2, ...",
         "operationId": "reorder_faqs_api_v1_faqs_reorder_post",
         "requestBody": {
           "content": {
@@ -3754,21 +3754,12 @@
             "type": "string",
             "title": "Category"
           },
-          "order": {
-            "type": "integer",
-            "title": "Order"
-          },
-          "treatment_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Treatment Id"
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/FAQPlacementRead"
+            },
+            "type": "array",
+            "title": "Placements"
           },
           "status": {
             "type": "string",
@@ -3791,14 +3782,13 @@
           "question",
           "answer",
           "category",
-          "order",
-          "treatment_id",
+          "placements",
           "status",
           "created_at",
           "updated_at"
         ],
         "title": "FAQAdmin",
-        "description": "FAQ as the admin sees it, drafts included."
+        "description": "FAQ as the admin sees it, drafts included, with every page it's shown on."
       },
       "FAQCreate": {
         "properties": {
@@ -3821,23 +3811,19 @@
             "title": "Category",
             "default": "general"
           },
-          "treatment_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Treatment Id"
+          "on_faqs_page": {
+            "type": "boolean",
+            "title": "On Faqs Page",
+            "default": false
           },
-          "order": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Order",
-            "default": 0
+          "treatment_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Treatment Ids",
+            "default": []
           }
         },
         "type": "object",
@@ -3845,7 +3831,8 @@
           "question",
           "answer"
         ],
-        "title": "FAQCreate"
+        "title": "FAQCreate",
+        "description": "At least one page: the FAQs page and/or any number of treatment pages."
       },
       "FAQItem": {
         "properties": {
@@ -3869,6 +3856,10 @@
           "order": {
             "type": "integer",
             "title": "Order"
+          },
+          "in_schema": {
+            "type": "boolean",
+            "title": "In Schema"
           }
         },
         "type": "object",
@@ -3877,13 +3868,52 @@
           "question",
           "answer",
           "category",
-          "order"
+          "order",
+          "in_schema"
         ],
         "title": "FAQItem",
-        "description": "Public FAQ. Never includes status, treatment_id or deleted_at."
+        "description": "Public FAQ on one page. Never includes status, its other pages or deleted_at."
+      },
+      "FAQPlacementRead": {
+        "properties": {
+          "treatment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment Id"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "treatment_id",
+          "order"
+        ],
+        "title": "FAQPlacementRead"
       },
       "FAQReorder": {
         "properties": {
+          "treatment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment Id"
+          },
           "ids": {
             "items": {
               "type": "string",
@@ -3900,7 +3930,7 @@
           "ids"
         ],
         "title": "FAQReorder",
-        "description": "Every FAQ of one group (same category and \"Shown on\"), in the new order."
+        "description": "Every FAQ of one category on one page, in the new order."
       },
       "FAQUpdate": {
         "properties": {
@@ -3943,34 +3973,36 @@
             ],
             "title": "Category"
           },
-          "treatment_id": {
+          "on_faqs_page": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "uuid"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Treatment Id"
+            "title": "On Faqs Page"
           },
-          "order": {
+          "treatment_ids": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0.0
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Order"
+            "title": "Treatment Ids"
           }
         },
         "type": "object",
         "title": "FAQUpdate",
-        "description": "Only the fields sent are changed. treatment_id may be null (makes the FAQ global)."
+        "description": "Only the fields sent are changed. Pages sent replace the current ones."
       },
       "GalleryImage": {
         "properties": {
