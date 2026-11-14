@@ -1677,7 +1677,7 @@
           "Static Pages"
         ],
         "summary": "Get published page by slug (Public)",
-        "description": "A live static page such as about, facility or privacy-policy.",
+        "description": "A live static page such as about, facility or privacy-policy, with its gallery.",
         "operationId": "get_page_api_v1_pages__slug__get",
         "parameters": [
           {
@@ -3972,6 +3972,64 @@
         "title": "FAQUpdate",
         "description": "Only the fields sent are changed. treatment_id may be null (makes the FAQ global)."
       },
+      "GalleryImage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "GalleryImage",
+        "description": "One gallery photo. Public subset of Media: never exposes storage keys or uploader ids."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4343,6 +4401,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "gallery": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryImage"
+            },
+            "type": "array",
+            "title": "Gallery"
           }
         },
         "type": "object",

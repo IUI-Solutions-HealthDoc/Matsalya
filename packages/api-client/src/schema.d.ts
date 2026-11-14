@@ -544,7 +544,7 @@ export interface paths {
         };
         /**
          * Get published page by slug (Public)
-         * @description A live static page such as about, facility or privacy-policy.
+         * @description A live static page such as about, facility or privacy-policy, with its gallery.
          */
         get: operations["get_page_api_v1_pages__slug__get"];
         put?: never;
@@ -1258,6 +1258,22 @@ export interface components {
             /** Order */
             order?: number | null;
         };
+        /**
+         * GalleryImage
+         * @description One gallery photo. Public subset of Media: never exposes storage keys or uploader ids.
+         */
+        GalleryImage: {
+            /** Url */
+            url: string;
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+            /** Caption */
+            caption?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1423,6 +1439,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Gallery */
+            gallery?: components["schemas"]["GalleryImage"][];
         };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {
