@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +10,8 @@ from app.core.database import get_db
 from app.models.faq import FAQ
 from app.models.treatment import Treatment
 from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
-from app.schemas.faq import FAQAdmin, FAQCreate, FAQItem, FAQUpdate
+from app.schemas.faq import FAQAdmin, FAQCreate, FAQItem, FAQReorder, FAQUpdate
+from app.services import revalidation
 
 router = APIRouter()
 
@@ -35,6 +36,17 @@ async def _check_treatment(db: AsyncSession, treatment_id: uuid.UUID | None) -> 
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="treatment_id does not match an existing treatment",
         )
+
+
+async def _refresh_public_faqs(
+    db: AsyncSession, background_tasks: BackgroundTasks, *treatment_ids: uuid.UUID | None
+) -> None:
+    """After commit: refresh /faqs and the pages of these treatments (old and new links)."""
+    ids = {i for i in treatment_ids if i}
+    slugs = []
+    if ids:
+        slugs = (await db.scalars(select(Treatment.slug).where(Treatment.id.in_(ids)))).all()
+    revalidation.schedule(background_tasks, revalidation.faq_tags(slugs))
 
 
 @router.get(
@@ -95,7 +107,52 @@ async def create_faq(faq_in: FAQCreate, db: DB):
     db.add(faq)
     await db.commit()
     await db.refresh(faq)
+    # No cache refresh: a new FAQ is a draft, so no public page shows it yet
     return DataEnvelope(data=FAQAdmin.model_validate(faq))
+
+
+# Must stay above any future POST "/{faq_id}" route, or "reorder" would be read as an id
+@router.post(
+    "/reorder",
+    response_model=DataEnvelope[list[FAQAdmin]],
+    summary="Reorder one group of FAQs (Admin)",
+    description='Send every FAQ of one group (same category and "Shown on") in the new order. '
+    "Their order becomes 0, 1, 2, ...",
+)
+async def reorder_faqs(body: FAQReorder, db: DB, background_tasks: BackgroundTasks):
+    found = await db.execute(select(FAQ).where(FAQ.id.in_(body.ids), FAQ.deleted_at.is_(None)))
+    by_id = {faq.id: faq for faq in found.scalars().all()}
+    if len(by_id) != len(body.ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FAQ not found")
+
+    groups = {(faq.category, faq.treatment_id) for faq in by_id.values()}
+    if len(groups) != 1:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='All FAQs must have the same category and "Shown on"',
+        )
+    category, treatment_id = groups.pop()
+    same_shown_on = (
+        FAQ.treatment_id.is_(None) if treatment_id is None else FAQ.treatment_id == treatment_id
+    )
+    group_size = await db.scalar(
+        select(func.count())
+        .select_from(FAQ)
+        .where(FAQ.category == category, same_shown_on, FAQ.deleted_at.is_(None))
+    )
+    if group_size != len(body.ids):  # a missing FAQ would end up sharing a position
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Send every FAQ in the group, in the new order",
+        )
+
+    ordered = [by_id[faq_id] for faq_id in body.ids]
+    for position, faq in enumerate(ordered):
+        faq.order = position
+    await db.commit()
+    if any(faq.status == "published" for faq in ordered):
+        await _refresh_public_faqs(db, background_tasks, treatment_id)
+    return DataEnvelope(data=[FAQAdmin.model_validate(faq) for faq in ordered])
 
 
 @router.patch(
@@ -103,8 +160,11 @@ async def create_faq(faq_in: FAQCreate, db: DB):
     response_model=DataEnvelope[FAQAdmin],
     summary="Edit FAQ; changes go live directly (Admin)",
 )
-async def update_faq(faq_id: uuid.UUID, faq_in: FAQUpdate, db: DB):
+async def update_faq(
+    faq_id: uuid.UUID, faq_in: FAQUpdate, db: DB, background_tasks: BackgroundTasks
+):
     faq = await _get_live_faq(db, faq_id)
+    old_treatment_id = faq.treatment_id
     changes = faq_in.model_dump(exclude_unset=True)
     if "treatment_id" in changes:
         await _check_treatment(db, changes["treatment_id"])
@@ -112,7 +172,8 @@ async def update_faq(faq_id: uuid.UUID, faq_in: FAQUpdate, db: DB):
         setattr(faq, field, value)
     await db.commit()
     await db.refresh(faq)
-    # TODO(publishing #11): revalidate "faqs" and the linked treatment's page
+    if faq.status == "published":  # a draft isn't on any public page
+        await _refresh_public_faqs(db, background_tasks, old_treatment_id, faq.treatment_id)
     return DataEnvelope(data=FAQAdmin.model_validate(faq))
 
 
@@ -121,12 +182,12 @@ async def update_faq(faq_id: uuid.UUID, faq_in: FAQUpdate, db: DB):
     response_model=DataEnvelope[FAQAdmin],
     summary="Publish FAQ (Admin)",
 )
-async def publish_faq(faq_id: uuid.UUID, db: DB):
+async def publish_faq(faq_id: uuid.UUID, db: DB, background_tasks: BackgroundTasks):
     faq = await _get_live_faq(db, faq_id)
     faq.status = "published"
     await db.commit()
     await db.refresh(faq)
-    # TODO(publishing #11): revalidate "faqs" and the linked treatment's page
+    await _refresh_public_faqs(db, background_tasks, faq.treatment_id)
     return DataEnvelope(data=FAQAdmin.model_validate(faq))
 
 
@@ -135,8 +196,9 @@ async def publish_faq(faq_id: uuid.UUID, db: DB):
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Soft-delete FAQ (Admin)",
 )
-async def delete_faq(faq_id: uuid.UUID, db: DB):
+async def delete_faq(faq_id: uuid.UUID, db: DB, background_tasks: BackgroundTasks):
     faq = await _get_live_faq(db, faq_id)
     faq.deleted_at = datetime.now(UTC)
     await db.commit()
-    # TODO(publishing #11): revalidate "faqs" and the linked treatment's page
+    if faq.status == "published":  # a deleted draft was never on a public page
+        await _refresh_public_faqs(db, background_tasks, faq.treatment_id)
