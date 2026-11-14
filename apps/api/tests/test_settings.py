@@ -13,6 +13,7 @@ from app.main import app
 from app.models.media import Media
 from app.models.site_settings import DEFAULT_SETTINGS_ID, SiteSettings
 from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
+from app.services import revalidation
 
 
 def make_test_settings(**kwargs) -> SiteSettings:
@@ -248,3 +249,33 @@ def test_site_settings_model_indexes():
     }
     assert "logo_media_id" in indexed_col_names
     assert "favicon_media_id" in indexed_col_names
+
+
+def test_update_settings_schedules_revalidation(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    mock_db = AsyncMock()
+    existing = make_test_settings()
+    mock_get_res = MagicMock()
+    mock_get_res.scalar_one_or_none.return_value = existing
+    mock_fetch_res = MagicMock()
+    mock_fetch_res.scalar_one.return_value = existing
+
+    mock_db.execute.side_effect = [mock_get_res, mock_fetch_res]
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.patch("/api/v1/settings", json={"phone": "+91 99999 88888"})
+        assert res.status_code == 200
+        assert "settings" in tags_scheduled
+        assert "home" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)

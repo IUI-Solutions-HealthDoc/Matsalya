@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -11,6 +11,7 @@ from app.models.media import Media
 from app.models.site_settings import DEFAULT_SETTINGS_ID, SiteSettings
 from app.schemas.common import DataEnvelope
 from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
+from app.services import revalidation
 
 router = APIRouter()
 
@@ -72,6 +73,7 @@ async def get_site_settings(
 async def update_site_settings(
     settings_in: SiteSettingsUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     settings = await get_or_create_settings(db)
     update_data = settings_in.model_dump(exclude_unset=True)
@@ -102,6 +104,8 @@ async def update_site_settings(
     settings.updated_at = utc_now()
     await db.commit()
     await db.refresh(settings)
+
+    revalidation.schedule(background_tasks, revalidation.settings_tags())
 
     # Re-fetch with relationships loaded
     stmt = (

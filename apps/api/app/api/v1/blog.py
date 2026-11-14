@@ -2,7 +2,8 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -13,6 +14,7 @@ from app.models.blog_post import BlogPost
 from app.models.media import Media
 from app.schemas.blog_post import BlogPostCreate, BlogPostRead, BlogPostUpdate
 from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
+from app.services import publishing, revalidation
 
 router = APIRouter()
 
@@ -116,6 +118,13 @@ async def get_blog_post_by_slug(
     post = result.scalar_one_or_none()
 
     if not post:
+        # Check if slug was renamed to another slug (ARCHITECTURE.md 9.2)
+        redirect_slug = await publishing.get_slug_redirect(db, "blog", slug.strip().lower())
+        if redirect_slug:
+            return RedirectResponse(
+                url=f"/api/v1/blog/{redirect_slug}",
+                status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Blog article with slug '{slug}' not found",
@@ -134,6 +143,7 @@ async def get_blog_post_by_slug(
 async def create_blog_post(
     post_in: BlogPostCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     # 1. Resolve slug
     slug = (
@@ -185,6 +195,9 @@ async def create_blog_post(
     await db.commit()
     await db.refresh(post)
 
+    if post.status == "published":
+        revalidation.schedule(background_tasks, revalidation.blog_tags(post.slug))
+
     # Re-fetch with cover_media loaded
     stmt = (
         select(BlogPost).options(selectinload(BlogPost.cover_media)).where(BlogPost.id == post.id)
@@ -205,6 +218,7 @@ async def update_blog_post(
     post_id: uuid.UUID,
     post_update: BlogPostUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     stmt = (
         select(BlogPost)
@@ -219,6 +233,9 @@ async def update_blog_post(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Blog article not found",
         )
+
+    old_slug = post.slug
+    old_status = post.status
 
     # Optimistic locking check
     if post_update.lock_version is not None and post_update.lock_version != post.lock_version:
@@ -243,6 +260,10 @@ async def update_blog_post(
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Slug '{new_slug}' is already in use by another article.",
                 )
+            # Record redirect if this article was or will be published
+            target_status = post_update.status.lower() if post_update.status else post.status
+            if old_status == "published" or target_status == "published":
+                await publishing.record_slug_redirect(db, "blog", old_slug, new_slug)
             post.slug = new_slug
 
     if post_update.title is not None:
@@ -289,6 +310,13 @@ async def update_blog_post(
     await db.commit()
     await db.refresh(post)
 
+    # Revalidate if the article is published now, or was published before this change
+    if old_status == "published" or post.status == "published":
+        revalidation.schedule(
+            background_tasks,
+            revalidation.blog_tags(post.slug, old_slug=old_slug if old_slug != post.slug else None),
+        )
+
     # Re-fetch with cover_media loaded
     stmt = (
         select(BlogPost).options(selectinload(BlogPost.cover_media)).where(BlogPost.id == post.id)
@@ -308,6 +336,7 @@ async def update_blog_post(
 async def publish_blog_post(
     post_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     stmt = (
         select(BlogPost)
@@ -334,6 +363,8 @@ async def publish_blog_post(
     await db.commit()
     await db.refresh(post)
 
+    revalidation.schedule(background_tasks, revalidation.blog_tags(post.slug))
+
     # Re-fetch with cover_media loaded
     stmt = (
         select(BlogPost).options(selectinload(BlogPost.cover_media)).where(BlogPost.id == post.id)
@@ -353,6 +384,7 @@ async def publish_blog_post(
 async def delete_blog_post(
     post_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
+    background_tasks: BackgroundTasks,
 ):
     stmt = select(BlogPost).where(BlogPost.id == post_id, BlogPost.deleted_at.is_(None))
     result = await db.execute(stmt)
@@ -364,8 +396,12 @@ async def delete_blog_post(
             detail="Blog article not found",
         )
 
+    old_status = post.status
     post.deleted_at = utc_now()
     await db.commit()
     await db.refresh(post)
+
+    if old_status == "published":
+        revalidation.schedule(background_tasks, revalidation.blog_tags(post.slug))
 
     return DataEnvelope(data=post)

@@ -11,6 +11,8 @@ from sqlalchemy.schema import CreateIndex
 from app.core.database import get_db
 from app.main import app
 from app.models.blog_post import BlogPost
+from app.models.slug_redirect import SlugRedirect
+from app.services import revalidation
 
 
 def make_test_blog_post(**kwargs) -> BlogPost:
@@ -273,3 +275,199 @@ def test_blog_post_slug_unique_index_ignores_soft_deleted_rows():
 def test_blog_post_slug_column_is_not_fully_unique():
     table = cast(Table, BlogPost.__table__)
     assert not table.c.slug.unique
+
+
+def test_create_published_blog_post_schedules_revalidation(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    mock_db = AsyncMock()
+    mock_exists = MagicMock()
+    mock_exists.scalar_one_or_none.return_value = None
+    mock_fetch = MagicMock()
+    post = make_test_blog_post(slug="revalidated-guide", status="published")
+    mock_fetch.scalar_one.return_value = post
+
+    mock_db.execute.side_effect = [mock_exists, mock_fetch]
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        payload = {
+            "title": "Revalidated Guide",
+            "slug": "revalidated-guide",
+            "content": {"type": "doc"},
+            "status": "published",
+        }
+        res = client.post("/api/v1/blog", json=payload)
+        assert res.status_code == 201
+        assert "blog" in tags_scheduled
+        assert "blog:revalidated-guide" in tags_scheduled
+        assert "home" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_create_draft_blog_post_does_not_schedule_revalidation(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    mock_db = AsyncMock()
+    mock_exists = MagicMock()
+    mock_exists.scalar_one_or_none.return_value = None
+    mock_fetch = MagicMock()
+    post = make_test_blog_post(slug="draft-only-post", status="draft")
+    mock_fetch.scalar_one.return_value = post
+
+    mock_db.execute.side_effect = [mock_exists, mock_fetch]
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        payload = {
+            "title": "Draft Only Post",
+            "slug": "draft-only-post",
+            "content": {"type": "doc"},
+            "status": "draft",
+        }
+        res = client.post("/api/v1/blog", json=payload)
+        assert res.status_code == 201
+        assert len(tags_scheduled) == 0
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_publish_blog_post_schedules_revalidation(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    post = make_test_blog_post(status="draft", published_at=None, slug="now-published")
+    mock_db = AsyncMock()
+    mock_find = MagicMock()
+    mock_find.scalar_one_or_none.return_value = post
+    mock_fetch = MagicMock()
+    mock_fetch.scalar_one.return_value = post
+
+    mock_db.execute.side_effect = [mock_find, mock_fetch]
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.post(f"/api/v1/blog/{post.id}/publish")
+        assert res.status_code == 200
+        assert "blog" in tags_scheduled
+        assert "blog:now-published" in tags_scheduled
+        assert "home" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_update_blog_post_with_slug_change_schedules_revalidation_and_records_redirect(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    post = make_test_blog_post(slug="old-art-slug", status="published")
+    mock_db = AsyncMock()
+
+    async def fake_execute(stmt, *args, **kwargs):
+        mock_res = MagicMock()
+        stmt_str = str(stmt).lower()
+        if "from blog_posts" in stmt_str:
+            if "where blog_posts.slug ==" in stmt_str or "where blog_posts.slug =" in stmt_str:
+                mock_res.scalar_one_or_none.return_value = None  # New slug check: free
+            else:
+                mock_res.scalar_one_or_none.return_value = post
+                mock_res.scalar_one.return_value = post
+        else:
+            mock_res.scalar_one_or_none.return_value = None
+        return mock_res
+
+    mock_db.execute.side_effect = fake_execute
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.patch(f"/api/v1/blog/{post.id}", json={"slug": "new-art-slug"})
+        assert res.status_code == 200
+        assert "blog:new-art-slug" in tags_scheduled
+        assert "blog:old-art-slug" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_delete_published_blog_post_schedules_revalidation(monkeypatch):
+    tags_scheduled = []
+
+    def fake_schedule(bt, tags):
+        tags_scheduled.extend(tags)
+
+    monkeypatch.setattr(revalidation, "schedule", fake_schedule)
+
+    post = make_test_blog_post(slug="deleted-article", status="published")
+    mock_db = AsyncMock()
+    mock_find = MagicMock()
+    mock_find.scalar_one_or_none.return_value = post
+
+    mock_db.execute.return_value = mock_find
+    mock_db.commit = AsyncMock()
+    mock_db.refresh = AsyncMock()
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.delete(f"/api/v1/blog/{post.id}")
+        assert res.status_code == 200
+        assert "blog:deleted-article" in tags_scheduled
+        assert "home" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_get_blog_post_by_slug_follows_slug_redirect():
+    mock_db = AsyncMock()
+    mock_find_old = MagicMock()
+    mock_find_old.scalar_one_or_none.return_value = None
+
+    redirect = SlugRedirect(
+        id=uuid.uuid4(),
+        entity_type="blog",
+        old_slug="renamed-article",
+        new_slug="latest-article",
+    )
+    mock_find_redirect = MagicMock()
+    mock_find_redirect.scalar_one_or_none.return_value = redirect
+
+    mock_db.execute.side_effect = [mock_find_old, mock_find_redirect]
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/blog/renamed-article", follow_redirects=False)
+        assert res.status_code == 307
+        assert res.headers["location"] == "/api/v1/blog/latest-article"
+    finally:
+        app.dependency_overrides.pop(get_db, None)
