@@ -32,6 +32,16 @@ def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+def has_text(node: Any) -> bool:
+    """True if this Tiptap document (or any node inside it) holds non-blank text."""
+    if isinstance(node, list):
+        return any(has_text(child) for child in node)
+    if not isinstance(node, dict):
+        return False
+    text = node.get("text")
+    return (isinstance(text, str) and text.strip() != "") or has_text(node.get("content"))
+
+
 def draft_values(story: SuccessStory) -> dict[str, Any]:
     """The story's public fields as the admin is editing them: live values plus pending edits."""
     values = {field: getattr(story, field) for field in CONTENT_FIELDS}
@@ -183,6 +193,10 @@ async def publish_story(db: AsyncSession, story: SuccessStory, lock_version: int
         raise _unprocessable("Tick “Consent obtained” before publishing this story")
 
     values = draft_values(story)
+    if not has_text(values["content"]):
+        raise _unprocessable("Write the story before publishing it")
+    # The image or treatment may have been deleted since the edit was saved
+    await _check_references(db, values)
     await _check_slug_free(db, values["slug"], story.id)
     for field, value in values.items():
         setattr(story, field, value)
@@ -199,5 +213,8 @@ async def publish_story(db: AsyncSession, story: SuccessStory, lock_version: int
 async def delete_story(db: AsyncSession, story: SuccessStory) -> bool:
     """Soft-deletes the story. Returns True if it was on the public site."""
     story.deleted_at = utc_now()
+    # Let go of the image, so the media library can delete it (the link is ON DELETE RESTRICT)
+    story.featured_media_id = None
+    story.pending_changes = None
     await db.commit()
     return story.status == "published"

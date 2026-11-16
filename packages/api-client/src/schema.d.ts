@@ -504,7 +504,7 @@ export interface paths {
         };
         /**
          * List published success stories (Public)
-         * @description All live, consent-verified stories for /success-stories, featured first.
+         * @description Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3).
          */
         get: operations["list_stories_api_v1_stories_get"];
         put?: never;
@@ -1109,11 +1109,6 @@ export interface components {
             /** Data */
             data: components["schemas"]["StoryAdminListItem"][];
         };
-        /** DataEnvelope[list[StoryListItem]] */
-        DataEnvelope_list_StoryListItem__: {
-            /** Data */
-            data: components["schemas"]["StoryListItem"][];
-        };
         /** DataEnvelope[list[TreatmentListItem]] */
         DataEnvelope_list_TreatmentListItem__: {
             /** Data */
@@ -1567,6 +1562,12 @@ export interface components {
         PaginatedDataEnvelope_MediaRead_: {
             /** Data */
             data: components["schemas"]["MediaRead"][];
+            meta: components["schemas"]["PaginationMeta"];
+        };
+        /** PaginatedDataEnvelope[StoryListItem] */
+        PaginatedDataEnvelope_StoryListItem_: {
+            /** Data */
+            data: components["schemas"]["StoryListItem"][];
             meta: components["schemas"]["PaginationMeta"];
         };
         /** PaginationMeta */
@@ -3143,7 +3144,10 @@ export interface operations {
     };
     list_stories_api_v1_stories_get: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3156,7 +3160,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataEnvelope_list_StoryListItem__"];
+                    "application/json": components["schemas"]["PaginatedDataEnvelope_StoryListItem_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
