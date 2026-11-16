@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
-import { Field, Optional } from "./field";
+import { Field, Optional } from "@/components/ui/field";
 import type { StoryFormErrors, StoryFormValues } from "./story-form";
 import type { TreatmentOption } from "./use-story-editor";
 
