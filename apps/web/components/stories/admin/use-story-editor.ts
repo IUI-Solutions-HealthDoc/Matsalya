@@ -7,6 +7,7 @@ import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
 import {
   changedFields,
+  hasText,
   initialValues,
   slugify,
   toBody,
@@ -120,6 +121,10 @@ export function useStoryEditor(storyId: string | null) {
   }
 
   async function publish() {
+    if (!hasText(values.content)) {
+      setErrors((prev) => ({ ...prev, content: "Write the story before publishing it." }));
+      return;
+    }
     const wasNew = !story;
     setBusy("publishing");
     let current: StoryAdmin | null = null;

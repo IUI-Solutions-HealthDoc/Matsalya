@@ -91,6 +91,11 @@ export function StoryFields({ values, errors, treatments, isLive, setField }: St
           onChange={(content) => setField("content", content)}
           placeholder="Tell the family's story in their words..."
         />
+        {errors.content ? (
+          <p className="text-xs text-destructive">{errors.content}</p>
+        ) : (
+          <p className="text-xs text-muted-foreground">Needed before publishing. Drafts can be saved without it.</p>
+        )}
       </div>
 
       <Field

@@ -101,7 +101,11 @@ async def get_story(slug: str, db: DB):
     story = (await db.execute(stmt)).scalar_one_or_none()
     if story is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
-    return {"data": StoryDetail.model_validate(story)}
+    detail = StoryDetail.model_validate(story)
+    treatment = story.treatment
+    if treatment is not None and (treatment.status != "published" or treatment.deleted_at):
+        detail.treatment = None  # its page would be a 404, so don't link to it
+    return {"data": detail}
 
 
 @router.post(

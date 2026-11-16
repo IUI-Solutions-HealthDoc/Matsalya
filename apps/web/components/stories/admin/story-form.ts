@@ -40,6 +40,14 @@ export function initialValues(story: StoryAdmin | null): StoryFormValues {
   };
 }
 
+/** True if the Tiptap document holds any non-blank text. Same check the API makes on publish. */
+export function hasText(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasText);
+  if (!node || typeof node !== "object") return false;
+  const { text, content } = node as { text?: unknown; content?: unknown };
+  return (typeof text === "string" && text.trim() !== "") || hasText(content);
+}
+
 /** Same limits as the API, so most mistakes are caught before saving. */
 export function validate(v: StoryFormValues): StoryFormErrors {
   const errors: StoryFormErrors = {};

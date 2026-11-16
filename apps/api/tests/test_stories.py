@@ -210,6 +210,21 @@ def test_detail_never_exposes_private_fields(mock_db):
     assert data["title"] == "Our IVF journey"  # the live title, not the draft
 
 
+@pytest.mark.parametrize(
+    "status, deleted_at",
+    [("draft", None), ("published", datetime(2026, 1, 1, tzinfo=UTC))],
+)
+def test_detail_hides_link_to_treatment_that_is_not_live(mock_db, status, deleted_at):
+    treatment = Treatment(
+        id=uuid.uuid4(), slug="ivf", title="IVF", order=1, status=status, deleted_at=deleted_at
+    )
+    mock_db.rows = [make_story(treatment=treatment)]
+
+    data = TestClient(app).get(DETAIL_URL).json()["data"]
+
+    assert data["treatment"] is None
+
+
 def test_detail_without_treatment_is_null(mock_db):
     mock_db.rows = [make_story(treatment=None)]
 

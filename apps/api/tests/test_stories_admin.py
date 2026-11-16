@@ -26,6 +26,10 @@ ADMIN_ROUTES = [
     ("POST", f"/api/v1/stories/{ANY_ID}/publish"),
     ("DELETE", f"/api/v1/stories/{ANY_ID}"),
 ]
+STORY_TEXT = {
+    "type": "doc",
+    "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Our story"}]}],
+}
 
 
 def make_story(**overrides) -> SuccessStory:
@@ -35,7 +39,7 @@ def make_story(**overrides) -> SuccessStory:
         "slug": "meera-and-arjun",
         "title": "Meera and Arjun's journey",
         "patient_names": "Meera & Arjun",
-        "content": {"type": "doc", "content": []},
+        "content": STORY_TEXT,
         "treatment_id": None,
         "featured_media_id": None,
         "video_url": None,
@@ -259,6 +263,43 @@ async def test_publish_refused_without_consent():
     db.commit.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,
+        {"type": "doc", "content": []},
+        {"type": "doc", "content": [{"type": "paragraph"}]},
+        {
+            "type": "doc",
+            "content": [{"type": "paragraph", "content": [{"type": "text", "text": "  "}]}],
+        },
+    ],
+)
+async def test_publish_refused_without_story_text(content):
+    story = make_story(content=content)
+    db = make_db()
+
+    await assert_http_error(service.publish_story(db, story, lock_version=3), 422)
+    assert story.status == "draft"
+    db.commit.assert_not_awaited()
+
+
+async def test_publish_refused_when_pending_edit_empties_the_text():
+    story = make_story(status="published", pending_changes={"content": None})
+
+    await assert_http_error(service.publish_story(make_db(), story, lock_version=3), 422)
+    assert story.content == STORY_TEXT  # the live story is untouched
+
+
+def test_has_text_finds_nested_text():
+    quote = {
+        "type": "blockquote",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi"}]}],
+    }
+    assert service.has_text({"type": "doc", "content": [quote]}) is True
+    assert service.has_text("not a document") is False
+
+
 async def test_publish_makes_draft_live():
     story = make_story(status="draft")
 
@@ -324,6 +365,25 @@ async def test_delete_soft_deletes_and_reports_live_stories():
 
     assert story.deleted_at is not None
     assert was_public is True
+
+
+async def test_delete_lets_go_of_the_image():
+    story = make_story(featured_media_id=uuid.uuid4(), pending_changes={"title": "Edit"})
+
+    await service.delete_story(make_db(), story)
+
+    assert story.featured_media_id is None  # the media library can now delete it
+    assert story.pending_changes is None
+
+
+async def test_publish_refused_when_pending_image_was_deleted():
+    story = make_story(status="published", pending_changes={"featured_media_id": str(uuid.uuid4())})
+    db = make_db()
+    db.get.return_value = None  # the image is gone from the media library
+
+    await assert_http_error(service.publish_story(db, story, lock_version=3), 422)
+    assert story.featured_media_id is None  # live story untouched
+    db.commit.assert_not_awaited()
 
 
 async def test_deleting_a_draft_needs_no_public_refresh():
