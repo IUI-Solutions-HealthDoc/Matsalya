@@ -614,6 +614,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the static pages (Admin) */
+        get: operations["list_admin_pages_api_v1_pages_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/admin/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one page for the editor (Admin) */
+        get: operations["get_admin_page_api_v1_pages_admin__page_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/{slug}": {
         parameters: {
             query?: never;
@@ -628,6 +662,46 @@ export interface paths {
         get: operations["get_page_api_v1_pages__slug__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save edits to a page (Admin)
+         * @description Edits to a live page are kept as a draft until it is published. Returns 409 if lock_version is out of date.
+         */
+        patch: operations["update_page_api_v1_pages__page_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a page and its pending edits (Admin)
+         * @description Legal pages save the published text as a new numbered version. Refused with 422 when there is nothing to publish or the page has no content.
+         */
+        post: operations["publish_page_api_v1_pages__page_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1056,6 +1130,10 @@ export interface components {
         DataEnvelope_MediaRead_: {
             data: components["schemas"]["MediaRead"];
         };
+        /** DataEnvelope[PageAdmin] */
+        DataEnvelope_PageAdmin_: {
+            data: components["schemas"]["PageAdmin"];
+        };
         /** DataEnvelope[PageRead] */
         DataEnvelope_PageRead_: {
             data: components["schemas"]["PageRead"];
@@ -1098,6 +1176,11 @@ export interface components {
         DataEnvelope_list_MediaAttachmentRead__: {
             /** Data */
             data: components["schemas"]["MediaAttachmentRead"][];
+        };
+        /** DataEnvelope[list[PageAdminListItem]] */
+        DataEnvelope_list_PageAdminListItem__: {
+            /** Data */
+            data: components["schemas"]["PageAdminListItem"][];
         };
         /** DataEnvelope[list[SiteStatItem]] */
         DataEnvelope_list_SiteStatItem__: {
@@ -1511,6 +1594,86 @@ export interface components {
             count: number;
         };
         /**
+         * PageAdmin
+         * @description One page in the admin editor.
+         */
+        PageAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Is Legal */
+            is_legal: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Legal Reviewed By */
+            legal_reviewed_by?: string | null;
+            /** Legal Reviewed At */
+            legal_reviewed_at?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
+         * PageAdminListItem
+         * @description A row in /admin/pages. The title includes unpublished edits (the admin's draft view).
+         */
+        PageAdminListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Is Legal */
+            is_legal: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * PagePublish
+         * @description lock_version must match, so a publish never goes out over someone else's newer save.
+         */
+        PagePublish: {
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
          * PageRead
          * @description A published static page (about, facility, privacy-policy, ...).
          *
@@ -1544,6 +1707,30 @@ export interface components {
             updated_at: string;
             /** Gallery */
             gallery?: components["schemas"]["GalleryImage"][];
+        };
+        /**
+         * PageUpdate
+         * @description Only the fields sent are changed. lock_version must match, or the save is refused.
+         *
+         *     The slug can't change: each page's address is a route in the website's code.
+         */
+        PageUpdate: {
+            /** Lock Version */
+            lock_version: number;
+            /** Title */
+            title?: string | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Legal Reviewed By */
+            legal_reviewed_by?: string | null;
+            /** Legal Reviewed At */
+            legal_reviewed_at?: string | null;
         };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {
@@ -3408,6 +3595,74 @@ export interface operations {
             };
         };
     };
+    list_admin_pages_api_v1_pages_admin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_PageAdminListItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_page_api_v1_pages_admin__page_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PageAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_page_api_v1_pages__slug__get: {
         parameters: {
             query?: never;
@@ -3426,6 +3681,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_PageRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_page_api_v1_pages__page_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PageAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_page_api_v1_pages__page_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagePublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_PageAdmin_"];
                 };
             };
             /** @description Validation Error */
