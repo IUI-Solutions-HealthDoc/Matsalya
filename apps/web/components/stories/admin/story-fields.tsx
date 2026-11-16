@@ -120,7 +120,7 @@ export function StoryFields({ values, errors, treatments, isLive, setField }: St
           onChange={(e) => setField("isFeatured", e.target.checked)}
           className="h-4 w-4 accent-rose"
         />
-        Featured story (shown first on the stories page)
+        Featured story (shown first on the stories page and on the homepage)
       </label>
     </div>
   );

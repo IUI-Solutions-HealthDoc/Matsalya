@@ -1808,15 +1808,50 @@
           "Success Stories"
         ],
         "summary": "List published success stories (Public)",
-        "description": "All live, consent-verified stories for /success-stories, featured first.",
+        "description": "Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3).",
         "operationId": "list_stories_api_v1_stories_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 9,
+              "title": "Page Size"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DataEnvelope_list_StoryListItem__"
+                  "$ref": "#/components/schemas/PaginatedDataEnvelope_StoryListItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4001,22 +4036,6 @@
         ],
         "title": "DataEnvelope[list[StoryAdminListItem]]"
       },
-      "DataEnvelope_list_StoryListItem__": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/StoryListItem"
-            },
-            "type": "array",
-            "title": "Data"
-          }
-        },
-        "type": "object",
-        "required": [
-          "data"
-        ],
-        "title": "DataEnvelope[list[StoryListItem]]"
-      },
       "DataEnvelope_list_TreatmentListItem__": {
         "properties": {
           "data": {
@@ -5208,6 +5227,26 @@
           "meta"
         ],
         "title": "PaginatedDataEnvelope[MediaRead]"
+      },
+      "PaginatedDataEnvelope_StoryListItem_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StoryListItem"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PaginatedDataEnvelope[StoryListItem]"
       },
       "PaginationMeta": {
         "properties": {

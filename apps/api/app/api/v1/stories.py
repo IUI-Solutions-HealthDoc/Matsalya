@@ -1,15 +1,15 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from sqlalchemy import Select, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.success_story import SuccessStory
-from app.schemas.common import DataEnvelope
+from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
 from app.schemas.success_story import (
     StoryAdmin,
     StoryAdminListItem,
@@ -28,16 +28,20 @@ DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_admin)]
 
 
+# Live stories the patient consented to
+PUBLIC = (
+    SuccessStory.status == "published",
+    SuccessStory.deleted_at.is_(None),
+    # Publishing already requires consent; this keeps the rule even if a row slips past
+    SuccessStory.consent_obtained.is_(True),
+)
+
+
 def _public_stories() -> Select[tuple[SuccessStory]]:
-    """Live stories the patient consented to, with image and treatment preloaded."""
+    """Public stories with image and treatment preloaded."""
     return (
         select(SuccessStory)
-        .where(
-            SuccessStory.status == "published",
-            SuccessStory.deleted_at.is_(None),
-            # Publishing already requires consent; this keeps the rule even if a row slips past
-            SuccessStory.consent_obtained.is_(True),
-        )
+        .where(*PUBLIC)
         .options(
             selectinload(SuccessStory.featured_media),
             selectinload(SuccessStory.treatment),
@@ -47,18 +51,32 @@ def _public_stories() -> Select[tuple[SuccessStory]]:
 
 @router.get(
     "",
-    response_model=DataEnvelope[list[StoryListItem]],
+    response_model=PaginatedDataEnvelope[StoryListItem],
     summary="List published success stories (Public)",
-    description="All live, consent-verified stories for /success-stories, featured first.",
+    description="Live, consent-verified stories for /success-stories, featured first, then "
+    "newest. The homepage shows the first 3 (page_size=3).",
 )
-async def list_stories(db: DB):
-    stmt = _public_stories().order_by(
-        SuccessStory.is_featured.desc(),
-        SuccessStory.published_at.desc().nulls_last(),
-        SuccessStory.title,
+async def list_stories(
+    db: DB,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=50)] = 9,
+):
+    total = await db.scalar(select(func.count()).select_from(SuccessStory).where(*PUBLIC))
+    stmt = (
+        _public_stories()
+        .order_by(
+            SuccessStory.is_featured.desc(),
+            SuccessStory.published_at.desc().nulls_last(),
+            SuccessStory.title,
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     )
     stories = (await db.execute(stmt)).scalars().all()
-    return {"data": [StoryListItem.model_validate(s) for s in stories]}
+    return {
+        "data": [StoryListItem.model_validate(s) for s in stories],
+        "meta": PaginationMeta(page=page, page_size=page_size, total=total or 0),
+    }
 
 
 # /admin routes must stay above /{slug}, or "admin" would be read as a story slug

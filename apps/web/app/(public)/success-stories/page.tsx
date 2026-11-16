@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Heart } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Section, SectionHeader } from "@/components/ui/section";
 import { StoryCard } from "@/components/stories/story-card";
-import type { StoryListItem } from "@/components/stories/types";
-import { serverFetch } from "@/lib/api";
+import { getStoryPage, type StoryPage } from "@/lib/stories";
 
 export const metadata = {
   title: "Patient Success Stories | Matsalya IVF Hospital",
@@ -13,17 +14,26 @@ export const metadata = {
     "Real journeys to parenthood, shared with consent by families treated at Matsalya IVF Hospital.",
 };
 
-async function getStories(): Promise<StoryListItem[]> {
+async function getStories(page: number): Promise<StoryPage> {
   try {
-    const data = await serverFetch<StoryListItem[]>("/stories", ["stories"]);
-    return Array.isArray(data) ? data : [];
+    return await getStoryPage(page);
   } catch {
-    return []; // backend unavailable: show the empty state instead of an error page
+    // backend unavailable: show the empty state instead of an error page
+    return { stories: [], page, totalPages: 1 };
   }
 }
 
-export default async function SuccessStoriesPage() {
-  const stories = await getStories();
+export default async function SuccessStoriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const { page: pageParam } = await searchParams;
+  const page = pageParam === undefined ? 1 : Number(pageParam);
+  if (!Number.isInteger(page) || page < 1) notFound();
+
+  const { stories, totalPages } = await getStories(page);
+  if (page > totalPages) notFound(); // e.g. ?page=99
 
   return (
     <>
@@ -49,6 +59,8 @@ export default async function SuccessStoriesPage() {
             description="Families are sharing their journeys with us. Please check back shortly."
           />
         )}
+
+        <Pagination page={page} totalPages={totalPages} basePath="/success-stories" className="mt-10" />
       </Section>
 
       <Section tone="sky">

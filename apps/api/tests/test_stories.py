@@ -85,6 +85,7 @@ def mock_db():
     result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
     result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None  # detail
     db.execute.return_value = result
+    db.scalar.side_effect = lambda stmt: len(db.rows)  # the list's total count
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()  # runs even if the test fails
@@ -145,14 +146,47 @@ def test_list_response_shape(mock_db):
 
     empty = client.get(LIST_URL)
     assert empty.status_code == 200
-    assert empty.json() == {"data": []}
+    assert empty.json() == {"data": [], "meta": {"page": 1, "page_size": 9, "total": 0}}
 
     mock_db.rows = [make_story(slug="a", is_featured=True), make_story(slug="b")]
     body = client.get(LIST_URL).json()
 
-    assert set(body) == {"data"}
+    assert set(body) == {"data", "meta"}
     assert [s["slug"] for s in body["data"]] == ["a", "b"]
     assert body["data"][0]["is_featured"] is True
+    assert body["meta"]["total"] == 2
+
+
+def test_list_pages_nine_at_a_time_by_default(mock_db):
+    stmt = sent_query(mock_db, LIST_URL)
+
+    assert stmt._limit_clause.value == 9
+    assert stmt._offset_clause.value == 0
+
+
+def test_list_page_and_page_size(mock_db):
+    client = TestClient(app)
+
+    response = client.get(f"{LIST_URL}?page=3&page_size=3")  # e.g. the homepage asks for 3
+    stmt = mock_db.execute.call_args.args[0]
+
+    assert response.json()["meta"] == {"page": 3, "page_size": 3, "total": 0}
+    assert stmt._limit_clause.value == 3
+    assert stmt._offset_clause.value == 6
+
+
+def test_list_count_uses_the_same_public_rules(mock_db):
+    TestClient(app).get(LIST_URL)
+    count = mock_db.scalar.call_args.args[0]
+
+    assert has_condition(count, SuccessStory.status == "published")
+    assert has_condition(count, SuccessStory.deleted_at.is_(None))
+    assert has_condition(count, SuccessStory.consent_obtained.is_(True))
+
+
+@pytest.mark.parametrize("query", ["page=0", "page_size=0", "page_size=51"])
+def test_list_rejects_bad_paging(mock_db, query):
+    assert TestClient(app).get(f"{LIST_URL}?{query}").status_code == 422
 
 
 def test_list_never_exposes_private_fields(mock_db):
