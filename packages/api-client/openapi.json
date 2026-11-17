@@ -5666,6 +5666,17 @@
             "format": "uuid",
             "title": "Id"
           },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
           "label": {
             "type": "string",
             "title": "Label"

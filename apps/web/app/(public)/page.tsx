@@ -5,8 +5,10 @@ import { JourneyChooser } from "@/components/home/journey-chooser";
 import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
 import { FAQChat } from "@/components/home/faq-chat";
 import { ReviewTabs } from "@/components/home/review-tabs";
+import { StatsGrid } from "@/components/common/stats-grid";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
+import { getStats } from "@/lib/stats";
 
 export const metadata = {
   title: "Matsalya IVF Hospital | World-Class Fertility Care in Noida",
@@ -15,7 +17,11 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const settings = await getSiteSettings();
+  const [settings, stats] = await Promise.all([getSiteSettings(), getStats().catch(() => [])]);
+  // The hero badge shows two published stats by key; any that aren't published are left out
+  const rating = stats.find((s) => s.key === "patient-rating")?.value;
+  const families = stats.find((s) => s.key === "families-supported")?.value;
+
   return (
     <div className="flex flex-col">
       {/* --------------------------------------------------------------------- */}
@@ -104,16 +110,18 @@ export default async function HomePage() {
                 />
               </div>
 
-              {/* Floating Trust Badge */}
-              <div className="absolute right-2 bottom-[8%] rounded-2xl bg-white p-3.5 shadow-xl border border-line flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blush text-rose font-bold text-lg">
-                  ★
-                </span>
-                <div>
-                  <span className="block text-sm font-bold text-ink">4.9/5 Rating</span>
-                  <span className="text-xs text-mutedInk">From 1,800+ families</span>
+              {/* Floating Trust Badge: only published stats, so unconfirmed numbers never show */}
+              {(rating || families) && (
+                <div className="absolute right-2 bottom-[8%] rounded-2xl bg-white p-3.5 shadow-xl border border-line flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blush text-rose font-bold text-lg">
+                    ★
+                  </span>
+                  <div>
+                    {rating && <span className="block text-sm font-bold text-ink">{rating} Rating</span>}
+                    {families && <span className="block text-xs text-mutedInk">From {families} families</span>}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -293,25 +301,8 @@ export default async function HomePage() {
                 Matsalya is designed to remove the clinical coldness from fertility medicine. Our Class 10,000 cleanroom embryology labs protect your embryos with uninterrupted tri-gas filtration, while private consultation suites ensure your family’s privacy is treated with dignified care.
               </p>
 
-              {/* Stats Counters Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-line text-center sm:text-left">
-                <div>
-                  <span className="block font-bold text-3xl text-rose font-mono">1,800+</span>
-                  <span className="text-xs text-mutedInk">Families Supported</span>
-                </div>
-                <div>
-                  <span className="block font-bold text-3xl text-rose font-mono">10,000</span>
-                  <span className="text-xs text-mutedInk">Cleanroom Lab Class</span>
-                </div>
-                <div>
-                  <span className="block font-bold text-3xl text-rose font-mono">100%</span>
-                  <span className="text-xs text-mutedInk">Ethical Guidance</span>
-                </div>
-                <div>
-                  <span className="block font-bold text-3xl text-rose font-mono">4.9/5</span>
-                  <span className="text-xs text-mutedInk">Patient Trust Rating</span>
-                </div>
-              </div>
+              {/* Verified stats from Site Stats (admin-managed) */}
+              <StatsGrid className="pt-6 border-t border-line" />
 
               <div className="mt-8">
                 <Link

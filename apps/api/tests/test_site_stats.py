@@ -19,9 +19,10 @@ from tests.helpers import has_condition
 
 URL = "/api/v1/stats"
 COLS = cast(sa.Table, SiteStat.__table__).c
-MIGRATION = (
-    Path(__file__).parents[1] / "migrations/versions/c41d8a6f2e90_create_site_stats_table.py"
-)
+VERSIONS = Path(__file__).parents[1] / "migrations/versions"
+MIGRATION = VERSIONS / "c41d8a6f2e90_create_site_stats_table.py"
+KEY_MIGRATION = VERSIONS / "9b3e5d2a7c41_site_stat_key.py"
+KEY_INDEX_WHERE = "deleted_at IS NULL AND key IS NOT NULL"
 
 
 def sql_type(col) -> str:
@@ -80,22 +81,28 @@ def test_site_stat_value_is_text():
     assert sql_type(COLS.value) == "VARCHAR(50)"
 
 
-def test_migration_matches_model(monkeypatch):
-    spec = importlib.util.spec_from_file_location("site_stats_migration", MIGRATION)
+def run_migration(monkeypatch, path, existing_rows=0):
+    """Runs a migration's upgrade() against a fake `op` that records the calls."""
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
     fake_op = MagicMock()
+    fake_op.get_bind.return_value.scalar.return_value = existing_rows  # rows already in the table
     monkeypatch.setattr(migration, "op", fake_op)
+    migration.upgrade()
+    return migration, fake_op
 
-    migration.upgrade()  # records the calls instead of touching a database
+
+def test_migration_matches_model(monkeypatch):
+    _, fake_op = run_migration(monkeypatch, MIGRATION)
 
     name, *items = fake_op.create_table.call_args.args
     columns = {i.name: i for i in items if isinstance(i, sa.Column)}
     indexed = {call.args[2][0] for call in fake_op.create_index.call_args_list}
 
     assert name == "site_stats"
-    assert set(columns) == set(COLS.keys())
-    for col in COLS:
+    assert set(columns) == set(COLS.keys()) - {"key"}  # key is added by a later migration
+    for col in (c for c in COLS if c.name != "key"):
         assert sql_type(columns[col.name]) == sql_type(col), col.name
         assert columns[col.name].nullable == col.nullable, col.name
     assert indexed == {col.name for col in COLS if col.index}
@@ -128,7 +135,7 @@ def test_public_response_has_only_public_fields(mock_db):
     item = body["data"][0]
 
     assert set(body) == {"data"}
-    assert set(item) == {"id", "label", "value", "note", "order"}
+    assert set(item) == {"id", "key", "label", "value", "note", "order"}
     assert "last_verified_at" not in item
     assert "source_note" not in item
     assert item["value"] == "5,000+"  # the live value, not the draft in pending_changes
@@ -139,3 +146,60 @@ def test_public_empty_list(mock_db):
 
     assert response.status_code == 200
     assert response.json() == {"data": []}
+
+
+# ------------------------------------------------------------------------------
+# 3. key: a fixed name for stats used in set places (e.g. the homepage badge)
+# ------------------------------------------------------------------------------
+
+
+def test_key_is_optional_short_text():
+    assert COLS.key.nullable
+    assert sql_type(COLS.key) == "VARCHAR(50)"
+
+
+def test_two_live_stats_cannot_share_a_key():
+    (index,) = [i for i in cast(sa.Table, SiteStat.__table__).indexes if i.unique]
+
+    assert [c.name for c in index.columns] == ["key"]
+    # Deleted stats and stats without a key don't count, so a key can be reused after a delete
+    assert str(index.dialect_options["postgresql"]["where"]) == KEY_INDEX_WHERE
+
+
+def test_key_migration_matches_model(monkeypatch):
+    _, fake_op = run_migration(monkeypatch, KEY_MIGRATION)
+
+    table, column = fake_op.add_column.call_args.args
+    index = fake_op.create_index.call_args
+
+    assert table == "site_stats" and column.name == "key"
+    assert sql_type(column) == sql_type(COLS.key) and column.nullable
+    assert index.args == ("uq_site_stats_key_active", "site_stats", ["key"])
+    assert index.kwargs["unique"]
+    assert str(index.kwargs["postgresql_where"]) == KEY_INDEX_WHERE
+
+
+def test_key_migration_adds_old_homepage_numbers_as_drafts_to_an_empty_table(monkeypatch):
+    _, fake_op = run_migration(monkeypatch, KEY_MIGRATION, existing_rows=0)
+
+    rows = fake_op.bulk_insert.call_args.args[1]
+
+    assert [r["value"] for r in rows] == ["1,800+", "10,000", "100%", "4.9/5"]
+    assert {r["status"] for r in rows} == {"draft"}  # unconfirmed placeholders, never live
+    assert {r["key"] for r in rows} - {None} == {"families-supported", "patient-rating"}
+
+
+def test_key_migration_leaves_existing_stats_alone(monkeypatch):
+    _, fake_op = run_migration(monkeypatch, KEY_MIGRATION, existing_rows=3)
+
+    fake_op.bulk_insert.assert_not_called()
+
+
+def test_key_migration_downgrade_removes_only_the_placeholders(monkeypatch):
+    migration, fake_op = run_migration(monkeypatch, KEY_MIGRATION)
+
+    migration.downgrade()
+    delete = fake_op.execute.call_args.args[0]
+
+    assert delete.whereclause.right.value == migration.PLACEHOLDER_NOTE
+    fake_op.drop_column.assert_called_once_with("site_stats", "key")
