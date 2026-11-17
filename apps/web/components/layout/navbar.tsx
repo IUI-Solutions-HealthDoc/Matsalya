@@ -1,20 +1,26 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import Image from "next/image";
 import { buttonVariants } from "@/components/ui/button";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { MobileMenu } from "@/components/layout/mobile-menu";
 import { SITE, formatPhoneHref } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { SiteSettingsData } from "@/components/settings/types";
 
+// Primary desktop navigation links (Facility, FAQs, and Blog moved to footer)
 const NAV_LINKS = [
   { href: "/treatments", label: "Treatments" },
   { href: "/second-opinion", label: "Second Opinion" },
   { href: "/success-stories", label: "Stories" },
-  { href: "/facility", label: "Facility" },
   { href: "/about", label: "About" },
+];
+
+// Expanded navigation links for mobile drawer menu
+const MOBILE_NAV_LINKS = [
+  ...NAV_LINKS,
+  { href: "/facility", label: "Facility" },
   { href: "/faqs", label: "FAQs" },
   { href: "/blog", label: "Blog" },
+  { href: "/contact", label: "Contact Us" },
 ];
 
 interface NavbarProps {
@@ -32,36 +38,19 @@ export function Navbar({ settings }: NavbarProps) {
     <nav className="sticky top-3 z-50 w-full px-3 sm:px-6">
       <div className="relative mx-auto w-full max-w-[1120px] flex items-center justify-between gap-2 sm:gap-4 rounded-full border border-line bg-white/95 px-4 sm:px-6 py-2 shadow-sm backdrop-blur-md">
         {/* Brand Logo & Name */}
-        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 font-bold text-xl text-rose shrink min-w-0 group">
-          {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt={hospitalName}
-              className="h-8 sm:h-9 w-auto max-w-[120px] sm:max-w-[160px] object-contain transition-transform group-hover:scale-105 shrink-0"
-            />
-          ) : (
-            <Image
-              src="/favicon.png"
-              alt={hospitalName}
-              width={36}
-              height={36}
-              className="h-8 sm:h-9 w-8 sm:w-9 object-contain transition-transform group-hover:scale-105 shrink-0"
-              priority
-            />
-          )}
-          <span
-            className={cn(
-              "font-bold text-base sm:text-lg lg:text-xl tracking-tight text-rose truncate max-w-[130px] sm:max-w-[220px] md:max-w-[280px]",
-              logoUrl ? "hidden sm:inline-block" : "inline-block"
-            )}
-            title={hospitalName}
-          >
+        <Link
+          href="/"
+          className="flex items-center gap-2 sm:gap-2.5 font-bold text-xl text-rose shrink min-w-0 group"
+          title={hospitalName}
+        >
+          <BrandLogo logoUrl={logoUrl} hospitalName={hospitalName} priority />
+          <span className="font-bold text-base sm:text-lg lg:text-xl tracking-tight text-rose truncate max-w-[140px] sm:max-w-[220px] md:max-w-[280px]">
             {hospitalName}
           </span>
         </Link>
 
         {/* Desktop Navigation Links */}
-        <div className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-semibold text-ink">
+        <div className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-semibold text-ink">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -88,7 +77,7 @@ export function Navbar({ settings }: NavbarProps) {
             Book Your Consultation
           </Link>
           <div className="lg:hidden">
-            <MobileMenu links={NAV_LINKS} />
+            <MobileMenu links={MOBILE_NAV_LINKS} />
           </div>
         </div>
       </div>
