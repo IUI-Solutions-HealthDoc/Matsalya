@@ -248,6 +248,30 @@ def test_submit_enquiry_rejects_consent_not_for_live_policy(current, status_code
     assert not any(isinstance(row, Enquiry) for row in saved)
 
 
+def test_submit_enquiry_rejects_failed_turnstile():
+    """Verify that failing Cloudflare Turnstile verification returns HTTP 400."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    payload = _consent_payload(1)
+    payload["turnstile_token"] = "invalid-turnstile-token"
+
+    with current_policy_version(1):
+        response = client.post("/api/v1/enquiries", json=payload)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "turnstile_failed"
+    saved = [call.args[0] for call in mock_db.add.call_args_list]
+    assert not any(isinstance(row, Enquiry) for row in saved)
+
+
 # ------------------------------------------------------------------------------
 # 2. Rate Limiting Tests
 # ------------------------------------------------------------------------------

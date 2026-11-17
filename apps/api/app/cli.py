@@ -82,6 +82,7 @@ async def reset_password(email: str | None = None, new_password: str | None = No
             sys.exit(1)
 
         user.hashed_password = get_password_hash(new_password)
+        user.token_version = getattr(user, "token_version", 1) + 1
 
         # Invalidate all active sessions for security
         now = utc_now()

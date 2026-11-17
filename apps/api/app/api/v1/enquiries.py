@@ -21,6 +21,7 @@ from app.schemas.common import (
 from app.schemas.enquiry import EnquiryCreate, EnquiryRead, EnquiryUpdate
 from app.services.consent import get_current_policy_version
 from app.services.notifications import notification_service
+from app.services.turnstile import verify_turnstile_token
 
 router = APIRouter()
 
@@ -72,7 +73,16 @@ async def create_enquiry(
     is_spam = bool(enquiry_in.honeypot and enquiry_in.honeypot.strip())
     initial_status = "spam" if is_spam else "new"
 
-    # 4. Create database record
+    # 4. Anti-bot verification (Cloudflare Turnstile)
+    is_human = await verify_turnstile_token(enquiry_in.turnstile_token, client_ip)
+    if not is_human:
+        return _error(
+            status.HTTP_400_BAD_REQUEST,
+            "turnstile_failed",
+            "Security challenge verification failed. Please refresh the page and try again.",
+        )
+
+    # 5. Create database record
     enquiry_data = enquiry_in.model_dump(exclude={"honeypot", "turnstile_token"})
     if not enquiry_data.get("email"):
         enquiry_data["email"] = ""

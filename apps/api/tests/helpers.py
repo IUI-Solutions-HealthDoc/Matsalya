@@ -22,7 +22,13 @@ def log_in(role: str | None) -> None:
     if role is None:
         app.dependency_overrides.pop(get_current_user, None)
     else:
-        user = User(id=uuid.uuid4(), email=f"{role}@example.com", role=role, is_active=True)
+        user = User(
+            id=uuid.uuid4(),
+            email=f"{role}@example.com",
+            role=role,
+            is_active=True,
+            token_version=1,
+        )
         app.dependency_overrides[get_current_user] = lambda: user
 
 

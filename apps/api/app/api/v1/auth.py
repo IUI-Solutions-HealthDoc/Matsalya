@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -80,7 +81,16 @@ async def login(
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> DataEnvelope[TokenResponse]:
-    # Look up user by lowercase email; allow 'admin' shorthand for default administrator
+    # 1. Enforce brute-force rate limit (5 attempts per 5 minutes per IP)
+    client_ip = get_client_ip(request)
+    await enforce_rate_limit(
+        db=db,
+        key=f"login:{client_ip}",
+        limit=5,
+        window_seconds=300,
+    )
+
+    # 2. Look up user by lowercase email; allow 'admin' shorthand for default administrator
     raw_email = payload.email.strip().lower()
     lookup_email = "admin@matsalya.com" if raw_email == "admin" else raw_email
 
@@ -106,7 +116,12 @@ async def login(
     # Issue tokens
     access_token = create_access_token(
         subject=str(user.id),
-        claims={"email": user.email, "role": user.role, "full_name": user.full_name},
+        claims={
+            "email": user.email,
+            "role": user.role,
+            "full_name": user.full_name,
+            "tv": getattr(user, "token_version", 1),
+        },
     )
     raw_refresh_token = generate_refresh_token()
     token_hashed = hash_token(raw_refresh_token)
@@ -201,6 +216,7 @@ async def refresh_session(
                             "email": user.email,
                             "role": user.role,
                             "full_name": user.full_name,
+                            "tv": getattr(user, "token_version", 1),
                         },
                     )
                     cookie_domain = settings.COOKIE_DOMAIN if settings.COOKIE_DOMAIN else None
@@ -315,7 +331,12 @@ async def refresh_session(
     # Issue new access token
     new_access_token = create_access_token(
         subject=str(user.id),
-        claims={"email": user.email, "role": user.role, "full_name": user.full_name},
+        claims={
+            "email": user.email,
+            "role": user.role,
+            "full_name": user.full_name,
+            "tv": getattr(user, "token_version", 1),
+        },
     )
 
     _set_auth_cookies(response, new_access_token, new_raw_token)
@@ -398,6 +419,7 @@ async def change_password(
         )
 
     current_user.hashed_password = get_password_hash(payload.new_password)
+    current_user.token_version = getattr(current_user, "token_version", 1) + 1
 
     # Invalidate all existing refresh tokens for other sessions
     now = utc_now()
@@ -435,6 +457,7 @@ async def change_password(
             "email": current_user.email,
             "role": current_user.role,
             "full_name": current_user.full_name,
+            "tv": current_user.token_version,
         },
     )
     _set_auth_cookies(response, new_access_token, new_raw_token)
