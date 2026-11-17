@@ -69,6 +69,16 @@ async def get_current_user(
             detail="User account is deactivated",
         )
 
+    # Validate token version to reject tokens issued before a password change or session revocation
+    user_tv = getattr(user, "token_version", None)
+    token_tv = payload.get("tv")
+    if token_tv is not None and user_tv is not None and token_tv != user_tv:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked; please log in again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return user
 
 

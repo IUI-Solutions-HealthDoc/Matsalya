@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
@@ -35,7 +35,7 @@ router = APIRouter()
 )
 async def get_dashboard_summary(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(require_admin)],
 ):
     now = utc_now()
     fourteen_days_ago = now - timedelta(

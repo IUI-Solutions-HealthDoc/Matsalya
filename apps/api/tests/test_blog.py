@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Index, Table
 from sqlalchemy.dialects import postgresql
@@ -13,6 +14,14 @@ from app.main import app
 from app.models.blog_post import BlogPost
 from app.models.slug_redirect import SlugRedirect
 from app.services import revalidation
+from tests.helpers import log_in
+
+
+@pytest.fixture
+def as_admin():
+    log_in("admin")
+    yield
+    log_in(None)
 
 
 def make_test_blog_post(**kwargs) -> BlogPost:
@@ -122,7 +131,7 @@ def test_get_blog_post_by_slug_not_found():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_create_blog_post_success():
+def test_create_blog_post_success(as_admin):
     mock_db = AsyncMock()
     mock_existing = MagicMock()
     mock_existing.scalar_one_or_none.return_value = None  # No duplicate slug
@@ -160,7 +169,7 @@ def test_create_blog_post_success():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_update_blog_post_success():
+def test_update_blog_post_success(as_admin):
     post = make_test_blog_post(status="draft")
     mock_db = AsyncMock()
     mock_find = MagicMock()
@@ -188,7 +197,7 @@ def test_update_blog_post_success():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_update_blog_post_locking_conflict():
+def test_update_blog_post_locking_conflict(as_admin):
     post = make_test_blog_post(lock_version=2)
     mock_db = AsyncMock()
     mock_find = MagicMock()
@@ -209,7 +218,7 @@ def test_update_blog_post_locking_conflict():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_publish_blog_post():
+def test_publish_blog_post(as_admin):
     post = make_test_blog_post(status="draft", published_at=None)
     mock_db = AsyncMock()
     mock_find = MagicMock()
@@ -232,7 +241,7 @@ def test_publish_blog_post():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_delete_blog_post():
+def test_delete_blog_post(as_admin):
     post = make_test_blog_post()
     mock_db = AsyncMock()
     mock_find = MagicMock()
@@ -277,7 +286,7 @@ def test_blog_post_slug_column_is_not_fully_unique():
     assert not table.c.slug.unique
 
 
-def test_create_published_blog_post_schedules_revalidation(monkeypatch):
+def test_create_published_blog_post_schedules_revalidation(as_admin, monkeypatch):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -314,7 +323,7 @@ def test_create_published_blog_post_schedules_revalidation(monkeypatch):
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_create_draft_blog_post_does_not_schedule_revalidation(monkeypatch):
+def test_create_draft_blog_post_does_not_schedule_revalidation(as_admin, monkeypatch):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -349,7 +358,7 @@ def test_create_draft_blog_post_does_not_schedule_revalidation(monkeypatch):
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_publish_blog_post_schedules_revalidation(monkeypatch):
+def test_publish_blog_post_schedules_revalidation(as_admin, monkeypatch):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -380,7 +389,9 @@ def test_publish_blog_post_schedules_revalidation(monkeypatch):
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_update_blog_post_with_slug_change_schedules_revalidation_and_records_redirect(monkeypatch):
+def test_update_blog_post_with_slug_change_schedules_revalidation_and_records_redirect(
+    as_admin, monkeypatch
+):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -419,7 +430,7 @@ def test_update_blog_post_with_slug_change_schedules_revalidation_and_records_re
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_delete_published_blog_post_schedules_revalidation(monkeypatch):
+def test_delete_published_blog_post_schedules_revalidation(as_admin, monkeypatch):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -469,5 +480,88 @@ def test_get_blog_post_by_slug_follows_slug_redirect():
         res = client.get("/api/v1/blog/renamed-article", follow_redirects=False)
         assert res.status_code == 307
         assert res.headers["location"] == "/api/v1/blog/latest-article"
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_get_blog_post_by_slug_draft_returns_404_even_with_include_drafts():
+    """Drafts must NEVER be accessible via public GET /api/v1/blog/{slug}."""
+    log_in(None)
+    mock_db = AsyncMock()
+    mock_res = MagicMock()
+    mock_res.scalar_one_or_none.return_value = None
+    mock_db.execute.return_value = mock_res
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/blog/draft-slug?include_drafts=true")
+        assert res.status_code == 404
+        assert "not found" in res.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+ADMIN_BLOG_ROUTES = [
+    ("GET", "/api/v1/blog/admin"),
+    ("GET", "/api/v1/blog/admin/{id}"),
+    ("POST", "/api/v1/blog"),
+    ("PATCH", "/api/v1/blog/{id}"),
+    ("POST", "/api/v1/blog/{id}/publish"),
+    ("DELETE", "/api/v1/blog/{id}"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_BLOG_ROUTES)
+def test_admin_blog_routes_need_login(method, path):
+    log_in(None)
+    url = path.replace("{id}", str(uuid.uuid4()))
+    res = TestClient(app).request(method, url, json={})
+    assert res.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_BLOG_ROUTES)
+def test_admin_blog_routes_reject_non_admins(method, path):
+    log_in("editor")
+    url = path.replace("{id}", str(uuid.uuid4()))
+    res = TestClient(app).request(method, url, json={})
+    assert res.status_code == 403
+
+
+def test_admin_list_blog_posts_includes_drafts(as_admin):
+    draft_post = make_test_blog_post(status="draft")
+    mock_db = AsyncMock()
+    mock_count = MagicMock()
+    mock_count.scalar.return_value = 1
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = [draft_post]
+    mock_db.execute.side_effect = [mock_count, mock_result]
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/blog/admin?status=all")
+        assert res.status_code == 200
+        json_data = res.json()
+        assert len(json_data["data"]) == 1
+        assert json_data["data"][0]["status"] == "draft"
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_admin_get_blog_post_by_id(as_admin):
+    draft_post = make_test_blog_post(status="draft")
+    mock_db = AsyncMock()
+    mock_res = MagicMock()
+    mock_res.scalar_one_or_none.return_value = draft_post
+    mock_db.execute.return_value = mock_res
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.get(f"/api/v1/blog/admin/{draft_post.id}")
+        assert res.status_code == 200
+        assert res.json()["data"]["status"] == "draft"
+        assert res.json()["data"]["id"] == str(draft_post.id)
     finally:
         app.dependency_overrides.pop(get_db, None)

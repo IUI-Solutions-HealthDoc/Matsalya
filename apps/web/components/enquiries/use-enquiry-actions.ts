@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { authFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import type { EnquiryItem } from "./types";
 
@@ -31,7 +32,7 @@ export function useEnquiryActions({
     if (!enquiry) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/v1/enquiries/${enquiry.id}`, {
+      const res = await authFetch(`/api/v1/enquiries/${enquiry.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, notes }),
@@ -65,7 +66,7 @@ export function useEnquiryActions({
     if (!enquiry) return;
     setAnonymizing(true);
     try {
-      const res = await fetch(`/api/v1/enquiries/${enquiry.id}/anonymize`, {
+      const res = await authFetch(`/api/v1/enquiries/${enquiry.id}/anonymize`, {
         method: "POST",
       });
       if (res.ok) {

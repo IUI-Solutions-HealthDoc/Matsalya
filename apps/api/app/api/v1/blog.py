@@ -8,6 +8,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
@@ -17,6 +18,9 @@ from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMe
 from app.services import publishing, revalidation
 
 router = APIRouter()
+
+DB = Annotated[AsyncSession, Depends(get_db)]
+ADMIN = [Depends(require_admin)]
 
 
 def slugify(text: str) -> str:
@@ -30,26 +34,20 @@ def slugify(text: str) -> str:
 @router.get(
     "",
     response_model=PaginatedDataEnvelope[BlogPostRead],
-    summary="List blog articles",
-    description="Retrieve paginated list of blog articles with optional category, search, and status filtering.",
+    summary="List published blog articles (Public)",
+    description="Retrieve paginated list of published blog articles with optional category and search filtering.",
 )
 async def list_blog_posts(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DB,
     page: int = Query(default=1, ge=1, description="Page number"),
     page_size: int = Query(default=10, ge=1, le=100, description="Items per page"),
     category: str | None = Query(default=None, description="Filter by category slug"),
-    status_filter: str | None = Query(
-        default="published",
-        alias="status",
-        description="Filter by status (default: 'published'; use 'all' for admin)",
-    ),
     q: str | None = Query(default=None, description="Search query across title and excerpt"),
 ):
-    query = select(BlogPost).where(BlogPost.deleted_at.is_(None))
-
-    # Status filtering (public default is 'published'; admin can pass 'all' or specific status)
-    if status_filter and status_filter.lower() != "all":
-        query = query.where(BlogPost.status == status_filter.lower())
+    query = select(BlogPost).where(
+        BlogPost.status == "published",
+        BlogPost.deleted_at.is_(None),
+    )
 
     # Category filtering
     if category and category.strip():
@@ -91,28 +89,112 @@ async def list_blog_posts(
     )
 
 
+# /admin routes must stay above /{slug}, or "admin" would be read as an article slug
 @router.get(
-    "/{slug}",
-    response_model=DataEnvelope[BlogPostRead],
-    summary="Get blog article by slug",
-    description="Retrieve a single published blog article by its unique URL slug.",
+    "/admin",
+    response_model=PaginatedDataEnvelope[BlogPostRead],
+    dependencies=ADMIN,
+    summary="List all blog articles, drafts included (Admin)",
+    description="Retrieve paginated list of all blog articles with optional category, search, and status filtering for admin management.",
 )
-async def get_blog_post_by_slug(
-    slug: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    include_drafts: bool = Query(
-        default=False, description="Whether to include draft articles (admin preview)"
+async def list_admin_blog_posts(
+    db: DB,
+    page: int = Query(default=1, ge=1, description="Page number"),
+    page_size: int = Query(default=10, ge=1, le=100, description="Items per page"),
+    category: str | None = Query(default=None, description="Filter by category slug"),
+    status_filter: str | None = Query(
+        default="all",
+        alias="status",
+        description="Filter by status (default: 'all'; 'draft', 'published')",
     ),
+    q: str | None = Query(default=None, description="Search query across title and excerpt"),
+):
+    query = select(BlogPost).where(BlogPost.deleted_at.is_(None))
+
+    if status_filter and status_filter.lower() != "all":
+        query = query.where(BlogPost.status == status_filter.lower())
+
+    if category and category.strip():
+        query = query.where(BlogPost.category == category.strip().lower())
+
+    if q and q.strip():
+        term = f"%{q.strip().lower()}%"
+        query = query.where(
+            or_(
+                func.lower(BlogPost.title).ilike(term),
+                func.lower(BlogPost.excerpt).ilike(term),
+            )
+        )
+
+    count_stmt = select(func.count()).select_from(query.subquery())
+    total_res = await db.execute(count_stmt)
+    total = total_res.scalar() or 0
+
+    offset = (page - 1) * page_size
+    query = (
+        query.options(selectinload(BlogPost.cover_media))
+        .order_by(
+            BlogPost.published_at.desc().nullslast(),
+            desc(BlogPost.created_at),
+        )
+        .offset(offset)
+        .limit(page_size)
+    )
+
+    result = await db.execute(query)
+    posts = list(result.scalars().all())
+
+    return PaginatedDataEnvelope(
+        data=posts,
+        meta=PaginationMeta(page=page, page_size=page_size, total=total),
+    )
+
+
+@router.get(
+    "/admin/{post_id}",
+    response_model=DataEnvelope[BlogPostRead],
+    dependencies=ADMIN,
+    summary="Get blog article by ID (Admin)",
+    description="Retrieve any blog article (draft or published) by ID for editing or preview.",
+)
+async def get_admin_blog_post(
+    post_id: uuid.UUID,
+    db: DB,
 ):
     stmt = (
         select(BlogPost)
         .options(selectinload(BlogPost.cover_media))
-        .where(BlogPost.slug == slug.strip().lower())
-        .where(BlogPost.deleted_at.is_(None))
+        .where(BlogPost.id == post_id, BlogPost.deleted_at.is_(None))
     )
+    result = await db.execute(stmt)
+    post = result.scalar_one_or_none()
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Blog article not found",
+        )
+    return DataEnvelope(data=post)
 
-    if not include_drafts:
-        stmt = stmt.where(BlogPost.status == "published")
+
+@router.get(
+    "/{slug}",
+    response_model=DataEnvelope[BlogPostRead],
+    summary="Get blog article by slug (Public)",
+    description="Retrieve a single published blog article by its unique URL slug. Drafts return 404.",
+)
+async def get_blog_post_by_slug(
+    slug: str,
+    db: DB,
+):
+    stmt = (
+        select(BlogPost)
+        .options(selectinload(BlogPost.cover_media))
+        .where(
+            BlogPost.slug == slug.strip().lower(),
+            BlogPost.status == "published",
+            BlogPost.deleted_at.is_(None),
+        )
+    )
 
     result = await db.execute(stmt)
     post = result.scalar_one_or_none()
@@ -137,12 +219,13 @@ async def get_blog_post_by_slug(
     "",
     response_model=DataEnvelope[BlogPostRead],
     status_code=status.HTTP_201_CREATED,
+    dependencies=ADMIN,
     summary="Create blog article (Admin)",
     description="Create a new blog article in draft or published state.",
 )
 async def create_blog_post(
     post_in: BlogPostCreate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DB,
     background_tasks: BackgroundTasks,
 ):
     # 1. Resolve slug
@@ -211,13 +294,14 @@ async def create_blog_post(
 @router.patch(
     "/{post_id}",
     response_model=DataEnvelope[BlogPostRead],
+    dependencies=ADMIN,
     summary="Update blog article (Admin)",
     description="Update blog article fields with optimistic concurrency locking.",
 )
 async def update_blog_post(
     post_id: uuid.UUID,
     post_update: BlogPostUpdate,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DB,
     background_tasks: BackgroundTasks,
 ):
     stmt = (
@@ -330,12 +414,13 @@ async def update_blog_post(
 @router.post(
     "/{post_id}/publish",
     response_model=DataEnvelope[BlogPostRead],
+    dependencies=ADMIN,
     summary="Publish blog article (Admin)",
     description="Transition an article from draft to published status.",
 )
 async def publish_blog_post(
     post_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DB,
     background_tasks: BackgroundTasks,
 ):
     stmt = (
@@ -378,12 +463,13 @@ async def publish_blog_post(
 @router.delete(
     "/{post_id}",
     response_model=DataEnvelope[BlogPostRead],
+    dependencies=ADMIN,
     summary="Soft-delete blog article (Admin)",
     description="Soft-delete a blog article by setting deleted_at timestamp.",
 )
 async def delete_blog_post(
     post_id: uuid.UUID,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DB,
     background_tasks: BackgroundTasks,
 ):
     stmt = select(BlogPost).where(BlogPost.id == post_id, BlogPost.deleted_at.is_(None))

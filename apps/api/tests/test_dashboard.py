@@ -120,3 +120,22 @@ def test_get_dashboard_summary_success():
         assert "missing_alt" in categories
     finally:
         app.dependency_overrides.clear()
+
+
+def test_dashboard_summary_needs_login():
+    app.dependency_overrides.clear()
+    client = TestClient(app)
+    response = client.get("/api/v1/dashboard/summary")
+    assert response.status_code == 401
+
+
+def test_dashboard_summary_rejects_non_admin():
+    from tests.helpers import log_in
+
+    log_in("editor")
+    try:
+        client = TestClient(app)
+        response = client.get("/api/v1/dashboard/summary")
+        assert response.status_code == 403
+    finally:
+        log_in(None)

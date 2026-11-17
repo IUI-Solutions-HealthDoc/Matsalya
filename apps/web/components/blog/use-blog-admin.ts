@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { authFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import type { BlogPostItem } from "./types";
 
@@ -34,7 +35,7 @@ export function useBlogAdmin() {
       if (categoryFilter) params.append("category", categoryFilter);
       if (searchTerm.trim()) params.append("q", searchTerm.trim());
 
-      const res = await fetch(`/api/v1/blog?${params.toString()}`);
+      const res = await authFetch(`/api/v1/blog/admin?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setPosts(json.data || []);
@@ -74,7 +75,7 @@ export function useBlogAdmin() {
     if (!deletingPost) return;
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/v1/blog/${deletingPost.id}`, {
+      const res = await authFetch(`/api/v1/blog/${deletingPost.id}`, {
         method: "DELETE",
       });
       if (res.ok) {

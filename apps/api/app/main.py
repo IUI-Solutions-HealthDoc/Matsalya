@@ -2,6 +2,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
@@ -16,14 +19,34 @@ async def lifespan(app: FastAPI):
     # Shutdown tasks (e.g. close connection pools)
 
 
+# Gate interactive API documentation in production environments
+docs_enabled = settings.ENABLE_DOCS and settings.ENVIRONMENT != "production"
+
 app = FastAPI(
     title="Matsalya IVF Hospital API",
     version="1.0.0",
     description="Backend API for Matsalya IVF Hospital public site and admin panel.",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url="/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
 )
+
+
+# Defensive Security Headers Middleware
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next) -> Response:
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if settings.COOKIE_SECURE or settings.ENVIRONMENT == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        return response
+
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 # CORS Middleware for Next.js web application
 app.add_middleware(

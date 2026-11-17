@@ -29,6 +29,7 @@ def make_test_user(**kwargs) -> User:
         "full_name": "Test Administrator",
         "role": "admin",
         "is_active": True,
+        "token_version": 1,
         "last_login_at": None,
         "created_at": now,
         "updated_at": now,
@@ -538,3 +539,66 @@ async def test_cli_reset_password_success(monkeypatch):
         )
         assert verify_password("NewResetPassword999!", existing_user.hashed_password) is True
         assert mock_session.commit.called
+        assert existing_user.token_version == 2
+
+
+def test_login_rate_limiting_triggers_429():
+    """Verify that 6 rapid login attempts trigger rate limiting (HTTP 429)."""
+    from app.models.rate_limit_bucket import RateLimitBucket
+
+    mock_db = AsyncMock()
+    now = datetime.now(UTC)
+    existing_bucket = RateLimitBucket(key="login:testclient", count=5, window_start=now)
+
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = existing_bucket
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        response = client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@matsalya.com", "password": "AnyPassword123!"},
+        )
+        assert response.status_code == 429
+        assert "Too many requests" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_login_password_max_length_validation():
+    """Verify that passwords exceeding 128 characters fail validation with HTTP 422."""
+    client = TestClient(app)
+    too_long_password = "A" * 129
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@matsalya.com", "password": too_long_password},
+    )
+    assert response.status_code == 422
+
+
+def test_token_version_invalidation_after_password_change():
+    """Verify that an access token issued with an older token_version is rejected with 401."""
+    user = make_test_user(token_version=2)
+    old_token = create_access_token(
+        subject=str(user.id),
+        claims={"email": user.email, "role": user.role, "tv": 1},  # old token version
+    )
+
+    mock_db = AsyncMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = user
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        response = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {old_token}"},
+        )
+        assert response.status_code == 401
+        assert "revoked" in response.json()["detail"].lower()
+    finally:
+        app.dependency_overrides.pop(get_db, None)

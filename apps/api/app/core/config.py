@@ -27,8 +27,16 @@ class Settings(BaseSettings):
     REVALIDATE_SECRET: str = "local-revalidate-secret"
     PREVIEW_SECRET: str = "local-preview-secret"
 
+    # Environment & Docs
+    ENVIRONMENT: str = "development"
+    ENABLE_DOCS: bool = True
+
     # Cloudflare Turnstile
     TURNSTILE_SECRET: str = "1x0000000000000000000000000000000AA"
+    TURNSTILE_ENABLED: bool = True
+
+    # Reverse proxy / Rate limiting
+    TRUST_PROXY_HEADERS: bool = True
 
     # Email notifications
     EMAIL_PROVIDER_KEY: str = "mock-email-key"

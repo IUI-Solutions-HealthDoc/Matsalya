@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
@@ -20,8 +21,11 @@ from app.schemas.common import (
 from app.schemas.enquiry import EnquiryCreate, EnquiryRead, EnquiryUpdate
 from app.services.consent import get_current_policy_version
 from app.services.notifications import notification_service
+from app.services.turnstile import verify_turnstile_token
 
 router = APIRouter()
+
+ADMIN = [Depends(require_admin)]
 
 
 @router.post(
@@ -69,7 +73,16 @@ async def create_enquiry(
     is_spam = bool(enquiry_in.honeypot and enquiry_in.honeypot.strip())
     initial_status = "spam" if is_spam else "new"
 
-    # 4. Create database record
+    # 4. Anti-bot verification (Cloudflare Turnstile)
+    is_human = await verify_turnstile_token(enquiry_in.turnstile_token, client_ip)
+    if not is_human:
+        return _error(
+            status.HTTP_400_BAD_REQUEST,
+            "turnstile_failed",
+            "Security challenge verification failed. Please refresh the page and try again.",
+        )
+
+    # 5. Create database record
     enquiry_data = enquiry_in.model_dump(exclude={"honeypot", "turnstile_token"})
     if not enquiry_data.get("email"):
         enquiry_data["email"] = ""
@@ -121,6 +134,7 @@ async def _dispatch_notifications_task(enquiry_id: uuid.UUID) -> None:
 @router.get(
     "",
     response_model=PaginatedDataEnvelope[EnquiryRead],
+    dependencies=ADMIN,
     summary="List enquiries (Admin)",
     description="Retrieve paginated enquiries filtered by status ('new', 'contacted', 'closed', 'spam') or search query.",
 )
@@ -169,6 +183,7 @@ async def list_enquiries(
 @router.get(
     "/{enquiry_id}",
     response_model=DataEnvelope[EnquiryRead],
+    dependencies=ADMIN,
     summary="Get enquiry detail (Admin)",
 )
 async def get_enquiry(
@@ -188,6 +203,7 @@ async def get_enquiry(
 @router.patch(
     "/{enquiry_id}",
     response_model=DataEnvelope[EnquiryRead],
+    dependencies=ADMIN,
     summary="Update enquiry status / notes (Admin)",
 )
 async def update_enquiry(
@@ -216,6 +232,7 @@ async def update_enquiry(
 @router.post(
     "/{enquiry_id}/anonymize",
     response_model=DataEnvelope[EnquiryRead],
+    dependencies=ADMIN,
     summary="Anonymize patient data (DPDP Act compliance)",
     description="Redacts sensitive personal information (name, phone, email, message, notes) while keeping aggregate metrics.",
 )
