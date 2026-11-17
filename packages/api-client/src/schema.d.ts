@@ -1696,6 +1696,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Key */
+            key?: string | null;
             /** Label */
             label: string;
             /** Value */

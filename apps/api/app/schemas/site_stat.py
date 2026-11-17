@@ -9,6 +9,7 @@ class SiteStatItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    key: str | None = None
     label: str
     value: str
     note: str | None = None
