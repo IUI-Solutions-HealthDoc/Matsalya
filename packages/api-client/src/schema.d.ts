@@ -355,11 +355,66 @@ export interface paths {
          */
         get: operations["list_treatments_api_v1_treatments_get"];
         put?: never;
+        /** Create a treatment as a draft (Admin) */
+        post: operations["create_treatment_api_v1_treatments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treatments/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all treatments, drafts included (Admin) */
+        get: operations["list_admin_treatments_api_v1_treatments_admin_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treatments/admin/{treatment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one treatment for the editor (Admin) */
+        get: operations["get_admin_treatment_api_v1_treatments_admin__treatment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treatments/{treatment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save edits to a treatment (Admin)
+         * @description Edits to a live treatment are kept as a draft until it is published, so no public page changes. Returns 409 if lock_version is out of date.
+         */
+        patch: operations["update_treatment_api_v1_treatments__treatment_id__patch"];
         trace?: never;
     };
     "/api/v1/treatments/{slug}": {
@@ -1234,6 +1289,10 @@ export interface components {
         DataEnvelope_TokenResponse_: {
             data: components["schemas"]["TokenResponse"];
         };
+        /** DataEnvelope[TreatmentAdmin] */
+        DataEnvelope_TreatmentAdmin_: {
+            data: components["schemas"]["TreatmentAdmin"];
+        };
         /** DataEnvelope[TreatmentDetail] */
         DataEnvelope_TreatmentDetail_: {
             data: components["schemas"]["TreatmentDetail"];
@@ -1276,6 +1335,11 @@ export interface components {
         DataEnvelope_list_StoryAdminListItem__: {
             /** Data */
             data: components["schemas"]["StoryAdminListItem"][];
+        };
+        /** DataEnvelope[list[TreatmentAdminListItem]] */
+        DataEnvelope_list_TreatmentAdminListItem__: {
+            /** Data */
+            data: components["schemas"]["TreatmentAdminListItem"][];
         };
         /** DataEnvelope[list[TreatmentListItem]] */
         DataEnvelope_list_TreatmentListItem__: {
@@ -2298,6 +2362,111 @@ export interface components {
             user: components["schemas"]["UserRead"];
         };
         /**
+         * TreatmentAdmin
+         * @description One treatment in the admin editor.
+         */
+        TreatmentAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Order */
+            order: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Short Description */
+            short_description?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            featured_media?: components["schemas"]["MediaRead"] | null;
+            /** Who Its For */
+            who_its_for?: components["schemas"]["WhoItsForItem"][];
+            /** Process Steps */
+            process_steps?: components["schemas"]["ProcessStep"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
+         * TreatmentAdminListItem
+         * @description A row in /admin/treatments. Values include unpublished edits (the admin's draft view).
+         */
+        TreatmentAdminListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Has Pending Changes */
+            has_pending_changes: boolean;
+            /** Order */
+            order: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * TreatmentCreate
+         * @description A new treatment, saved as a draft. The slug is made from the title when left out.
+         */
+        TreatmentCreate: {
+            /** Title */
+            title: string;
+            /** Slug */
+            slug?: string | null;
+            /** Short Description */
+            short_description?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            /**
+             * Who Its For
+             * @default []
+             */
+            who_its_for: components["schemas"]["WhoItsForItem"][];
+            /**
+             * Process Steps
+             * @default []
+             */
+            process_steps: components["schemas"]["ProcessStep"][];
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+        };
+        /**
          * TreatmentDetail
          * @description The full /treatments/[slug] page. Never includes pending_changes or lock_version.
          */
@@ -2369,6 +2538,34 @@ export interface components {
             featured_media?: components["schemas"]["TreatmentImage"] | null;
             /** Order */
             order: number;
+        };
+        /**
+         * TreatmentUpdate
+         * @description Only the fields sent are changed. lock_version must match, or the save is refused.
+         */
+        TreatmentUpdate: {
+            /** Lock Version */
+            lock_version: number;
+            /** Title */
+            title?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Short Description */
+            short_description?: string | null;
+            /** Featured Media Id */
+            featured_media_id?: string | null;
+            /** Who Its For */
+            who_its_for?: components["schemas"]["WhoItsForItem"][] | null;
+            /** Process Steps */
+            process_steps?: components["schemas"]["ProcessStep"][] | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
         };
         /**
          * UserRead
@@ -3185,6 +3382,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_list_TreatmentListItem__"];
+                };
+            };
+        };
+    };
+    create_treatment_api_v1_treatments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreatmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_treatments_api_v1_treatments_admin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_TreatmentAdminListItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_treatment_api_v1_treatments_admin__treatment_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                treatment_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_treatment_api_v1_treatments__treatment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                treatment_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreatmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
