@@ -415,3 +415,12 @@ def test_admin_list_item_shows_pending_edits():
     assert item.title == "Draft title"
     assert item.has_pending_changes is True
     assert item.consent_obtained is True
+
+
+@pytest.mark.parametrize("slug", ["preview", "admin"])
+async def test_reserved_addresses_are_refused(slug):
+    # /success-stories/preview/[id] is the admin preview page
+    db = make_db()
+
+    await assert_http_error(service.create_story(db, StoryCreate(title="A story", slug=slug)), 422)
+    db.commit.assert_not_awaited()

@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/common/json-ld";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { loadOrDefer } from "@/lib/cache";
 import { breadcrumbList, type Crumb } from "@/lib/json-ld";
-import { getPage } from "@/lib/pages";
+import { getPage, type PageData } from "@/lib/pages";
 
 /** SEO title and description for a legal page. */
 export async function legalPageMetadata(slug: string): Promise<Metadata> {
@@ -23,7 +23,12 @@ export async function LegalPage({ slug }: { slug: string }) {
   const page = await loadOrDefer(getPage(slug));
   if (!page) notFound(); // not published yet
 
-  const crumbs: Crumb[] = [[page.title, `/${slug}`]];
+  return <LegalArticle page={page} />;
+}
+
+/** A legal page's content. Used by the live page and its admin preview. */
+export function LegalArticle({ page }: { page: PageData }) {
+  const crumbs: Crumb[] = [[page.title, `/${page.slug}`]];
   const lastUpdated = new Date(page.published_at || page.updated_at).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "long",

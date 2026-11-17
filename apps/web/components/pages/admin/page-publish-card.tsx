@@ -1,9 +1,8 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
 import { BlogStatusBadge } from "@/components/blog/blog-status-badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { NewTabLink } from "@/components/ui/new-tab-link";
 import type { PageAdmin } from "./types";
 
 interface PagePublishCardProps {
@@ -59,16 +58,17 @@ export function PagePublishCard({ page, dirty, busy, onSave, onPublish }: PagePu
           <Button onClick={onPublish} disabled={busy !== null || !canPublish}>
             {busy === "publishing" ? "Publishing..." : isLive ? "Publish changes" : "Publish"}
           </Button>
-          {isLive && (
-            <a
-              href={`/${page.slug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "ghost" }), "col-span-2 gap-1.5")}
-            >
-              <ExternalLink className="h-4 w-4" />
-              View on website
-            </a>
+          <div className="col-span-2 flex flex-wrap justify-center gap-x-4 text-xs">
+            {/* Shows the saved version, so unsaved edits aren't in it */}
+            <NewTabLink href={`/pages/preview/${page.id}`}>Preview</NewTabLink>
+            {isLive && !page.has_pending_changes && (
+              <NewTabLink href={`/${page.slug}`}>View live page</NewTabLink>
+            )}
+          </div>
+          {dirty && (
+            <p className="col-span-2 text-center text-[11px] text-muted-foreground">
+              Save first to see your latest edits in the preview.
+            </p>
           )}
         </div>
       </div>

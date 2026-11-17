@@ -19,6 +19,7 @@ export interface StoryFormValues {
 export type StoryFormErrors = Partial<Record<keyof StoryFormValues, string>>;
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const RESERVED_SLUGS = ["admin", "preview"]; // same as the API: /success-stories/preview is the admin preview
 
 export function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -56,6 +57,7 @@ export function validate(v: StoryFormValues): StoryFormErrors {
   if (!SLUG_PATTERN.test(v.slug) || v.slug.length > 255) {
     errors.slug = "Use lowercase words joined by hyphens, e.g. meera-and-arjun.";
   }
+  else if (RESERVED_SLUGS.includes(v.slug)) errors.slug = `The address "${v.slug}" is reserved. Please choose another one.`;
   if (v.patientNames.trim().length > 255) errors.patientNames = "Keep names under 255 characters.";
   if (v.videoUrl.trim() && !toEmbedUrl(v.videoUrl.trim())) {
     errors.videoUrl = "Use a YouTube or Vimeo link.";
