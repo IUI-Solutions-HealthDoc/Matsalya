@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field } from "./field";
+import { Field } from "@/components/ui/field";
 import type { StoryFormErrors, StoryFormValues } from "./story-form";
 
 interface StoryConsentCardProps {
