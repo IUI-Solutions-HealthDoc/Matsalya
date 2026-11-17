@@ -291,15 +291,6 @@ async def test_publish_refused_when_pending_edit_empties_the_text():
     assert story.content == STORY_TEXT  # the live story is untouched
 
 
-def test_has_text_finds_nested_text():
-    quote = {
-        "type": "blockquote",
-        "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi"}]}],
-    }
-    assert service.has_text({"type": "doc", "content": [quote]}) is True
-    assert service.has_text("not a document") is False
-
-
 async def test_publish_makes_draft_live():
     story = make_story(status="draft")
 
@@ -324,6 +315,27 @@ async def test_publish_merges_pending_edits():
     assert story.is_featured is True
     assert story.pending_changes is None
     assert story.published_at == first_published  # first publish date is kept
+
+
+async def test_publishing_a_new_address_for_a_live_story_redirects_the_old_one():
+    story = make_story(status="published", pending_changes={"slug": "new-address"})
+    old_slug = story.slug
+    db = make_db()
+
+    with patch.object(service, "record_slug_redirect", AsyncMock()) as record:
+        await service.publish_story(db, story, lock_version=3)
+
+    record.assert_awaited_once_with(db, "story", old_slug, "new-address")
+    assert story.slug == "new-address"
+
+
+async def test_a_draft_story_never_had_a_public_address_to_redirect():
+    story = make_story(status="draft")
+
+    with patch.object(service, "record_slug_redirect", AsyncMock()) as record:
+        await service.publish_story(make_db(), story, lock_version=3)
+
+    record.assert_not_awaited()
 
 
 async def test_publish_refuses_out_of_date_lock_version():

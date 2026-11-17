@@ -26,20 +26,14 @@ from app.schemas.success_story import (
     StoryCreate,
     StoryUpdate,
 )
+from app.services.publishing import record_slug_redirect
+from app.services.rich_text import has_text
+
+STORY_REDIRECTS = "story"  # SlugRedirect.entity_type for renamed stories
 
 
 def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def has_text(node: Any) -> bool:
-    """True if this Tiptap document (or any node inside it) holds non-blank text."""
-    if isinstance(node, list):
-        return any(has_text(child) for child in node)
-    if not isinstance(node, dict):
-        return False
-    text = node.get("text")
-    return (isinstance(text, str) and text.strip() != "") or has_text(node.get("content"))
 
 
 def draft_values(story: SuccessStory) -> dict[str, Any]:
@@ -198,8 +192,13 @@ async def publish_story(db: AsyncSession, story: SuccessStory, lock_version: int
     # The image or treatment may have been deleted since the edit was saved
     await _check_references(db, values)
     await _check_slug_free(db, values["slug"], story.id)
+    old_slug = story.slug
+    was_live = story.status == "published"
     for field, value in values.items():
         setattr(story, field, value)
+    if was_live:
+        # The old address may be shared or indexed: send its visitors to the new one (spec §9.2)
+        await record_slug_redirect(db, STORY_REDIRECTS, old_slug, story.slug)
 
     now = utc_now()
     story.pending_changes = None

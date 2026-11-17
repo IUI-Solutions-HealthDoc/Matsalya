@@ -1,43 +1,37 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowRight, ChevronRight, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { buttonVariants } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { StoryVideo } from "@/components/stories/story-video";
-import type { StoryDetail } from "@/components/stories/types";
-import { serverFetch } from "@/lib/api";
+import { getStory } from "@/lib/stories";
 
 interface StoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-async function getStory(slug: string): Promise<StoryDetail> {
-  return serverFetch<StoryDetail>(`/stories/${slug}`, ["stories"]);
-}
-
 export async function generateMetadata({ params }: StoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  try {
-    const story = await getStory(slug);
-    return {
-      title: `${story.title} | Matsalya IVF Hospital`,
-      description: `${story.patient_names || "A family"} share their journey to parenthood.`,
-    };
-  } catch {
-    return { title: "Story Not Found | Matsalya IVF Hospital" };
-  }
+  const found = await getStory(slug).catch(() => null);
+  if (!found || !("story" in found)) return { title: "Story Not Found | Matsalya IVF Hospital" };
+  const { story } = found;
+  return {
+    title: `${story.title} | Matsalya IVF Hospital`,
+    description: `${story.patient_names || "A family"} share their journey to parenthood.`,
+  };
 }
 
 export default async function StoryPage({ params }: StoryPageProps) {
   const { slug } = await params;
-  let story: StoryDetail;
-  try {
-    story = await getStory(slug);
-  } catch {
-    notFound();
-  }
+  const found = await getStory(slug).catch(() => null);
+  // A deleted story sends its visitors to the stories list (spec §9.5), with a 307
+  if (found && "removed" in found) redirect("/success-stories");
+  if (!found) notFound();
+  const { story } = found;
+  // A renamed story's old address: show it at its new one
+  if (story.slug !== slug) redirect(`/success-stories/${story.slug}`);
 
   return (
     <article className="py-12 md:py-20 bg-gradient-to-b from-blush/40 via-white to-sky/20 min-h-screen">

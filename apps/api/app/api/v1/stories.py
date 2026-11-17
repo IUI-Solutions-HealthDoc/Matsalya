@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,7 +20,7 @@ from app.schemas.success_story import (
     StoryPublish,
     StoryUpdate,
 )
-from app.services import revalidation
+from app.services import publishing, revalidation
 from app.services import stories as story_service
 
 router = APIRouter()
@@ -35,6 +36,16 @@ PUBLIC = (
     # Publishing already requires consent; this keeps the rule even if a row slips past
     SuccessStory.consent_obtained.is_(True),
 )
+
+
+async def _was_removed(db: AsyncSession, slug: str) -> bool:
+    """True if a story that was once on the website had this address and has been deleted."""
+    stmt = select(SuccessStory.id).where(
+        SuccessStory.slug == slug,
+        SuccessStory.deleted_at.is_not(None),
+        SuccessStory.published_at.is_not(None),
+    )
+    return await db.scalar(stmt.limit(1)) is not None
 
 
 def _public_stories() -> Select[tuple[SuccessStory]]:
@@ -111,13 +122,24 @@ async def get_admin_story(story_id: uuid.UUID, db: DB):
     "/{slug}",
     response_model=DataEnvelope[StoryDetail],
     summary="Get a published success story (Public)",
-    description="One live story for its /success-stories/[slug] page. Drafts, deleted "
-    "stories and stories without consent return 404, the same as an unknown slug.",
+    description="One live story for its /success-stories/[slug] page. A renamed story's old "
+    "address answers 307 to the new one; a deleted story answers 410, so the website can send "
+    "visitors to the stories list. Drafts and stories without consent return 404.",
+    responses={307: {"description": "Renamed: see Location"}, 410: {"description": "Deleted"}},
 )
 async def get_story(slug: str, db: DB):
+    slug = slug.strip().lower()
     stmt = _public_stories().where(SuccessStory.slug == slug)
     story = (await db.execute(stmt)).scalar_one_or_none()
     if story is None:
+        new_slug = await publishing.get_slug_redirect(db, story_service.STORY_REDIRECTS, slug)
+        if new_slug and new_slug != slug:
+            return RedirectResponse(
+                url=f"/api/v1/stories/{new_slug}",
+                status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            )
+        if await _was_removed(db, slug):
+            raise HTTPException(status_code=status.HTTP_410_GONE, detail="Story removed")
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
     detail = StoryDetail.model_validate(story)
     treatment = story.treatment
