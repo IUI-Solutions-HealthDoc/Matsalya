@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.media import Media
@@ -14,6 +15,8 @@ from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
 from app.services import revalidation
 
 router = APIRouter()
+
+ADMIN = [Depends(require_admin)]
 
 
 async def get_or_create_settings(db: AsyncSession) -> SiteSettings:
@@ -61,12 +64,14 @@ async def get_site_settings(
 @router.put(
     "",
     response_model=DataEnvelope[SiteSettingsRead],
+    dependencies=ADMIN,
     summary="Update site settings (Admin)",
     description="Update clinic details, ART Act registration number, contact info, OPD timings, branding, and metadata.",
 )
 @router.patch(
     "",
     response_model=DataEnvelope[SiteSettingsRead],
+    dependencies=ADMIN,
     summary="Update site settings (Admin)",
     description="Update clinic details, ART Act registration number, contact info, OPD timings, branding, and metadata.",
 )

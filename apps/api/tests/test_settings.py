@@ -14,6 +14,14 @@ from app.models.media import Media
 from app.models.site_settings import DEFAULT_SETTINGS_ID, SiteSettings
 from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
 from app.services import revalidation
+from tests.helpers import log_in
+
+
+@pytest.fixture
+def as_admin():
+    log_in("admin")
+    yield
+    log_in(None)
 
 
 def make_test_settings(**kwargs) -> SiteSettings:
@@ -133,7 +141,7 @@ def test_get_settings_existing():
 # ------------------------------------------------------------------------------
 
 
-def test_update_settings_success():
+def test_update_settings_success(as_admin):
     mock_db = AsyncMock()
     existing = make_test_settings()
 
@@ -169,7 +177,7 @@ def test_update_settings_success():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_update_settings_with_invalid_logo_media():
+def test_update_settings_with_invalid_logo_media(as_admin):
     mock_db = AsyncMock()
     existing = make_test_settings()
 
@@ -193,7 +201,7 @@ def test_update_settings_with_invalid_logo_media():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_update_settings_with_valid_media():
+def test_update_settings_with_valid_media(as_admin):
     mock_db = AsyncMock()
     existing = make_test_settings()
 
@@ -251,7 +259,7 @@ def test_site_settings_model_indexes():
     assert "favicon_media_id" in indexed_col_names
 
 
-def test_update_settings_schedules_revalidation(monkeypatch):
+def test_update_settings_schedules_revalidation(as_admin, monkeypatch):
     tags_scheduled = []
 
     def fake_schedule(bt, tags):
@@ -277,5 +285,43 @@ def test_update_settings_schedules_revalidation(monkeypatch):
         assert res.status_code == 200
         assert "settings" in tags_scheduled
         assert "home" in tags_scheduled
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+ADMIN_SETTINGS_ROUTES = [
+    ("PUT", "/api/v1/settings"),
+    ("PATCH", "/api/v1/settings"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_SETTINGS_ROUTES)
+def test_admin_settings_routes_need_login(method, path):
+    log_in(None)
+    res = TestClient(app).request(method, path, json={})
+    assert res.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_SETTINGS_ROUTES)
+def test_admin_settings_routes_reject_non_admins(method, path):
+    log_in("editor")
+    res = TestClient(app).request(method, path, json={})
+    assert res.status_code == 403
+
+
+def test_public_get_settings_needs_no_login():
+    log_in(None)
+    mock_db = AsyncMock()
+    existing = make_test_settings()
+    mock_get_res = MagicMock()
+    mock_get_res.scalar_one_or_none.return_value = existing
+    mock_db.execute.return_value = mock_get_res
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/settings")
+        assert res.status_code == 200
+        assert res.json()["data"]["hospital_name"] == "Matsalya IVF Hospital"
     finally:
         app.dependency_overrides.pop(get_db, None)

@@ -10,6 +10,14 @@ from app.main import app
 from app.models.enquiry import Enquiry
 from app.models.rate_limit_bucket import RateLimitBucket
 from app.services.notifications import NotificationService, notification_service
+from tests.helpers import log_in
+
+
+@pytest.fixture
+def as_admin():
+    log_in("admin")
+    yield
+    log_in(None)
 
 
 # ------------------------------------------------------------------------------
@@ -330,7 +338,7 @@ async def test_visitor_auto_reply_confirmation():
 # ------------------------------------------------------------------------------
 
 
-def test_admin_list_enquiries():
+def test_admin_list_enquiries(as_admin):
     """Verify admin can list enquiries with pagination."""
     mock_db = AsyncMock()
     fake_enquiries = [make_test_enquiry(name="Patient A"), make_test_enquiry(name="Patient B")]
@@ -346,18 +354,37 @@ def test_admin_list_enquiries():
     mock_db.execute.side_effect = [count_mock, items_mock]
 
     app.dependency_overrides[get_db] = lambda: mock_db
-    client = TestClient(app)
+    try:
+        client = TestClient(app)
+        response = client.get("/api/v1/enquiries?page=1&page_size=10")
+        assert response.status_code == 200
+        payload = response.json()
+        assert len(payload["data"]) == 2
+        assert payload["meta"]["total"] == 2
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
-    response = client.get("/api/v1/enquiries?page=1&page_size=10")
-    app.dependency_overrides.clear()
 
-    assert response.status_code == 200
-    payload = response.json()
-    assert len(payload["data"]) == 2
-    assert payload["meta"]["total"] == 2
+def test_admin_get_enquiry_detail(as_admin):
+    """Verify admin can retrieve a single enquiry detail."""
+    enquiry = make_test_enquiry()
+    mock_db = AsyncMock()
+    mock_scalar = MagicMock()
+    mock_scalar.scalar_one_or_none.return_value = enquiry
+    mock_db.execute.return_value = mock_scalar
+
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        client = TestClient(app)
+        response = client.get(f"/api/v1/enquiries/{enquiry.id}")
+        assert response.status_code == 200
+        assert response.json()["data"]["id"] == str(enquiry.id)
+        assert response.json()["data"]["name"] == enquiry.name
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
-def test_admin_update_enquiry_status():
+def test_admin_update_enquiry_status(as_admin):
     """Verify admin can update enquiry status to 'contacted'."""
     enquiry = make_test_enquiry()
     mock_db = AsyncMock()
@@ -368,18 +395,21 @@ def test_admin_update_enquiry_status():
     mock_db.refresh = AsyncMock()
 
     app.dependency_overrides[get_db] = lambda: mock_db
-    client = TestClient(app)
+    try:
+        client = TestClient(app)
+        patch_payload = {
+            "status": "contacted",
+            "notes": "Called patient; scheduled for Saturday 11am.",
+        }
+        response = client.patch(f"/api/v1/enquiries/{enquiry.id}", json=patch_payload)
+        assert response.status_code == 200
+        assert enquiry.status == "contacted"
+        assert enquiry.notes == "Called patient; scheduled for Saturday 11am."
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
-    patch_payload = {"status": "contacted", "notes": "Called patient; scheduled for Saturday 11am."}
-    response = client.patch(f"/api/v1/enquiries/{enquiry.id}", json=patch_payload)
-    app.dependency_overrides.clear()
 
-    assert response.status_code == 200
-    assert enquiry.status == "contacted"
-    assert enquiry.notes == "Called patient; scheduled for Saturday 11am."
-
-
-def test_admin_anonymize_enquiry():
+def test_admin_anonymize_enquiry(as_admin):
     """Verify patient data anonymization purges personal details and sets anonymized_at."""
     enquiry = make_test_enquiry(name="Meera Joshi", phone="+91 99999 88888")
     mock_db = AsyncMock()
@@ -390,16 +420,40 @@ def test_admin_anonymize_enquiry():
     mock_db.refresh = AsyncMock()
 
     app.dependency_overrides[get_db] = lambda: mock_db
-    client = TestClient(app)
+    try:
+        client = TestClient(app)
+        response = client.post(f"/api/v1/enquiries/{enquiry.id}/anonymize")
+        assert response.status_code == 200
+        assert enquiry.name == "[Redacted]"
+        assert enquiry.phone == "[Redacted]"
+        assert enquiry.message is None
+        assert enquiry.anonymized_at is not None
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
-    response = client.post(f"/api/v1/enquiries/{enquiry.id}/anonymize")
-    app.dependency_overrides.clear()
 
-    assert response.status_code == 200
-    assert enquiry.name == "[Redacted]"
-    assert enquiry.phone == "[Redacted]"
-    assert enquiry.message is None
-    assert enquiry.anonymized_at is not None
+ADMIN_ENQUIRIES_ROUTES = [
+    ("GET", "/api/v1/enquiries"),
+    ("GET", "/api/v1/enquiries/{id}"),
+    ("PATCH", "/api/v1/enquiries/{id}"),
+    ("POST", "/api/v1/enquiries/{id}/anonymize"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ENQUIRIES_ROUTES)
+def test_admin_enquiries_routes_need_login(method, path):
+    log_in(None)
+    url = path.replace("{id}", str(uuid.uuid4()))
+    res = TestClient(app).request(method, url, json={})
+    assert res.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ENQUIRIES_ROUTES)
+def test_admin_enquiries_routes_reject_non_admins(method, path):
+    log_in("editor")
+    url = path.replace("{id}", str(uuid.uuid4()))
+    res = TestClient(app).request(method, url, json={})
+    assert res.status_code == 403
 
 
 # ------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { authFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import type { MediaItem } from "@/components/media/media-types";
 import type { BlogPostItem } from "./types";
@@ -83,7 +84,7 @@ export function useBlogEditorForm({
       const method = isEditing ? "PATCH" : "POST";
       if (isEditing) payload.lock_version = post!.lock_version;
 
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
