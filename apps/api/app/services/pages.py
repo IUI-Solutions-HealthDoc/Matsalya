@@ -5,6 +5,8 @@ website's code, so the admin edits and publishes them but never creates, deletes
 renames one. A draft page is edited in place. A published page keeps its live values while
 edits wait in pending_changes; publishing merges them.
 
+The About and Facility galleries are saved and published the same way (app/services/page_gallery.py).
+
 Publishing a legal page saves a numbered PageVersion snapshot: enquiry consent records the
 privacy policy version the visitor agreed to, so every version's exact text is kept.
 """
@@ -22,10 +24,12 @@ from app.models.page_version import PageVersion
 from app.schemas.page import (
     CONTENT_FIELDS,
     LEGAL_FIELDS,
+    GalleryItemAdmin,
     PageAdmin,
     PageAdminListItem,
     PageUpdate,
 )
+from app.services import page_gallery
 from app.services.rich_text import has_text
 
 
@@ -34,7 +38,7 @@ def draft_values(page: Page) -> dict[str, Any]:
     values = {field: getattr(page, field) for field in CONTENT_FIELDS}
     if page.pending_changes:
         pending = PageUpdate.model_validate({"lock_version": 0, **page.pending_changes})
-        values.update(pending.model_dump(exclude_unset=True, exclude={"lock_version"}))
+        values.update(pending.model_dump(exclude_unset=True, exclude={"lock_version", "gallery"}))
     return values
 
 
@@ -51,7 +55,8 @@ def to_list_item(page: Page) -> PageAdminListItem:
     )
 
 
-def to_admin(page: Page) -> PageAdmin:
+def to_admin(page: Page, gallery: list[GalleryItemAdmin] | None = None) -> PageAdmin:
+    """gallery: the draft gallery (page_gallery.draft_gallery), for About and Facility."""
     values = draft_values(page)
     return PageAdmin(
         **to_list_item(page).model_dump(),
@@ -62,6 +67,7 @@ def to_admin(page: Page) -> PageAdmin:
         legal_reviewed_at=page.legal_reviewed_at,
         published_at=page.published_at,
         lock_version=page.lock_version,
+        gallery=gallery or [],
     )
 
 
@@ -92,6 +98,10 @@ async def update_page(db: AsyncSession, page: Page, page_in: PageUpdate) -> None
     legal = {k: v for k, v in changes.items() if k in LEGAL_FIELDS}
     if legal and not page.is_legal:
         raise _unprocessable("Legal review details are only for the Privacy Policy and Terms")
+    gallery = page_in.gallery if "gallery" in page_in.model_fields_set else None
+    if gallery is not None:
+        await page_gallery.check_entries(db, page, gallery)
+        content["gallery"] = gallery
 
     if page.status == "published" and content:
         # The live page stays as it is until the admin publishes these edits
@@ -99,7 +109,10 @@ async def update_page(db: AsyncSession, page: Page, page_in: PageUpdate) -> None
         page.pending_changes = {**(page.pending_changes or {}), **json_content}
     else:
         for field, value in content.items():
-            setattr(page, field, value)
+            if field != "gallery":
+                setattr(page, field, value)
+        if gallery is not None:
+            await page_gallery.replace_rows(db, page, gallery)
     for field, value in legal.items():
         setattr(page, field, value)
 
@@ -135,6 +148,9 @@ async def publish_page(db: AsyncSession, page: Page, lock_version: int) -> None:
 
     for field, value in values.items():
         setattr(page, field, value)
+    gallery = page_gallery.pending_entries(page)
+    if gallery is not None:
+        await page_gallery.replace_rows(db, page, gallery)
     if page.is_legal:
         await _snapshot_legal_version(db, page)
 

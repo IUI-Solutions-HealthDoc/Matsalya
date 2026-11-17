@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { pageKind } from "./page-form";
 import { PageFields } from "./page-fields";
+import { PageGalleryCard } from "./page-gallery-card";
 import { PageLegalCard } from "./page-legal-card";
 import { PagePublishCard } from "./page-publish-card";
 import { usePageEditor } from "./use-page-editor";
@@ -49,7 +51,16 @@ export function PageEditor({ pageId }: { pageId: string }) {
       ) : (
         page && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <PageFields values={values} errors={errors} setField={setField} />
+            <div className="min-w-0 space-y-6">
+              <PageFields values={values} errors={errors} setField={setField} />
+              {pageKind(page).hasGallery && (
+                <PageGalleryCard
+                  photos={values.gallery}
+                  isLive={isLive}
+                  onChange={(gallery) => setField("gallery", gallery)}
+                />
+              )}
+            </div>
             <div className="space-y-6 lg:sticky lg:top-6">
               <PagePublishCard
                 page={page}

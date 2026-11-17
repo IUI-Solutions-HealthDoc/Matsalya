@@ -1630,6 +1630,20 @@ export interface components {
             treatment_ids?: string[] | null;
         };
         /**
+         * GalleryEntry
+         * @description One photo in a saved gallery: a library image and its caption. The list order is the
+         *     display order.
+         */
+        GalleryEntry: {
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Caption */
+            caption?: string | null;
+        };
+        /**
          * GalleryImage
          * @description One gallery photo. Public subset of Media: never exposes storage keys or uploader ids.
          */
@@ -1642,6 +1656,15 @@ export interface components {
             width?: number | null;
             /** Height */
             height?: number | null;
+            /** Caption */
+            caption?: string | null;
+        };
+        /**
+         * GalleryItemAdmin
+         * @description One gallery photo in the admin editor, with its image.
+         */
+        GalleryItemAdmin: {
+            media: components["schemas"]["MediaRead"];
             /** Caption */
             caption?: string | null;
         };
@@ -1821,6 +1844,8 @@ export interface components {
             published_at?: string | null;
             /** Lock Version */
             lock_version: number;
+            /** Gallery */
+            gallery?: components["schemas"]["GalleryItemAdmin"][];
         };
         /**
          * PageAdminListItem
@@ -1916,6 +1941,8 @@ export interface components {
             legal_reviewed_by?: string | null;
             /** Legal Reviewed At */
             legal_reviewed_at?: string | null;
+            /** Gallery */
+            gallery?: components["schemas"]["GalleryEntry"][] | null;
         };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {

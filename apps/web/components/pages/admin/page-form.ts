@@ -1,5 +1,15 @@
+import type { MediaItem } from "@/components/media/media-types";
 import { hasText } from "@/lib/rich-text";
 import type { PageAdmin } from "./types";
+
+// Same as the API's GALLERY_PAGES: the public pages that show a photo gallery
+export const GALLERY_PAGES = ["about", "facility"];
+export const MAX_GALLERY_PHOTOS = 50;
+
+export interface GalleryPhoto {
+  media: MediaItem;
+  caption: string;
+}
 
 // Form fields are kept the way inputs give them to us (strings)
 export interface PageFormValues {
@@ -9,6 +19,7 @@ export interface PageFormValues {
   metaDescription: string;
   reviewedBy: string; // legal pages only
   reviewedOn: string; // yyyy-mm-dd or "", legal pages only
+  gallery: GalleryPhoto[]; // About and Facility only, in display order
 }
 export type PageFormErrors = Partial<Record<keyof PageFormValues, string>>;
 
@@ -20,6 +31,10 @@ export function initialValues(page: PageAdmin | null): PageFormValues {
     metaDescription: page?.meta_description ?? "",
     reviewedBy: page?.legal_reviewed_by ?? "",
     reviewedOn: page?.legal_reviewed_at?.slice(0, 10) ?? "",
+    gallery: (page?.gallery ?? []).map((photo) => ({
+      media: photo.media as MediaItem,
+      caption: photo.caption ?? "",
+    })),
   };
 }
 
@@ -43,19 +58,30 @@ export function validateForPublish(v: PageFormValues): PageFormErrors {
   return errors;
 }
 
-/** The fields as the API expects them. Legal review fields are sent only for legal pages. */
-export function toBody(v: PageFormValues, isLegal: boolean) {
-  const body = {
+/** What the page allows besides its text: legal review details, or a gallery. */
+export interface PageKind {
+  isLegal: boolean;
+  hasGallery: boolean;
+}
+
+export function pageKind(page: PageAdmin | null): PageKind {
+  return { isLegal: page?.is_legal ?? false, hasGallery: GALLERY_PAGES.includes(page?.slug ?? "") };
+}
+
+/** The fields as the API expects them. Legal review and gallery fields only where allowed. */
+export function toBody(v: PageFormValues, { isLegal, hasGallery }: PageKind) {
+  return {
     title: v.title.trim(),
     body: (v.body as Record<string, unknown> | null) ?? null,
     meta_title: v.metaTitle.trim() || null,
     meta_description: v.metaDescription.trim() || null,
-  };
-  if (!isLegal) return body;
-  return {
-    ...body,
-    legal_reviewed_by: v.reviewedBy.trim() || null,
-    legal_reviewed_at: v.reviewedOn ? `${v.reviewedOn}T00:00:00Z` : null,
+    ...(isLegal && {
+      legal_reviewed_by: v.reviewedBy.trim() || null,
+      legal_reviewed_at: v.reviewedOn ? `${v.reviewedOn}T00:00:00Z` : null,
+    }),
+    ...(hasGallery && {
+      gallery: v.gallery.map((photo) => ({ media_id: photo.media.id, caption: photo.caption.trim() || null })),
+    }),
   };
 }
 export type PageBody = ReturnType<typeof toBody>;

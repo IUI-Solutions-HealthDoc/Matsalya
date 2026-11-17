@@ -7,6 +7,7 @@ import { apiErrorMessage } from "@/lib/api-error";
 import {
   changedFields,
   initialValues,
+  pageKind,
   toBody,
   validate,
   validateForPublish,
@@ -43,8 +44,8 @@ export function usePageEditor(pageId: string) {
       .finally(() => setLoading(false));
   }, [pageId, apply]);
 
-  const isLegal = page?.is_legal ?? false;
-  const changes = changedFields(toBody(values, isLegal), toBody(saved, isLegal));
+  const kind = pageKind(page);
+  const changes = changedFields(toBody(values, kind), toBody(saved, kind));
   const dirty = Object.keys(changes).length > 0;
 
   // Warn before closing the tab with unsaved changes

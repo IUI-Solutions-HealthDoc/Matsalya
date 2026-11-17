@@ -67,10 +67,13 @@ def make_legal_page(**overrides) -> Page:
 
 
 def make_db(has_snapshot: bool = False) -> AsyncMock:
-    """A fake session. db.scalar answers the 'does this version have a snapshot?' lookup."""
+    """A fake session. db.scalar answers the 'does this version have a snapshot?' lookup;
+    db.execute answers the gallery lookups with an empty gallery."""
     db = AsyncMock()
     db.add = MagicMock()
     db.scalar.return_value = uuid.uuid4() if has_snapshot else None
+    db.execute.return_value = MagicMock()
+    db.execute.return_value.scalars.return_value.all.return_value = []
     return db
 
 
