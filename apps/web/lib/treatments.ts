@@ -16,12 +16,16 @@ export const getTreatments = cache(async (): Promise<TreatmentListItem[]> => {
   return data.data;
 });
 
-/** Returns null for unknown, draft or deleted treatments (API 404); throws on other errors. */
-export const getTreatment = cache(async (slug: string): Promise<TreatmentDetail | null> => {
+/**
+ * Returns null for unknown or draft treatments (404) and "removed" for deleted ones (410); throws
+ * on other errors. An old address follows the API's redirect, so the treatment's slug may differ.
+ */
+export const getTreatment = cache(async (slug: string): Promise<TreatmentDetail | "removed" | null> => {
   const { data, response } = await client.GET("/api/v1/treatments/{slug}", {
     params: { path: { slug } },
     ...cachedFor([`treatment:${slug}`]),
   });
+  if (response.status === 410) return "removed";
   if (response.status === 404) return null;
   if (!data) throw new Error(`Could not load treatment "${slug}" (HTTP ${response.status})`);
   return data.data;

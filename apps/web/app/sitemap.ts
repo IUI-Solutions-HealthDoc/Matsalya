@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { getTreatments } from "@/lib/treatments";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://www.matsalya.com";
+const baseUrl = "https://www.matsalya.com";
 
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
     "",
     "/treatments",
@@ -18,11 +19,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/terms",
   ];
 
-  return staticRoutes.map((route) => ({
-    url: `${baseUrl}${route}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly" as const,
-    priority: route === "" ? 1.0 : 0.8,
-  }));
-}
+  // Published treatments; if the API is down, the sitemap still lists the pages above
+  const treatments = await getTreatments().catch(() => []);
 
+  return [
+    ...staticRoutes.map((route) => ({
+      url: `${baseUrl}${route}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: route === "" ? 1.0 : 0.8,
+    })),
+    ...treatments.map((t) => ({
+      url: `${baseUrl}/treatments/${t.slug}`,
+      lastModified: t.updated_at,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
+  ];
+}

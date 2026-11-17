@@ -17,6 +17,7 @@ from app.main import app
 from app.models.media import Media
 from app.models.treatment import Treatment
 from app.schemas.treatment import TreatmentDetail, TreatmentListItem
+from app.services import publishing
 from tests.helpers import has_condition
 
 PRIVATE_FIELDS = {"pending_changes", "lock_version", "deleted_at", "status"}
@@ -75,6 +76,12 @@ def test_detail_contains_all_expected_fields():
         "updated_at",
     }
     assert data["title"] == "IVF"  # the live title, not the draft in pending_changes
+
+
+def test_list_item_has_last_update_for_the_sitemap():
+    data = TreatmentListItem.model_validate(make_row()).model_dump()
+
+    assert data["updated_at"] == datetime(2026, 1, 2, tzinfo=UTC)
 
 
 def test_private_fields_never_in_output():
@@ -145,6 +152,7 @@ def mock_db():
     result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
     result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None  # detail
     db.execute.return_value = result
+    db.scalar.return_value = None  # no removed treatment with the slug
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()  # runs even if the test fails
@@ -238,7 +246,7 @@ DETAIL_URL = "/api/v1/treatments/ivf"
 @pytest.fixture
 def sent_detail_query(mock_db):
     TestClient(app).get(DETAIL_URL)
-    return mock_db.execute.call_args.args[0]
+    return mock_db.execute.call_args_list[0].args[0]  # the first lookup: the live treatment
 
 
 def test_detail_excludes_drafts(sent_detail_query):
@@ -279,11 +287,71 @@ def test_detail_never_exposes_private_fields(mock_db):
 
 
 def test_detail_unknown_slug_is_404(mock_db):
-    # Drafts and deleted rows are filtered out by the query, so they reach this same path
+    # Drafts are filtered out by the query and have no redirect, so they reach this same path
     response = TestClient(app).get("/api/v1/treatments/does-not-exist")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Treatment not found"}
+
+
+# Old and removed addresses
+# ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def redirects(monkeypatch):
+    """The stored redirects, old slug -> new slug. Tests add their own."""
+    stored = {}
+
+    async def get_slug_redirect(db, entity_type, old_slug):
+        return stored.get(old_slug) if entity_type == "treatment" else None
+
+    monkeypatch.setattr(publishing, "get_slug_redirect", get_slug_redirect)
+    return stored
+
+
+def get_once(slug):
+    return TestClient(app).get(f"/api/v1/treatments/{slug}", follow_redirects=False)
+
+
+def test_live_treatment_wins_over_an_old_redirect(mock_db, redirects):
+    redirects["ivf"] = "ivf-care"  # 'ivf' was renamed, then a new treatment took the address
+    mock_db.rows = [make_treatment()]
+
+    response = get_once("ivf")
+
+    assert response.status_code == 200 and response.json()["data"]["slug"] == "ivf"
+
+
+def test_old_slug_redirects_permanently(mock_db, redirects):
+    redirects["test-tube-baby"] = "ivf"
+
+    response = get_once("test-tube-baby")
+
+    assert response.status_code == 308
+    assert response.headers["location"] == "/api/v1/treatments/ivf"
+
+
+def test_removed_treatment_is_410(mock_db, redirects):
+    mock_db.scalar.return_value = uuid.uuid4()  # a deleted treatment used this slug
+
+    response = get_once("ivf")
+    removed_query = mock_db.scalar.call_args.args[0]
+
+    assert response.status_code == 410
+    assert has_condition(removed_query, Treatment.slug == "ivf")
+    assert has_condition(removed_query, Treatment.deleted_at.is_not(None))
+    assert has_condition(removed_query, Treatment.status == "published")  # a deleted draft is 404
+
+
+def test_old_slug_of_a_later_removed_treatment_ends_at_410(mock_db, redirects):
+    redirects["test-tube-baby"] = "ivf"  # renamed to 'ivf', which was deleted later
+    mock_db.scalar.return_value = uuid.uuid4()
+
+    response = TestClient(app).get("/api/v1/treatments/test-tube-baby")  # follows the redirect
+
+    assert [r.status_code for r in response.history] == [308]
+    assert response.status_code == 410
 
 
 # ------------------------------------------------------------------------------

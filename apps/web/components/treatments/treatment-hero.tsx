@@ -8,6 +8,8 @@ import { treatmentCrumbs } from "./treatment-json-ld";
 
 export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
   const image = treatment.featured_media;
+  const hasSteps = (treatment.process_steps?.length ?? 0) > 0;
+
   return (
     <Section tone="blush-fade">
       <Breadcrumb crumbs={treatmentCrumbs(treatment)} />
@@ -23,16 +25,26 @@ export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
               {treatment.short_description}
             </p>
           )}
-          <Link href="/contact" className={buttonVariants({ className: "mt-8" })}>
-            Book Your Consultation
-          </Link>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/contact" className={buttonVariants()}>
+              Book Your Consultation
+            </Link>
+            {hasSteps && (
+              <a href="#steps" className={buttonVariants({ variant: "outline", className: "rounded-full border-rose text-rose" })}>
+                See the steps ↓
+              </a>
+            )}
+          </div>
         </div>
-        <TreatmentImage
-          image={image}
-          alt={image?.alt_text ?? treatment.title}
-          priority
-          className="aspect-[3/2] w-full rounded-3xl border border-line"
-        />
+        {/* A soft pink shape sits just behind the image */}
+        <div className="relative before:absolute before:inset-0 before:translate-x-3 before:translate-y-3 before:rounded-3xl before:bg-blush-2">
+          <TreatmentImage
+            image={image}
+            alt={image?.alt_text ?? treatment.title}
+            priority
+            className="relative aspect-[3/2] w-full rounded-3xl border border-line"
+          />
+        </div>
       </div>
     </Section>
   );
