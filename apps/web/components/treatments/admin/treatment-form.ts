@@ -1,5 +1,6 @@
 import type { components } from "@packages/api-client";
 import type { MediaItem } from "@/components/media/media-types";
+import { hasText } from "@/components/stories/admin/story-form";
 
 /** A row in /admin/treatments, and one treatment in the editor. Values include unpublished edits. */
 export type TreatmentAdminListItem = components["schemas"]["TreatmentAdminListItem"];
@@ -44,6 +45,17 @@ export function validate(v: TreatmentFormValues): TreatmentFormErrors {
   if (v.steps.some((s) => !s.title.trim() || !s.description.trim())) errors.steps = "Each step needs a title and a description.";
   if (v.metaDescription.length > 500) errors.metaDescription = "Keep it under 500 characters.";
   return errors;
+}
+
+/** What's still needed before publishing. Same rules the API checks. */
+export function missingForPublish(v: TreatmentFormValues): string[] {
+  const checks: [string, unknown][] = [
+    ["a title", v.title.trim()],
+    ["a short description", v.shortDescription.trim()],
+    ["the overview text", hasText(v.body)],
+    ["at least one process step", v.steps.length],
+  ];
+  return checks.filter(([, ok]) => !ok).map(([name]) => name);
 }
 
 /** The fields as the API expects them. */

@@ -157,3 +157,22 @@ class TreatmentUpdate(BaseModel):
         if v is None:
             raise ValueError("cannot be null")
         return v
+
+
+class TreatmentPublish(BaseModel):
+    """lock_version must match, so a publish never goes out over someone else's newer save."""
+
+    lock_version: int
+
+
+class TreatmentReorder(BaseModel):
+    """Every live treatment, in the new hub order."""
+
+    ids: Annotated[list[uuid.UUID], Field(min_length=1, max_length=100)]
+
+    @field_validator("ids")
+    @classmethod
+    def no_repeats(cls, v):
+        if len(set(v)) != len(v):
+            raise ValueError("ids must not repeat")
+        return v

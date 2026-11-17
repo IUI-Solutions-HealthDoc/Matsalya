@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -16,8 +16,11 @@ from app.schemas.treatment import (
     TreatmentCreate,
     TreatmentDetail,
     TreatmentListItem,
+    TreatmentPublish,
+    TreatmentReorder,
     TreatmentUpdate,
 )
+from app.services import revalidation
 from app.services import treatments as treatment_service
 
 router = APIRouter()
@@ -99,6 +102,59 @@ async def update_treatment(treatment_id: uuid.UUID, treatment_in: TreatmentUpdat
     treatment = await treatment_service.get_treatment(db, treatment_id)
     await treatment_service.update_treatment(db, treatment, treatment_in)
     return {"data": await treatment_service.to_admin(db, treatment)}
+
+
+@router.post(
+    "/reorder",
+    response_model=DataEnvelope[list[TreatmentAdminListItem]],
+    dependencies=ADMIN,
+    summary="Reorder all treatments for the hub (Admin)",
+    description="Send every live treatment in the new order. Their order becomes 0, 1, 2, ...",
+)
+async def reorder_treatments(body: TreatmentReorder, db: DB, background_tasks: BackgroundTasks):
+    treatments = (await db.execute(select(Treatment).where(treatment_service.LIVE))).scalars().all()
+    by_id = {t.id: t for t in treatments}
+    if set(body.ids) != set(by_id):  # a missing treatment would end up sharing a position
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Send every treatment, in the new order",
+        )
+    ordered = [by_id[treatment_id] for treatment_id in body.ids]
+    for position, treatment in enumerate(ordered):
+        treatment.order = position
+    await db.commit()
+    if any(t.status == "published" for t in ordered):
+        revalidation.schedule(background_tasks, ["treatments", "home"])  # the hub and homepage
+    return {"data": [treatment_service.to_list_item(t) for t in ordered]}
+
+
+@router.post(
+    "/{treatment_id}/publish",
+    response_model=DataEnvelope[TreatmentAdmin],
+    dependencies=ADMIN,
+    summary="Publish a treatment and any unpublished edits (Admin)",
+    description="Refused (422) until the title, short description, overview and at least one "
+    "process step are filled in. A changed address keeps the old link working as a redirect.",
+)
+async def publish_treatment(
+    treatment_id: uuid.UUID, body: TreatmentPublish, db: DB, background_tasks: BackgroundTasks
+):
+    treatment = await treatment_service.get_treatment(db, treatment_id)
+    old_slug = await treatment_service.publish_treatment(db, treatment, body.lock_version)
+    revalidation.schedule(background_tasks, revalidation.treatment_tags(treatment.slug, old_slug))
+    return {"data": await treatment_service.to_admin(db, treatment)}
+
+
+@router.delete(
+    "/{treatment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=ADMIN,
+    summary="Soft-delete a treatment (Admin)",
+)
+async def delete_treatment(treatment_id: uuid.UUID, db: DB, background_tasks: BackgroundTasks):
+    treatment = await treatment_service.get_treatment(db, treatment_id)
+    if await treatment_service.delete_treatment(db, treatment):
+        revalidation.schedule(background_tasks, revalidation.treatment_tags(treatment.slug))
 
 
 @router.get(

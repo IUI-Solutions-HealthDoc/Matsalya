@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.base import utc_now
 from app.models.media import Media
 from app.models.treatment import Treatment
 from app.schemas.media import MediaRead
@@ -22,6 +23,8 @@ from app.schemas.treatment import (
     TreatmentCreate,
     TreatmentUpdate,
 )
+from app.services import publishing
+from app.services.rich_text import has_text
 from app.services.stories import slugify
 
 LIVE = Treatment.deleted_at.is_(None)
@@ -146,3 +149,57 @@ async def update_treatment(
     treatment.lock_version += 1
     await _commit(db)
     await db.refresh(treatment)
+
+
+def missing_for_publish(values: dict[str, Any]) -> list[str]:
+    """What the clinical team still has to fill in before a treatment can go live."""
+    checks = {
+        "a title": values["title"],
+        "a short description": (values["short_description"] or "").strip(),
+        "the overview text": has_text(values["body"]),
+        "at least one process step": values["process_steps"],
+    }
+    return [name for name, ok in checks.items() if not ok]
+
+
+async def publish_treatment(
+    db: AsyncSession, treatment: Treatment, lock_version: int
+) -> str | None:
+    """Makes the treatment (and any pending edits) live. Returns the old slug if it changed."""
+    if lock_version != treatment.lock_version:
+        raise _conflict("This treatment was changed in another window. Reload it and try again.")
+    values = draft_values(treatment)
+    if missing := missing_for_publish(values):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Add " + ", ".join(missing) + " before publishing.",
+        )
+    # The image may have been deleted, or another treatment taken the address, since the edit
+    await _check_media(db, values["featured_media_id"])
+    await _check_slug_free(db, values["slug"], treatment.id)
+
+    old_slug = treatment.slug if treatment.status == "published" else None
+    for field, value in values.items():
+        setattr(treatment, field, value)
+    if old_slug and old_slug != treatment.slug:
+        # The old web link keeps working: it will redirect to the new one
+        await publishing.record_slug_redirect(db, "treatment", old_slug, treatment.slug)
+    else:
+        old_slug = None
+    treatment.pending_changes = None
+    treatment.status = "published"
+    treatment.published_at = treatment.published_at or utc_now()
+    treatment.lock_version += 1
+    await _commit(db)
+    await db.refresh(treatment)
+    return old_slug
+
+
+async def delete_treatment(db: AsyncSession, treatment: Treatment) -> bool:
+    """Soft-deletes the treatment. Returns True if it was on the public site."""
+    treatment.deleted_at = utc_now()
+    # Let go of the image, so the media library can delete it (the link is ON DELETE RESTRICT)
+    treatment.featured_media_id = None
+    treatment.pending_changes = None
+    await db.commit()
+    return treatment.status == "published"

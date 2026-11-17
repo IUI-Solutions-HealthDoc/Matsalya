@@ -1,36 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { TreatmentAdminTable } from "@/components/treatments/admin/treatment-admin-table";
-import type { TreatmentAdminListItem } from "@/components/treatments/admin/treatment-form";
+import { useTreatmentList } from "@/components/treatments/admin/use-treatment-list";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { client } from "@/lib/api";
-import { apiErrorMessage } from "@/lib/api-error";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 export default function AdminTreatmentsPage() {
-  const [treatments, setTreatments] = useState<TreatmentAdminListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data, error, response } = await client.GET("/api/v1/treatments/admin");
-      setLoadError(data ? null : apiErrorMessage(error, "Could not load treatments.", response));
-      setTreatments(data?.data ?? []);
-    } catch {
-      setLoadError("Could not reach the server. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const list = useTreatmentList();
+  const deletingLive = list.deleting?.status === "published";
 
   return (
     <div className="space-y-6">
@@ -38,7 +18,8 @@ export default function AdminTreatmentsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Treatments</h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            Treatment pages on the website. Edits to a live treatment stay a draft until you publish them.
+            Treatment pages on the website, in the order they appear. Edits to a live treatment stay a draft
+            until you publish them.
           </p>
         </div>
         <Link href="/admin/treatments/new" className={cn(buttonVariants(), "gap-1.5 self-start px-4 sm:self-auto")}>
@@ -47,18 +28,37 @@ export default function AdminTreatmentsPage() {
         </Link>
       </div>
 
-      {loadError && (
+      {list.loadError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
-          <span>{loadError}</span>
-          <Button variant="outline" size="sm" className="h-9" onClick={load}>
+          <span>{list.loadError}</span>
+          <Button variant="outline" size="sm" className="h-9" onClick={list.load}>
             Try again
           </Button>
         </div>
       )}
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <TreatmentAdminTable treatments={treatments} loading={loading} />
+        <TreatmentAdminTable
+          treatments={list.treatments}
+          loading={list.loading}
+          busy={list.busy}
+          onMove={list.move}
+          onDelete={list.setDeleting}
+        />
       </div>
+
+      <ConfirmDialog
+        isOpen={list.deleting !== null}
+        onClose={() => list.setDeleting(null)}
+        onConfirm={list.confirmDelete}
+        title="Delete this treatment?"
+        description={
+          deletingLive
+            ? `"${list.deleting?.title ?? ""}" will be removed from the website straight away.`
+            : `"${list.deleting?.title ?? ""}" will be deleted.`
+        }
+        isLoading={list.busy}
+      />
     </div>
   );
 }

@@ -407,7 +407,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Soft-delete a treatment (Admin) */
+        delete: operations["delete_treatment_api_v1_treatments__treatment_id__delete"];
         options?: never;
         head?: never;
         /**
@@ -415,6 +416,46 @@ export interface paths {
          * @description Edits to a live treatment are kept as a draft until it is published, so no public page changes. Returns 409 if lock_version is out of date.
          */
         patch: operations["update_treatment_api_v1_treatments__treatment_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/treatments/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder all treatments for the hub (Admin)
+         * @description Send every live treatment in the new order. Their order becomes 0, 1, 2, ...
+         */
+        post: operations["reorder_treatments_api_v1_treatments_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treatments/{treatment_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a treatment and any unpublished edits (Admin)
+         * @description Refused (422) until the title, short description, overview and at least one process step are filled in. A changed address keeps the old link working as a redirect.
+         */
+        post: operations["publish_treatment_api_v1_treatments__treatment_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/treatments/{slug}": {
@@ -2540,6 +2581,22 @@ export interface components {
             order: number;
         };
         /**
+         * TreatmentPublish
+         * @description lock_version must match, so a publish never goes out over someone else's newer save.
+         */
+        TreatmentPublish: {
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
+         * TreatmentReorder
+         * @description Every live treatment, in the new hub order.
+         */
+        TreatmentReorder: {
+            /** Ids */
+            ids: string[];
+        };
+        /**
          * TreatmentUpdate
          * @description Only the fields sent are changed. lock_version must match, or the save is refused.
          */
@@ -3491,6 +3548,39 @@ export interface operations {
             };
         };
     };
+    delete_treatment_api_v1_treatments__treatment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                treatment_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_treatment_api_v1_treatments__treatment_id__patch: {
         parameters: {
             query?: never;
@@ -3507,6 +3597,82 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TreatmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_TreatmentAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_treatments_api_v1_treatments_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreatmentReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_TreatmentAdminListItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_treatment_api_v1_treatments__treatment_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                treatment_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreatmentPublish"];
             };
         };
         responses: {

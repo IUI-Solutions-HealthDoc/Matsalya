@@ -16,7 +16,9 @@ import {
   type TreatmentFormValues,
 } from "./treatment-form";
 
-/** Loads one treatment (or starts a new one) and saves it. Mirrors the story editor. */
+const OFFLINE = "Could not reach the server. Please try again.";
+
+/** Loads one treatment (or starts a new one) and saves, publishes or deletes it. Mirrors the story editor. */
 export function useTreatmentEditor(treatmentId: string | null) {
   const router = useRouter();
   const { toast } = useToast();
@@ -27,7 +29,7 @@ export function useTreatmentEditor(treatmentId: string | null) {
   const [errors, setErrors] = useState<TreatmentFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(treatmentId !== null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<"saving" | "publishing" | "deleting" | null>(null);
 
   const apply = useCallback((t: TreatmentAdmin) => {
     setTreatment(t);
@@ -43,7 +45,7 @@ export function useTreatmentEditor(treatmentId: string | null) {
         if (data) apply(data.data);
         else setFormError(apiErrorMessage(error, "Could not load this treatment.", response));
       })
-      .catch(() => setFormError("Could not reach the server. Please try again."))
+      .catch(() => setFormError(OFFLINE))
       .finally(() => setLoading(false));
   }, [treatmentId, apply]);
 
@@ -67,35 +69,83 @@ export function useTreatmentEditor(treatmentId: string | null) {
     setErrors((prev) => ({ ...prev, [name]: undefined })); // clear that field's error while typing
   }
 
-  async function save() {
+  /** Saves the form. Returns the saved treatment, or null if it couldn't be saved. */
+  async function save(): Promise<TreatmentAdmin | null> {
     const found = validate(values);
     setErrors(found);
-    if (Object.keys(found).length > 0 || (treatment && !dirty)) return;
+    if (Object.keys(found).length > 0) return null;
+    if (treatment && !dirty) return treatment;
 
-    setSaving(true);
     setFormError(null);
     const body = toBody(values);
+    const { data, error, response } = treatment
+      ? await client.PATCH("/api/v1/treatments/{treatment_id}", {
+          params: { path: { treatment_id: treatment.id } },
+          body: { ...changedFields(body, saved), lock_version: treatment.lock_version },
+        })
+      : await client.POST("/api/v1/treatments", { body });
+    if (!data) {
+      setFormError(apiErrorMessage(error, "Could not save the treatment. Please try again.", response));
+      return null;
+    }
+    apply(data.data);
+    return data.data;
+  }
+
+  /** Runs one action, then (for a new treatment) opens its own address so a reload keeps editing it. */
+  async function run(kind: "saving" | "publishing", action: () => Promise<TreatmentAdmin | null>) {
+    const wasNew = !treatment;
+    setBusy(kind);
     try {
-      const { data, error, response } = treatment
-        ? await client.PATCH("/api/v1/treatments/{treatment_id}", {
-            params: { path: { treatment_id: treatment.id } },
-            body: { ...changedFields(body, saved), lock_version: treatment.lock_version },
-          })
-        : await client.POST("/api/v1/treatments", { body });
-      if (!data) {
-        setFormError(apiErrorMessage(error, "Could not save the treatment. Please try again.", response));
-        return;
-      }
-      apply(data.data);
-      toast({ title: "Treatment saved", variant: "success" });
-      // A new treatment gets its own address once saved, so a reload keeps editing it
-      if (!treatment) router.replace(`/admin/treatments/${data.data.id}`);
+      const current = await action();
+      if (current && wasNew) router.replace(`/admin/treatments/${current.id}`);
     } catch {
-      setFormError("Could not reach the server. Please try again.");
+      setFormError(OFFLINE);
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   }
 
-  return { treatment, values, errors, formError, loading, saving, dirty, setField, save };
+  const saveDraft = () =>
+    run("saving", async () => {
+      const current = await save();
+      if (current) toast({ title: "Treatment saved", variant: "success" });
+      return current;
+    });
+
+  /** Publishes the saved version. The card only allows this once every change is saved. */
+  const publish = () =>
+    run("publishing", async () => {
+      if (!treatment || dirty) return null;
+      setFormError(null);
+      const { data, error, response } = await client.POST("/api/v1/treatments/{treatment_id}/publish", {
+        params: { path: { treatment_id: treatment.id } },
+        body: { lock_version: treatment.lock_version },
+      });
+      if (!data) {
+        setFormError(apiErrorMessage(error, "Could not publish the treatment. Please try again.", response));
+        return null;
+      }
+      apply(data.data);
+      toast({ title: "Treatment published", description: "Changes are saved and appear on the website straight away.", variant: "success" });
+      return data.data;
+    });
+
+  async function remove() {
+    if (!treatment) return;
+    setBusy("deleting");
+    try {
+      const { response, error } = await client.DELETE("/api/v1/treatments/{treatment_id}", {
+        params: { path: { treatment_id: treatment.id } },
+      });
+      if (!response.ok) throw new Error(apiErrorMessage(error, "Please try again.", response));
+      toast({ title: "Treatment deleted", variant: "success" });
+      router.push("/admin/treatments");
+    } catch (e) {
+      toast({ title: "Could not delete", description: (e as Error).message, variant: "destructive" });
+      setBusy(null);
+    }
+  }
+
+  return { treatment, values, errors, formError, loading, busy, dirty, setField, saveDraft, publish, remove };
 }

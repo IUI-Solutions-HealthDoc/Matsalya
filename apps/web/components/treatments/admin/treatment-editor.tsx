@@ -1,16 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { MediaField } from "@/components/media/media-field";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TreatmentFields } from "./treatment-fields";
+import { missingForPublish } from "./treatment-form";
 import { TreatmentSaveCard } from "./treatment-save-card";
 import { useTreatmentEditor } from "./use-treatment-editor";
 
 /** Create or edit one treatment. treatmentId null = a new treatment. Same layout as the story editor. */
 export function TreatmentEditor({ treatmentId }: { treatmentId: string | null }) {
   const editor = useTreatmentEditor(treatmentId);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { treatment, values, errors, setField } = editor;
   const isLive = treatment?.status === "published";
 
@@ -48,7 +52,15 @@ export function TreatmentEditor({ treatmentId }: { treatmentId: string | null })
           <TreatmentFields values={values} errors={errors} isLive={isLive} setField={setField} />
 
           <div className="space-y-6 lg:sticky lg:top-6">
-            <TreatmentSaveCard treatment={treatment} dirty={editor.dirty} saving={editor.saving} onSave={editor.save} />
+            <TreatmentSaveCard
+              treatment={treatment}
+              dirty={editor.dirty}
+              missing={missingForPublish(values)}
+              busy={editor.busy}
+              onSave={editor.saveDraft}
+              onPublish={editor.publish}
+              onDelete={() => setConfirmingDelete(true)}
+            />
             <section className="rounded-xl border border-border bg-card p-4">
               <MediaField
                 label="Featured image"
@@ -67,6 +79,19 @@ export function TreatmentEditor({ treatmentId }: { treatmentId: string | null })
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        onConfirm={editor.remove}
+        title="Delete this treatment?"
+        description={
+          isLive
+            ? `"${treatment?.title ?? ""}" will be removed from the website straight away.`
+            : `"${treatment?.title ?? ""}" will be deleted.`
+        }
+        isLoading={editor.busy === "deleting"}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.core.database import get_db
 from app.main import app
 from app.models.treatment import Treatment
+from app.services import publishing, revalidation
 from tests.helpers import has_condition, log_in, record_refreshes
 
 URL = "/api/v1/treatments"
@@ -204,7 +205,15 @@ def test_unknown_or_deleted_treatment_is_404(mock_db, method, path):
 # 9–10. Login, and the public pages never show drafts or pending edits
 # ------------------------------------------------------------------------------
 
-ADMIN_ROUTES = [("get", "/admin"), ("get", "/admin/{id}"), ("post", ""), ("patch", "/{id}")]
+ADMIN_ROUTES = [
+    ("get", "/admin"),
+    ("get", "/admin/{id}"),
+    ("post", ""),
+    ("patch", "/{id}"),
+    ("post", "/reorder"),
+    ("post", "/{id}/publish"),
+    ("delete", "/{id}"),
+]
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
@@ -226,3 +235,143 @@ def test_public_pages_need_no_login_and_show_live_values(mock_db):
     detail = call("get", "/ivf").json()["data"]
 
     assert detail["title"] == "IVF"  # never the pending edit
+
+
+# ------------------------------------------------------------------------------
+# 5–6, 11. Publish: required content, merging edits, slug redirects
+# ------------------------------------------------------------------------------
+
+BODY = {
+    "type": "doc",
+    "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi"}]}],
+}
+
+
+@pytest.fixture
+def redirects(monkeypatch):
+    """Records the slug redirects publish asks for, instead of writing them."""
+    calls = []
+
+    async def record(db, entity_type, old_slug, new_slug):
+        calls.append((entity_type, old_slug, new_slug))
+
+    monkeypatch.setattr(publishing, "record_slug_redirect", record)
+    return calls
+
+
+def publish(treatment):
+    return call("post", f"/{treatment.id}/publish", {"lock_version": treatment.lock_version})
+
+
+@pytest.mark.parametrize(
+    ("missing", "message"),
+    [
+        ({"short_description": "  "}, "a short description"),
+        ({"body": {"type": "doc", "content": []}}, "the overview text"),
+        ({"process_steps": []}, "at least one process step"),
+    ],
+)
+def test_publish_refuses_until_required_content_is_there(mock_db, refreshed, missing, message):
+    treatment = mock_db.treatment = make_treatment(status="draft", **{"body": BODY, **missing})
+
+    response = publish(treatment)
+
+    assert response.status_code == 422 and message in response.json()["detail"]
+    assert treatment.status == "draft" and refreshed == []
+    mock_db.commit.assert_not_awaited()
+
+
+def test_publishing_a_draft_puts_it_live(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(status="draft", body=BODY, published_at=None)
+
+    response = publish(treatment)
+
+    assert response.status_code == 200
+    assert treatment.status == "published" and treatment.published_at is not None
+    assert treatment.lock_version == 4
+    assert redirects == []  # it was never public, so there's no old link to keep
+    assert refreshed == [revalidation.treatment_tags("ivf")]
+
+
+def test_publish_merges_unpublished_edits(mock_db, refreshed, redirects):
+    pending = {"title": "IVF Treatment", "process_steps": [STEP, STEP]}
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes=pending)
+
+    publish(treatment)
+
+    assert treatment.title == "IVF Treatment" and len(treatment.process_steps) == 2
+    assert treatment.pending_changes is None and redirects == []
+
+
+def test_publishing_a_new_address_keeps_the_old_link_working(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes={"slug": "ivf-care"})
+
+    publish(treatment)
+
+    assert treatment.slug == "ivf-care"
+    assert redirects == [("treatment", "ivf", "ivf-care")]
+    assert refreshed == [revalidation.treatment_tags("ivf-care", "ivf")]  # both old and new pages
+
+
+def test_publish_rechecks_the_address(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes={"slug": "icsi"})
+    mock_db.slug_owner = uuid.uuid4()  # another live treatment took it after the edit was saved
+
+    response = publish(treatment)
+
+    assert response.status_code == 409
+    assert treatment.slug == "ivf" and treatment.pending_changes == {"slug": "icsi"}
+    assert redirects == [] and refreshed == []
+    mock_db.commit.assert_not_awaited()
+
+
+def test_publish_with_a_stale_lock_version_is_409(mock_db):
+    treatment = mock_db.treatment = make_treatment(status="draft", body=BODY, lock_version=5)
+
+    response = call("post", f"/{treatment.id}/publish", {"lock_version": 4})
+
+    assert response.status_code == 409 and treatment.status == "draft"
+
+
+# ------------------------------------------------------------------------------
+# 7–8. Delete and reorder
+# ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("status", "was_live"), [("published", True), ("draft", False)])
+def test_delete_is_soft_and_releases_the_image(mock_db, refreshed, status, was_live):
+    treatment = mock_db.treatment = make_treatment(
+        status=status, featured_media_id=uuid.uuid4(), pending_changes={"title": "x"}
+    )
+
+    response = call("delete", f"/{treatment.id}")
+
+    assert response.status_code == 204 and treatment.deleted_at is not None
+    assert treatment.featured_media_id is None and treatment.pending_changes is None
+    mock_db.delete.assert_not_called()  # the row stays in the table
+    assert refreshed == ([revalidation.treatment_tags("ivf")] if was_live else [])
+
+
+def test_reorder_sets_the_hub_order(mock_db, refreshed):
+    a, b, c = mock_db.rows = [make_treatment(order=n) for n in (5, 6, 7)]
+
+    response = call("post", "/reorder", {"ids": [str(c.id), str(a.id), str(b.id)]})
+
+    assert response.status_code == 200
+    assert (c.order, a.order, b.order) == (0, 1, 2)
+    assert refreshed == [["treatments", "home"]]
+
+
+@pytest.mark.parametrize("ids", ["missing", "unknown", "repeated"])
+def test_reorder_needs_every_treatment_exactly_once(mock_db, ids):
+    a, b = mock_db.rows = [make_treatment(), make_treatment()]
+    sent = {
+        "missing": [a.id],
+        "unknown": [a.id, b.id, uuid.uuid4()],
+        "repeated": [a.id, a.id, b.id],
+    }
+
+    response = call("post", "/reorder", {"ids": [str(i) for i in sent[ids]]})
+
+    assert response.status_code == 422
+    mock_db.commit.assert_not_awaited()
