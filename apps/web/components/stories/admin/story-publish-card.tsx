@@ -3,6 +3,7 @@
 import { Lock, Trash2 } from "lucide-react";
 import { BlogStatusBadge } from "@/components/blog/blog-status-badge";
 import { Button } from "@/components/ui/button";
+import { NewTabLink } from "@/components/ui/new-tab-link";
 import type { StoryAdmin } from "./types";
 
 interface StoryPublishCardProps {
@@ -59,6 +60,21 @@ export function StoryPublishCard(props: StoryPublishCardProps) {
           <Button onClick={onPublish} disabled={busy !== null || !consentObtained}>
             {busy === "publishing" ? "Publishing..." : isLive ? "Publish changes" : "Publish"}
           </Button>
+          {story && (
+            <div className="col-span-2 flex flex-wrap justify-center gap-x-4 text-xs">
+              {/* Shows the saved version, so unsaved edits aren't in it */}
+              <NewTabLink href={`/success-stories/preview/${story.id}`}>Preview</NewTabLink>
+              {/* Hidden while edits are pending: a changed address isn't live until it's published */}
+              {isLive && !story.has_pending_changes && (
+                <NewTabLink href={`/success-stories/${story.slug}`}>View live page</NewTabLink>
+              )}
+            </div>
+          )}
+          {story && dirty && (
+            <p className="col-span-2 text-center text-[11px] text-muted-foreground">
+              Save first to see your latest edits in the preview.
+            </p>
+          )}
           <Button
             variant="ghost"
             onClick={onDelete}

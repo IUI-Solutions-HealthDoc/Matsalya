@@ -13,6 +13,7 @@ from sqlalchemy.schema import CreateIndex
 from app.core.database import get_db
 from app.main import app
 from app.models.media import Media
+from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 from app.schemas.success_story import StoryDetail
@@ -81,11 +82,22 @@ def make_media() -> Media:
 def mock_db():
     db = AsyncMock()
     db.rows = []
-    result = MagicMock()
-    result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
-    result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None  # detail
-    db.execute.return_value = result
-    db.scalar.side_effect = lambda stmt: len(db.rows)  # the list's total count
+    db.redirect_to = None  # the new slug of a renamed story (a SlugRedirect row)
+    db.removed_id = None  # the id of a deleted story that had this slug
+
+    def execute(stmt):
+        result = MagicMock()
+        result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
+        if stmt.column_descriptions[0]["entity"] is SlugRedirect:
+            row = SlugRedirect(new_slug=db.redirect_to) if db.redirect_to else None
+            result.scalar_one_or_none.return_value = row
+        else:
+            result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None
+        return result
+
+    db.execute.side_effect = execute
+    # The list's total count, or the "was this story deleted?" lookup
+    db.scalar.side_effect = lambda stmt: len(db.rows) if "count" in str(stmt) else db.removed_id
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()  # runs even if the test fails
@@ -93,7 +105,7 @@ def mock_db():
 
 def sent_query(mock_db, url):
     TestClient(app).get(url)
-    return mock_db.execute.call_args.args[0]
+    return mock_db.execute.call_args_list[0].args[0]  # the first query reads the stories
 
 
 def preloads(stmt, attribute: str) -> bool:
@@ -273,6 +285,40 @@ def test_detail_unknown_slug_is_404(mock_db):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Story not found"}
+
+
+def test_detail_renamed_story_redirects_to_its_new_address(mock_db):
+    mock_db.redirect_to = "priya-and-rahul-2026"
+
+    response = TestClient(app).get(DETAIL_URL, follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "/api/v1/stories/priya-and-rahul-2026"
+
+
+def test_detail_deleted_story_is_gone(mock_db):
+    # The website sends visitors of a removed story to the stories list
+    mock_db.removed_id = uuid.uuid4()
+
+    response = TestClient(app).get(DETAIL_URL)
+
+    assert response.status_code == 410
+
+
+def test_removed_lookup_only_counts_stories_that_were_live(mock_db):
+    mock_db.removed_id = uuid.uuid4()
+    TestClient(app).get(DETAIL_URL)
+
+    stmt = mock_db.scalar.call_args.args[0]
+    assert has_condition(stmt, SuccessStory.slug == "priya-and-rahul")
+    assert has_condition(stmt, SuccessStory.deleted_at.is_not(None))
+    assert has_condition(stmt, SuccessStory.published_at.is_not(None))  # drafts never had a page
+
+
+def test_detail_slug_is_normalised(mock_db):
+    stmt = sent_query(mock_db, "/api/v1/stories/Priya-And-Rahul")
+
+    assert has_condition(stmt, SuccessStory.slug == "priya-and-rahul")
 
 
 # ------------------------------------------------------------------------------
