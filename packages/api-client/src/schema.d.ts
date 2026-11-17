@@ -467,7 +467,7 @@ export interface paths {
         };
         /**
          * Get a published treatment (Public)
-         * @description One live treatment for its /treatments/[slug] page. Drafts and deleted treatments return 404, the same as a slug that never existed.
+         * @description One live treatment for its /treatments/[slug] page. An old address redirects (308) to the current one, a removed treatment returns 410, and a draft or unknown slug 404.
          */
         get: operations["get_treatment_api_v1_treatments__slug__get"];
         put?: never;

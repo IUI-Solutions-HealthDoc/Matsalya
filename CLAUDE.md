@@ -28,6 +28,7 @@
 5. **Generated API Client:** Any PR that changes an endpoint or schema must run `npm run generate-client` and commit `packages/api-client`; CI fails on drift.
 6. **Public Cache Refresh:** After committing a public content change, call `revalidation.schedule()` (`app/services/revalidation.py`); only the API calls Next.js `/api/revalidate` with the secret (never the browser), and a failed refresh is logged, never raised.
 7. **Admin Routes:** Every admin route must use `require_admin` (`app/core/auth.py`), on the route or its router; public routes stay open.
+8. **Previews:** Draft previews are separate `force-dynamic`, `noindex` pages that read the admin API with the admin's cookie (ARCHITECTURE §9.4); public endpoints never return drafts, and the slugs `preview`/`admin` stay reserved.
 
 ## Frontend Architecture & Modularity (`apps/web`)
 

@@ -191,6 +191,31 @@ def test_edit_refuses_a_slug_taken_by_another_treatment(mock_db):
     assert response.status_code == 409 and treatment.slug == "ivf"
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("post", "", {"title": "Preview"}),  # the address made from the title
+        ("post", "", {"title": "IVF", "slug": "admin"}),
+        ("patch", "/{id}", {"lock_version": 3, "slug": "preview"}),
+    ],
+)
+def test_reserved_addresses_are_refused(mock_db, method, path, body):
+    response = call(method, path.replace("{id}", str(mock_db.treatment.id)), body)
+
+    assert response.status_code == 422 and "reserved" in response.json()["detail"]
+    mock_db.commit.assert_not_awaited()
+
+
+def test_preview_shows_unpublished_changes(mock_db):
+    pending = {"title": "IVF Treatment", "process_steps": [STEP, STEP]}
+    treatment = mock_db.treatment = make_treatment(pending_changes=pending)
+
+    data = call("get", f"/admin/{treatment.id}").json()["data"]
+
+    assert (data["title"], len(data["process_steps"])) == ("IVF Treatment", 2)  # the edits
+    assert data["short_description"] == "In vitro fertilisation"  # unchanged fields stay live
+
+
 @pytest.mark.parametrize(("method", "path"), [("get", "/admin/{id}"), ("patch", "/{id}")])
 def test_unknown_or_deleted_treatment_is_404(mock_db, method, path):
     mock_db.treatment = None
