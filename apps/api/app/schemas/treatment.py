@@ -45,6 +45,7 @@ class TreatmentListItem(BaseModel):
     short_description: str | None = None
     featured_media: TreatmentImage | None = None
     order: int
+    updated_at: datetime  # the sitemap's lastModified
 
 
 class TreatmentDetail(TreatmentListItem):
@@ -56,7 +57,6 @@ class TreatmentDetail(TreatmentListItem):
     meta_title: str | None = None
     meta_description: str | None = None
     published_at: datetime | None = None
-    updated_at: datetime
 
     @field_validator("who_its_for", "process_steps", mode="before")
     @classmethod

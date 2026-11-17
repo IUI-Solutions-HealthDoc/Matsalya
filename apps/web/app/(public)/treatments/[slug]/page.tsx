@@ -2,10 +2,16 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { TreatmentArticle } from "@/components/treatments/treatment-article";
 import { TreatmentJsonLd } from "@/components/treatments/treatment-json-ld";
-import { getTreatment, getTreatmentFaqs } from "@/lib/treatments";
+import { getTreatment, getTreatmentFaqs, getTreatments } from "@/lib/treatments";
 
 interface TreatmentPageProps {
   params: Promise<{ slug: string }>;
+}
+
+/** Builds every published treatment during deploy. Newer ones (or all, if the API is down) build on first visit. */
+export async function generateStaticParams() {
+  const treatments = await getTreatments().catch(() => []);
+  return treatments.map((t) => ({ slug: t.slug }));
 }
 
 export async function generateMetadata({ params }: TreatmentPageProps): Promise<Metadata> {
