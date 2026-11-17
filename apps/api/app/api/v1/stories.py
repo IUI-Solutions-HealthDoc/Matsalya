@@ -22,6 +22,7 @@ from app.schemas.success_story import (
 )
 from app.services import publishing, revalidation
 from app.services import stories as story_service
+from app.services.video import video_available
 
 router = APIRouter()
 
@@ -122,7 +123,8 @@ async def get_admin_story(story_id: uuid.UUID, db: DB):
     "/{slug}",
     response_model=DataEnvelope[StoryDetail],
     summary="Get a published success story (Public)",
-    description="One live story for its /success-stories/[slug] page. A renamed story's old "
+    description="One live story for its /success-stories/[slug] page. video_url is null when "
+    "the video was removed from YouTube or Vimeo. A renamed story's old "
     "address answers 307 to the new one; a deleted story answers 410, so the website can send "
     "visitors to the stories list. Drafts and stories without consent return 404.",
     responses={307: {"description": "Renamed: see Location"}, 410: {"description": "Deleted"}},
@@ -145,7 +147,14 @@ async def get_story(slug: str, db: DB):
     treatment = story.treatment
     if treatment is not None and (treatment.status != "published" or treatment.deleted_at):
         detail.treatment = None  # its page would be a 404, so don't link to it
-    return {"data": detail}
+    return {"data": await _without_removed_video(detail)}
+
+
+async def _without_removed_video(detail: StoryDetail) -> StoryDetail:
+    """Drops a video that was removed from YouTube or Vimeo, so the page hides it (spec §9.5)."""
+    if detail.video_url and not await video_available(detail.video_url):
+        detail.video_url = None
+    return detail
 
 
 @router.post(

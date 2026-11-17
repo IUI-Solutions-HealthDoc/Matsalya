@@ -731,7 +731,7 @@ export interface paths {
         };
         /**
          * Get a published success story (Public)
-         * @description One live story for its /success-stories/[slug] page. Drafts, deleted stories and stories without consent return 404, the same as an unknown slug.
+         * @description One live story for its /success-stories/[slug] page. video_url is null when the video was removed from YouTube or Vimeo. A renamed story's old address answers 307 to the new one; a deleted story answers 410, so the website can send visitors to the stories list. Drafts and stories without consent return 404.
          */
         get: operations["get_story_api_v1_stories__slug__get"];
         put?: never;
@@ -4398,6 +4398,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_StoryDetail_"];
                 };
+            };
+            /** @description Renamed: see Location */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
