@@ -19,10 +19,9 @@ from app.main import app
 from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
 from app.models.treatment import Treatment
-from app.models.user import User
 from app.schemas.faq import FAQAdmin
 from app.services import revalidation
-from tests.helpers import has_condition
+from tests.helpers import has_condition, log_in, record_refreshes
 
 URL = "/api/v1/faqs"
 REAL_REVALIDATE = revalidation.revalidate  # kept before the `refreshed` fixture replaces it
@@ -94,15 +93,6 @@ def mock_db():
     app.dependency_overrides.clear()
 
 
-def log_in(role: str | None) -> None:
-    """Fakes who is logged in (None = nobody); the real role check in require_admin still runs."""
-    if role is None:
-        app.dependency_overrides.pop(get_current_user, None)
-    else:
-        user = User(id=uuid.uuid4(), email=f"{role}@example.com", role=role, is_active=True)
-        app.dependency_overrides[get_current_user] = lambda: user
-
-
 @pytest.fixture(autouse=True)
 def admin_logged_in():
     """Every test runs as a logged-in admin unless it says otherwise."""
@@ -113,14 +103,7 @@ def admin_logged_in():
 
 @pytest.fixture(autouse=True)
 def refreshed(monkeypatch):
-    """Records the cache tags each request sends to the website, instead of calling it."""
-    calls: list[list[str]] = []
-
-    async def record(tags):
-        calls.append(list(tags))
-
-    monkeypatch.setattr(revalidation, "revalidate", record)
-    return calls
+    return record_refreshes(monkeypatch)
 
 
 def pages_of(faq) -> set:

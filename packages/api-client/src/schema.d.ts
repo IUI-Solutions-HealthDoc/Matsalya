@@ -488,7 +488,83 @@ export interface paths {
          */
         get: operations["list_stats_api_v1_stats_get"];
         put?: never;
+        /** Create a site stat as a draft, last in order (Admin) */
+        post: operations["create_stat_api_v1_stats_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all site stats, drafts included (Admin) */
+        get: operations["list_all_stats_api_v1_stats_all_get"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder all site stats (Admin)
+         * @description Send every live stat in the new order. Their order becomes 0, 1, 2, ...
+         */
+        post: operations["reorder_stats_api_v1_stats_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/{stat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a site stat (Admin) */
+        delete: operations["delete_stat_api_v1_stats__stat_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a site stat; changes go live directly (Admin)
+         * @description Returns 409 if lock_version is out of date.
+         */
+        patch: operations["update_stat_api_v1_stats__stat_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/stats/{stat_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a site stat (Admin) */
+        post: operations["publish_stat_api_v1_stats__stat_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1142,6 +1218,10 @@ export interface components {
         DataEnvelope_SiteSettingsRead_: {
             data: components["schemas"]["SiteSettingsRead"];
         };
+        /** DataEnvelope[SiteStatAdmin] */
+        DataEnvelope_SiteStatAdmin_: {
+            data: components["schemas"]["SiteStatAdmin"];
+        };
         /** DataEnvelope[StoryAdmin] */
         DataEnvelope_StoryAdmin_: {
             data: components["schemas"]["StoryAdmin"];
@@ -1181,6 +1261,11 @@ export interface components {
         DataEnvelope_list_PageAdminListItem__: {
             /** Data */
             data: components["schemas"]["PageAdminListItem"][];
+        };
+        /** DataEnvelope[list[SiteStatAdmin]] */
+        DataEnvelope_list_SiteStatAdmin__: {
+            /** Data */
+            data: components["schemas"]["SiteStatAdmin"][];
         };
         /** DataEnvelope[list[SiteStatItem]] */
         DataEnvelope_list_SiteStatItem__: {
@@ -1874,6 +1959,53 @@ export interface components {
             } | null;
         };
         /**
+         * SiteStatAdmin
+         * @description Stat as the admin sees it, drafts and internal fields included.
+         */
+        SiteStatAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key?: string | null;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Note */
+            note?: string | null;
+            /** Order */
+            order: number;
+            /** Source Note */
+            source_note: string | null;
+            /** Last Verified At */
+            last_verified_at: string | null;
+            /** Status */
+            status: string;
+            /** Lock Version */
+            lock_version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SiteStatCreate */
+        SiteStatCreate: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Note */
+            note?: string | null;
+            /** Key */
+            key?: string | null;
+            /** Source Note */
+            source_note?: string | null;
+        };
+        /**
          * SiteStatItem
          * @description Public stat. source_note, last_verified_at and publishing fields stay internal.
          */
@@ -1893,6 +2025,32 @@ export interface components {
             note?: string | null;
             /** Order */
             order: number;
+        };
+        /**
+         * SiteStatReorder
+         * @description Every live stat, in the new order.
+         */
+        SiteStatReorder: {
+            /** Ids */
+            ids: string[];
+        };
+        /**
+         * SiteStatUpdate
+         * @description Only the fields sent change. lock_version must match, so edits never overwrite others.
+         */
+        SiteStatUpdate: {
+            /** Lock Version */
+            lock_version: number;
+            /** Label */
+            label?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Key */
+            key?: string | null;
+            /** Source Note */
+            source_note?: string | null;
         };
         /**
          * StoryAdmin
@@ -3327,6 +3485,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_list_SiteStatItem__"];
+                };
+            };
+        };
+    };
+    create_stat_api_v1_stats_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteStatCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteStatAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_stats_api_v1_stats_all_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_SiteStatAdmin__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_stats_api_v1_stats_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteStatReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_SiteStatAdmin__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_stat_api_v1_stats__stat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stat_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_stat_api_v1_stats__stat_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stat_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteStatUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteStatAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_stat_api_v1_stats__stat_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stat_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_SiteStatAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
