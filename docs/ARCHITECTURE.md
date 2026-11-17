@@ -245,7 +245,7 @@ Nobody starts a personal slice until these are done.
 - Soft-delete via `deleted_at` on content and enquiries.
 - Partial unique indexes on slugs: `WHERE deleted_at IS NULL`.
 - Status: `draft` | `published`. There is no archived status; delete is the only way to take content down.
-- Content that can be edited after publish uses `pending_changes` (JSONB, a saved draft of edits) + `lock_version`. FAQ has no drafts.
+- Content that can be edited after publish uses `pending_changes` (JSONB, a saved draft of edits) + `lock_version`. FAQ and SiteStat have no drafts of edits: their edits go live directly (SiteStat still uses `lock_version`).
 - No clinical reviewer fields: the admin is solely responsible for content. Legal pages carry an optional legal reviewer name + date.
 - Timezone for clinic-facing datetimes: **IST**.
 
@@ -271,9 +271,11 @@ SiteSettings                        # Singleton
 ├── art_registration_no
 ├── accreditations (JSON: name, number, badge_media_id)
 
-SiteStat
-├── id, label, value, note, source_note, last_verified_at
-├── order, status, pending_changes, lock_version
+SiteStat                            # edits go live directly (no drafts of edits)
+├── id, key (optional, unique among live stats, e.g. "patient-rating")
+├── label, value, note, source_note
+├── last_verified_at                # set when the value changes or the stat is published
+├── order, status, lock_version     # lock_version: 409 if someone else saved first
 
 Page                                # about, facility, second-opinion, privacy, terms
 ├── id, slug, title

@@ -11,11 +11,12 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
 from app.main import app
 from app.models.site_stat import SiteStat
-from tests.helpers import has_condition
+from tests.helpers import has_condition, log_in, record_refreshes
 
 URL = "/api/v1/stats"
 COLS = cast(sa.Table, SiteStat.__table__).c
@@ -49,16 +50,41 @@ def make_stat(**overrides) -> SiteStat:
     return SiteStat(**fields)
 
 
+def fill_db_defaults(obj) -> None:
+    """Stands in for refresh(): fills the values Postgres would generate."""
+    now = datetime.now(UTC)
+    obj.id, obj.created_at, obj.updated_at = obj.id or uuid.uuid4(), now, now
+
+
 @pytest.fixture
 def mock_db():
+    """A fake session. Set .rows (lists), .stat (one by id) and .number (next position) per test."""
     db = AsyncMock()
-    db.rows = []
+    db.add = MagicMock()  # Session.add is not async
+    db.rows, db.stat, db.number = [], make_stat(), 0
     result = MagicMock()
     result.scalars.return_value.all.side_effect = lambda: db.rows
     db.execute.return_value = result
+    db.scalar.side_effect = lambda stmt: (
+        db.stat if stmt.column_descriptions[0]["expr"] is SiteStat else db.number
+    )
+    db.refresh.side_effect = fill_db_defaults
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def admin_logged_in():
+    """Every test runs as a logged-in admin unless it says otherwise."""
+    log_in("admin")
+    yield
+    log_in(None)
+
+
+@pytest.fixture(autouse=True)
+def refreshed(monkeypatch):
+    return record_refreshes(monkeypatch)
 
 
 @pytest.fixture
@@ -203,3 +229,181 @@ def test_key_migration_downgrade_removes_only_the_placeholders(monkeypatch):
 
     assert delete.whereclause.right.value == migration.PLACEHOLDER_NOTE
     fake_op.drop_column.assert_called_once_with("site_stats", "key")
+
+
+# ------------------------------------------------------------------------------
+# 4. Admin: edits go live directly, protected by lock_version
+# ------------------------------------------------------------------------------
+
+LIVE_TAGS = [["stats", "home"]]
+ADMIN_ROUTES = [
+    ("get", "/all"),
+    ("post", ""),
+    ("post", "/reorder"),
+    ("patch", "/{id}"),
+    ("post", "/{id}/publish"),
+    ("delete", "/{id}"),
+]
+
+
+def call(method, path, body=None):
+    url = URL + path.replace("{id}", str(uuid.uuid4()))
+    return TestClient(app).request(method, url, json=body)
+
+
+def test_admin_list_includes_drafts_and_internal_fields(mock_db):
+    mock_db.rows = [make_stat(status="draft", last_verified_at=None), make_stat()]
+
+    data = call("get", "/all").json()["data"]
+    query = mock_db.execute.call_args.args[0]
+
+    assert [s["status"] for s in data] == ["draft", "published"]
+    assert {"source_note", "last_verified_at", "lock_version"} <= set(data[0])
+    assert has_condition(query, SiteStat.deleted_at.is_(None))
+    assert not has_condition(query, SiteStat.status == "published")
+
+
+def test_create_saves_a_draft_last_in_order(mock_db, refreshed):
+    mock_db.number = 4  # stats already at positions 0..3
+
+    response = call("post", "", {"label": "Babies born", "value": "5,000+"})
+    saved = mock_db.add.call_args.args[0]
+
+    assert response.status_code == 201
+    assert (saved.status, saved.order, saved.lock_version) == ("draft", 4, 1)
+    assert refreshed == []  # a draft isn't on the website
+
+
+@pytest.mark.parametrize("bad", [{"label": ""}, {"value": "x" * 51}, {"key": "Not Valid"}])
+def test_create_rejects_invalid_input(mock_db, bad):
+    response = call("post", "", {"label": "Babies born", "value": "5,000+", **bad})
+
+    assert response.status_code == 422
+    mock_db.add.assert_not_called()
+
+
+def test_duplicate_key_is_409(mock_db):
+    mock_db.commit.side_effect = IntegrityError("insert", {}, Exception("uq_site_stats_key_active"))
+
+    response = call("post", "", {"label": "Rating", "value": "4.9/5", "key": "patient-rating"})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "That key is already used by another stat"
+    mock_db.rollback.assert_awaited_once()
+
+
+def test_edit_goes_live_and_marks_verified_only_when_the_value_changes(mock_db, refreshed):
+    stat = mock_db.stat = make_stat(last_verified_at=None, lock_version=2)
+
+    call("patch", f"/{stat.id}", {"lock_version": 2, "label": "Babies"})
+    assert (stat.label, stat.lock_version, stat.last_verified_at) == ("Babies", 3, None)
+
+    call("patch", f"/{stat.id}", {"lock_version": 3, "value": "6,000+"})
+    assert (stat.value, stat.lock_version) == ("6,000+", 4)
+    assert stat.last_verified_at is not None
+    assert refreshed == LIVE_TAGS * 2  # published, so the homepage refreshes each time
+
+
+def test_stale_lock_version_is_409_and_saves_nothing(mock_db):
+    stat = mock_db.stat = make_stat(lock_version=5)
+
+    response = call("patch", f"/{stat.id}", {"lock_version": 4, "label": "Changed"})
+
+    assert response.status_code == 409
+    assert stat.label == "Babies born" and stat.lock_version == 5
+    mock_db.commit.assert_not_awaited()
+
+
+def test_editing_a_draft_refreshes_nothing(mock_db, refreshed):
+    stat = mock_db.stat = make_stat(status="draft")
+
+    call("patch", f"/{stat.id}", {"lock_version": stat.lock_version, "value": "1"})
+
+    assert refreshed == []
+
+
+def test_publish(mock_db, refreshed):
+    stat = mock_db.stat = make_stat(status="draft", last_verified_at=None, lock_version=1)
+
+    response = call("post", f"/{stat.id}/publish")
+
+    assert response.status_code == 200
+    assert stat.status == "published" and stat.lock_version == 2
+    assert stat.published_at is not None and stat.last_verified_at is not None
+    assert refreshed == LIVE_TAGS
+
+
+def test_reorder_sets_order_in_the_given_sequence(mock_db, refreshed):
+    a, b, c = mock_db.rows = [make_stat(order=n) for n in (5, 6, 7)]
+
+    response = call("post", "/reorder", {"ids": [str(c.id), str(a.id), str(b.id)]})
+
+    assert response.status_code == 200
+    assert (c.order, a.order, b.order) == (0, 1, 2)
+    assert refreshed == LIVE_TAGS
+
+
+@pytest.mark.parametrize("ids", ["missing", "unknown", "repeated"])
+def test_reorder_needs_every_stat_exactly_once(mock_db, ids):
+    a, b = mock_db.rows = [make_stat(), make_stat()]
+    sent = {
+        "missing": [a.id],
+        "unknown": [a.id, b.id, uuid.uuid4()],
+        "repeated": [a.id, a.id, b.id],
+    }
+
+    response = call("post", "/reorder", {"ids": [str(i) for i in sent[ids]]})
+
+    assert response.status_code == 422
+    mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("status", "expected"), [("published", LIVE_TAGS), ("draft", [])])
+def test_delete_is_soft_and_refreshes_only_if_public(mock_db, refreshed, status, expected):
+    stat = mock_db.stat = make_stat(status=status)
+
+    response = call("delete", f"/{stat.id}")
+
+    assert response.status_code == 204
+    assert stat.deleted_at is not None
+    mock_db.delete.assert_not_called()  # the row stays in the table
+    assert refreshed == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("patch", "/{id}", {"lock_version": 1}),
+        ("post", "/{id}/publish", None),
+        ("delete", "/{id}", None),
+    ],
+)
+def test_unknown_or_deleted_stat_is_404(mock_db, method, path, body):
+    mock_db.stat = None
+
+    response = call(method, path, body)
+
+    assert response.status_code == 404
+    assert has_condition(mock_db.scalar.call_args.args[0], SiteStat.deleted_at.is_(None))
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+def test_admin_routes_need_login(mock_db, method, path):
+    log_in(None)
+
+    assert call(method, path, {}).status_code == 401
+    mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+def test_admin_routes_reject_non_admins(mock_db, method, path):
+    log_in("editor")
+
+    assert call(method, path, {}).status_code == 403
+    mock_db.commit.assert_not_awaited()
+
+
+def test_public_list_needs_no_login(mock_db):
+    log_in(None)
+
+    assert call("get", "").status_code == 200
