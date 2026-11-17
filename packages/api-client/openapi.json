@@ -6063,6 +6063,33 @@
         "title": "FAQUpdate",
         "description": "Only the fields sent are changed. Pages sent replace the current ones."
       },
+      "GalleryEntry": {
+        "properties": {
+          "media_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Media Id"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_id"
+        ],
+        "title": "GalleryEntry",
+        "description": "One photo in a saved gallery: a library image and its caption. The list order is the\ndisplay order."
+      },
       "GalleryImage": {
         "properties": {
           "url": {
@@ -6120,6 +6147,30 @@
         ],
         "title": "GalleryImage",
         "description": "One gallery photo. Public subset of Media: never exposes storage keys or uploader ids."
+      },
+      "GalleryItemAdmin": {
+        "properties": {
+          "media": {
+            "$ref": "#/components/schemas/MediaRead"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media"
+        ],
+        "title": "GalleryItemAdmin",
+        "description": "One gallery photo in the admin editor, with its image."
       },
       "HTTPValidationError": {
         "properties": {
@@ -6520,6 +6571,13 @@
           "lock_version": {
             "type": "integer",
             "title": "Lock Version"
+          },
+          "gallery": {
+            "items": {
+              "$ref": "#/components/schemas/GalleryItemAdmin"
+            },
+            "type": "array",
+            "title": "Gallery"
           }
         },
         "type": "object",
@@ -6780,6 +6838,21 @@
               }
             ],
             "title": "Legal Reviewed At"
+          },
+          "gallery": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GalleryEntry"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gallery"
           }
         },
         "type": "object",

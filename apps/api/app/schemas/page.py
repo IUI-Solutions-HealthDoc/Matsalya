@@ -4,6 +4,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.media import MediaRead
+
 # Response schemas describe shape only. Length limits belong on the admin input
 # schemas: a limit here would turn an over-long stored value into a public 500.
 
@@ -52,6 +54,25 @@ Title = Annotated[str, Field(min_length=1, max_length=255)]
 MetaTitle = Annotated[str, Field(max_length=255)]
 MetaDescription = Annotated[str, Field(max_length=500)]
 ReviewerName = Annotated[str, Field(max_length=255)]
+Caption = Annotated[str, Field(max_length=500)]
+MAX_GALLERY_PHOTOS = 50
+
+
+class GalleryEntry(BaseModel):
+    """One photo in a saved gallery: a library image and its caption. The list order is the
+    display order."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    media_id: uuid.UUID
+    caption: Caption | None = None
+
+
+class GalleryItemAdmin(BaseModel):
+    """One gallery photo in the admin editor, with its image."""
+
+    media: MediaRead
+    caption: str | None = None
 
 
 class PageAdminListItem(BaseModel):
@@ -77,6 +98,8 @@ class PageAdmin(PageAdminListItem):
     legal_reviewed_at: datetime | None = None
     published_at: datetime | None = None
     lock_version: int
+    # About and Facility only; includes unpublished edits. Empty for the other pages.
+    gallery: list[GalleryItemAdmin] = Field(default_factory=list)
 
 
 class PageUpdate(BaseModel):
@@ -94,13 +117,23 @@ class PageUpdate(BaseModel):
     meta_description: MetaDescription | None = None
     legal_reviewed_by: ReviewerName | None = None
     legal_reviewed_at: datetime | None = None
+    # The whole gallery in display order (About and Facility only). [] removes every photo.
+    gallery: list[GalleryEntry] | None = Field(default=None, max_length=MAX_GALLERY_PHOTOS)
 
-    @field_validator("title")
+    @field_validator("title", "gallery")
     @classmethod
     def not_null(cls, v):
-        # Runs only when the title was sent: a page always has a title
+        # Runs only when the field was sent: a page always has a title, and [] empties a gallery
         if v is None:
             raise ValueError("cannot be null")
+        return v
+
+    @field_validator("gallery")
+    @classmethod
+    def no_repeats(cls, v):
+        ids = [entry.media_id for entry in v]
+        if len(ids) != len(set(ids)):
+            raise ValueError("a photo can only be in the gallery once")
         return v
 
 
