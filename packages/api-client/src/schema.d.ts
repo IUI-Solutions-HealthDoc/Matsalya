@@ -194,8 +194,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List blog articles
-         * @description Retrieve paginated list of blog articles with optional category, search, and status filtering.
+         * List published blog articles (Public)
+         * @description Retrieve paginated list of published blog articles with optional category and search filtering.
          */
         get: operations["list_blog_posts_api_v1_blog_get"];
         put?: never;
@@ -210,6 +210,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blog/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all blog articles, drafts included (Admin)
+         * @description Retrieve paginated list of all blog articles with optional category, search, and status filtering for admin management.
+         */
+        get: operations["list_admin_blog_posts_api_v1_blog_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/admin/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get blog article by ID (Admin)
+         * @description Retrieve any blog article (draft or published) by ID for editing or preview.
+         */
+        get: operations["get_admin_blog_post_api_v1_blog_admin__post_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/blog/{slug}": {
         parameters: {
             query?: never;
@@ -218,8 +258,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get blog article by slug
-         * @description Retrieve a single published blog article by its unique URL slug.
+         * Get blog article by slug (Public)
+         * @description Retrieve a single published blog article by its unique URL slug. Drafts return 404.
          */
         get: operations["get_blog_post_by_slug_api_v1_blog__slug__get"];
         put?: never;
@@ -2925,9 +2965,13 @@ export interface operations {
                 /** @description Search by name, phone, or email */
                 q?: string | null;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -3005,11 +3049,15 @@ export interface operations {
     get_enquiry_api_v1_enquiries__enquiry_id__get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 enquiry_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -3036,11 +3084,15 @@ export interface operations {
     update_enquiry_api_v1_enquiries__enquiry_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 enquiry_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -3071,11 +3123,15 @@ export interface operations {
     anonymize_enquiry_api_v1_enquiries__enquiry_id__anonymize_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 enquiry_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -3108,8 +3164,6 @@ export interface operations {
                 page_size?: number;
                 /** @description Filter by category slug */
                 category?: string | null;
-                /** @description Filter by status (default: 'published'; use 'all' for admin) */
-                status?: string | null;
                 /** @description Search query across title and excerpt */
                 q?: string | null;
             };
@@ -3142,9 +3196,13 @@ export interface operations {
     create_blog_post_api_v1_blog_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -3172,12 +3230,88 @@ export interface operations {
             };
         };
     };
-    get_blog_post_by_slug_api_v1_blog__slug__get: {
+    list_admin_blog_posts_api_v1_blog_admin_get: {
         parameters: {
             query?: {
-                /** @description Whether to include draft articles (admin preview) */
-                include_drafts?: boolean;
+                /** @description Page number */
+                page?: number;
+                /** @description Items per page */
+                page_size?: number;
+                /** @description Filter by category slug */
+                category?: string | null;
+                /** @description Filter by status (default: 'all'; 'draft', 'published') */
+                status?: string | null;
+                /** @description Search query across title and excerpt */
+                q?: string | null;
             };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_blog_post_api_v1_blog_admin__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_blog_post_by_slug_api_v1_blog__slug__get: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 slug: string;
@@ -3209,11 +3343,15 @@ export interface operations {
     delete_blog_post_api_v1_blog__post_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 post_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -3240,11 +3378,15 @@ export interface operations {
     update_blog_post_api_v1_blog__post_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 post_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -3275,11 +3417,15 @@ export interface operations {
     publish_blog_post_api_v1_blog__post_id__publish_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path: {
                 post_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -3326,9 +3472,13 @@ export interface operations {
     update_site_settings_api_v1_settings_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -3359,9 +3509,13 @@ export interface operations {
     update_site_settings_api_v1_settings_patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
-            cookie?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
         };
         requestBody: {
             content: {
