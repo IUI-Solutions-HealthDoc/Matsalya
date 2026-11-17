@@ -2,6 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,7 +21,7 @@ from app.schemas.treatment import (
     TreatmentReorder,
     TreatmentUpdate,
 )
-from app.services import revalidation
+from app.services import publishing, revalidation
 from app.services import treatments as treatment_service
 
 router = APIRouter()
@@ -161,12 +162,23 @@ async def delete_treatment(treatment_id: uuid.UUID, db: DB, background_tasks: Ba
     "/{slug}",
     response_model=DataEnvelope[TreatmentDetail],
     summary="Get a published treatment (Public)",
-    description="One live treatment for its /treatments/[slug] page. Drafts and deleted "
-    "treatments return 404, the same as a slug that never existed.",
+    description="One live treatment for its /treatments/[slug] page. An old address redirects "
+    "(308) to the current one, a removed treatment returns 410, and a draft or unknown slug 404.",
 )
 async def get_treatment(slug: str, db: Annotated[AsyncSession, Depends(get_db)]):
     stmt = _published_treatments().where(Treatment.slug == slug)
     treatment = (await db.execute(stmt)).scalar_one_or_none()
-    if treatment is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Treatment not found")
-    return {"data": TreatmentDetail.model_validate(treatment)}
+    if treatment is not None:  # a live treatment always wins over an old redirect
+        return {"data": TreatmentDetail.model_validate(treatment)}
+
+    if new_slug := await publishing.get_slug_redirect(db, "treatment", slug):
+        return RedirectResponse(
+            f"/api/v1/treatments/{new_slug}", status.HTTP_308_PERMANENT_REDIRECT
+        )
+    # Only treatments that were on the website count as removed; a deleted draft never was
+    removed = select(Treatment.id).where(
+        Treatment.slug == slug, Treatment.status == "published", Treatment.deleted_at.is_not(None)
+    )
+    if await db.scalar(removed.limit(1)) is not None:
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="This treatment was removed")
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Treatment not found")

@@ -378,7 +378,7 @@ RateLimitBucket                     # Unlogged / simple table for shared rate li
 - Delete: soft-deletes the item; its URL returns a temporary redirect (HTTP 307) to its list page.
 - SuccessStory cannot be published without `consent_obtained = true`.
 - Legal pages (`is_legal`) can record an optional `legal_reviewed_by` + `legal_reviewed_at`; publishing is not blocked without them.
-- Public endpoints return only `status = published` and never expose `pending_changes` (except authenticated Draft Mode preview).
+- Public endpoints return only `status = published` and never expose `pending_changes`. Previews read the admin API instead (see 9.4).
 
 ### 7.2 Structured content blocks
 
@@ -522,7 +522,11 @@ Matsalya adopts a **hybrid media architecture** balancing centralized asset gove
    - **Videos:** Stored as YouTube or Vimeo embeds only (`video_url`); no direct video file uploads.
 
 ### 9.4 Draft preview
-- Admin Preview button → short-lived token → Next.js Draft Mode → FastAPI merges `pending_changes` for that request → `noindex`.
+- Admin Preview button opens a separate preview page in a new tab, e.g. `/treatments/preview/[id]` (no Draft Mode, no preview secret).
+- The page is a server component: it forwards the admin's `access_token` cookie as a Bearer token to the admin API (`GET /api/v1/treatments/admin/{id}`), which returns the saved draft values (live values plus `pending_changes`). Without an admin login it returns 404.
+- It renders the same components as the public page (`TreatmentArticle`) under a "Preview" banner, so the preview always matches the real page. It shows the saved version; unsaved edits must be saved first.
+- `dynamic = "force-dynamic"` (never cached) and `robots: noindex, nofollow`. Public pages and their cache never see drafts.
+- The address `preview` (and `admin`) is reserved, so no treatment can take it.
 
 ### 9.5 Consent withdrawal (stories)
 - The patient calls the hospital. The admin deletes the story; its URL redirects to `/success-stories` (HTTP 307). No withdrawal record is kept in the website.

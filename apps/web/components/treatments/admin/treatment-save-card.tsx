@@ -51,16 +51,15 @@ export function TreatmentSaveCard(props: TreatmentSaveCardProps) {
           <Button onClick={onPublish} disabled={busy !== null || !canPublish}>
             {busy === "publishing" ? "Publishing..." : isLive ? "Publish changes" : "Publish"}
           </Button>
-          {/* Hidden while edits are pending: a changed address isn't live until it's published */}
-          {isLive && !treatment?.has_pending_changes && (
-            <a
-              href={`/treatments/${treatment?.slug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="col-span-2 flex min-h-9 items-center justify-center gap-1.5 font-semibold text-rose hover:underline"
-            >
-              View live page <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+          {treatment && (
+            <div className="col-span-2 flex flex-wrap justify-center gap-x-4">
+              {/* Shows the saved version, so unsaved edits aren't in it */}
+              <NewTabLink href={`/treatments/preview/${treatment.id}`}>Preview</NewTabLink>
+              {/* Hidden while edits are pending: a changed address isn't live until it's published */}
+              {isLive && !treatment.has_pending_changes && (
+                <NewTabLink href={`/treatments/${treatment.slug}`}>View live page</NewTabLink>
+              )}
+            </div>
           )}
           <Button variant="ghost" onClick={onDelete} disabled={!treatment || busy !== null} className="col-span-2 gap-1.5 text-destructive">
             <Trash2 className="h-4 w-4" />
@@ -69,5 +68,13 @@ export function TreatmentSaveCard(props: TreatmentSaveCardProps) {
         </div>
       </div>
     </section>
+  );
+}
+
+function NewTabLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-1.5 font-semibold text-rose hover:underline">
+      {children} <ExternalLink className="h-3.5 w-3.5" />
+    </a>
   );
 }
