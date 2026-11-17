@@ -1,0 +1,377 @@
+"""Tests for the treatment admin: create and edit, drafts of edits to live treatments (mocked DB)."""
+
+import uuid
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.database import get_db
+from app.main import app
+from app.models.treatment import Treatment
+from app.services import publishing, revalidation
+from tests.helpers import has_condition, log_in, record_refreshes
+
+URL = "/api/v1/treatments"
+STEP = {"title": "Stimulation", "description": "Daily injections.", "duration": "10–12 days"}
+
+
+def make_treatment(**overrides) -> Treatment:
+    now = datetime.now(UTC)
+    fields = {
+        "id": uuid.uuid4(),
+        "slug": "ivf",
+        "title": "IVF",
+        "short_description": "In vitro fertilisation",
+        "who_its_for": [{"title": "Blocked tubes", "text": "When tubes are blocked."}],
+        "process_steps": [STEP],
+        "body": {"type": "doc", "content": []},
+        "order": 0,
+        "status": "published",
+        "pending_changes": None,
+        "lock_version": 3,
+        "created_at": now,
+        "updated_at": now,
+    }
+    fields.update(overrides)
+    return Treatment(**fields)
+
+
+def fill_db_defaults(obj) -> None:
+    """Stands in for refresh(): fills the values Postgres would generate."""
+    now = datetime.now(UTC)
+    obj.id, obj.created_at, obj.updated_at = obj.id or uuid.uuid4(), now, now
+
+
+@pytest.fixture
+def mock_db():
+    """A fake session. Per test, set .treatment (one by id), .slug_owner (id already using a
+    slug, or None), .media (image found by id, or None), .number (next position) and .rows."""
+    db = AsyncMock()
+    db.add = MagicMock()  # Session.add is not async
+    db.treatment, db.slug_owner, db.media, db.number, db.rows = make_treatment(), None, None, 0, []
+
+    def scalar(stmt):
+        expr = stmt.column_descriptions[0]["expr"]
+        if expr is Treatment:
+            return db.treatment
+        return db.slug_owner if expr is Treatment.id else db.number
+
+    result = MagicMock()
+    result.scalars.return_value.all.side_effect = lambda: db.rows
+    result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None
+    db.execute.return_value = result
+    db.scalar.side_effect = scalar
+    db.get.side_effect = lambda model, id: db.media
+    db.refresh.side_effect = fill_db_defaults
+    app.dependency_overrides[get_db] = lambda: db
+    yield db
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def admin_logged_in():
+    """Every test runs as a logged-in admin unless it says otherwise."""
+    log_in("admin")
+    yield
+    log_in(None)
+
+
+@pytest.fixture(autouse=True)
+def refreshed(monkeypatch):
+    return record_refreshes(monkeypatch)
+
+
+def call(method, path, body=None):
+    return TestClient(app).request(method, URL + path, json=body)
+
+
+# ------------------------------------------------------------------------------
+# 1. Create
+# ------------------------------------------------------------------------------
+
+
+def test_create_saves_a_draft_with_a_slug_from_the_title(mock_db, refreshed):
+    mock_db.number = 4  # treatments already at positions 0..3
+
+    response = call("post", "", {"title": "Egg Freezing & Storage", "process_steps": [STEP]})
+    saved = mock_db.add.call_args.args[0]
+
+    assert response.status_code == 201
+    assert (saved.slug, saved.status, saved.order, saved.lock_version) == (
+        "egg-freezing-storage",
+        "draft",
+        4,
+        1,
+    )
+    assert response.json()["data"]["process_steps"] == [STEP]
+    assert refreshed == []  # a draft isn't on the website
+
+
+def test_create_refuses_a_slug_used_by_another_live_treatment(mock_db):
+    mock_db.slug_owner = uuid.uuid4()
+
+    response = call("post", "", {"title": "IVF"})
+    slug_query = mock_db.scalar.call_args_list[0].args[0]
+
+    assert response.status_code == 409
+    # Deleted treatments don't count, so their slug can be reused
+    assert has_condition(slug_query, Treatment.deleted_at.is_(None))
+    mock_db.add.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"title": "IVF", "featured_media_id": str(uuid.uuid4())},  # no such image
+        {"title": "!!!"},  # nothing to make a slug from
+        {"title": "IVF", "slug": "Not Valid"},
+        {"title": "IVF", "process_steps": [{"title": "No description"}]},
+    ],
+)
+def test_create_rejects_invalid_input(mock_db, body):
+    assert call("post", "", body).status_code == 422
+    mock_db.add.assert_not_called()
+
+
+# ------------------------------------------------------------------------------
+# 2–4. Edit: drafts in place, live treatments as pending changes, lock_version
+# ------------------------------------------------------------------------------
+
+
+def test_editing_a_draft_saves_in_place(mock_db):
+    treatment = mock_db.treatment = make_treatment(status="draft")
+
+    response = call("patch", f"/{treatment.id}", {"lock_version": 3, "title": "IVF Treatment"})
+
+    assert response.status_code == 200
+    assert treatment.title == "IVF Treatment" and treatment.pending_changes is None
+    assert treatment.lock_version == 4
+
+
+def test_editing_a_live_treatment_keeps_the_live_page(mock_db, refreshed):
+    treatment = mock_db.treatment = make_treatment()
+    body = {"lock_version": 3, "title": "IVF Treatment", "process_steps": [STEP, STEP]}
+
+    response = call("patch", f"/{treatment.id}", body)
+    data = response.json()["data"]
+
+    assert treatment.title == "IVF" and len(treatment.process_steps) == 1  # live values unchanged
+    assert treatment.pending_changes["title"] == "IVF Treatment"
+    assert (data["title"], len(data["process_steps"])) == ("IVF Treatment", 2)  # the draft view
+    assert data["has_pending_changes"] and treatment.lock_version == 4
+    assert refreshed == []  # nothing public changed
+
+
+def test_admin_list_shows_unpublished_changes(mock_db):
+    mock_db.rows = [make_treatment(pending_changes={"title": "IVF Treatment"})]
+
+    (row,) = call("get", "/admin").json()["data"]
+
+    assert row["title"] == "IVF Treatment" and row["has_pending_changes"]
+
+
+def test_stale_lock_version_is_409_and_saves_nothing(mock_db):
+    treatment = mock_db.treatment = make_treatment(lock_version=5)
+
+    response = call("patch", f"/{treatment.id}", {"lock_version": 4, "title": "Changed"})
+
+    assert response.status_code == 409
+    assert treatment.title == "IVF" and treatment.lock_version == 5
+    mock_db.commit.assert_not_awaited()
+
+
+def test_edit_refuses_a_slug_taken_by_another_treatment(mock_db):
+    treatment = mock_db.treatment = make_treatment(status="draft")
+    mock_db.slug_owner = uuid.uuid4()
+
+    response = call("patch", f"/{treatment.id}", {"lock_version": 3, "slug": "icsi"})
+
+    assert response.status_code == 409 and treatment.slug == "ivf"
+
+
+@pytest.mark.parametrize(("method", "path"), [("get", "/admin/{id}"), ("patch", "/{id}")])
+def test_unknown_or_deleted_treatment_is_404(mock_db, method, path):
+    mock_db.treatment = None
+
+    response = call(method, path.replace("{id}", str(uuid.uuid4())), {"lock_version": 1})
+
+    assert response.status_code == 404
+    assert has_condition(mock_db.scalar.call_args.args[0], Treatment.deleted_at.is_(None))
+
+
+# ------------------------------------------------------------------------------
+# 9–10. Login, and the public pages never show drafts or pending edits
+# ------------------------------------------------------------------------------
+
+ADMIN_ROUTES = [
+    ("get", "/admin"),
+    ("get", "/admin/{id}"),
+    ("post", ""),
+    ("patch", "/{id}"),
+    ("post", "/reorder"),
+    ("post", "/{id}/publish"),
+    ("delete", "/{id}"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+@pytest.mark.parametrize(("role", "expected"), [(None, 401), ("editor", 403)])
+def test_admin_routes_need_an_admin(mock_db, method, path, role, expected):
+    log_in(role)
+
+    response = call(method, path.replace("{id}", str(uuid.uuid4())), {"lock_version": 1})
+
+    assert response.status_code == expected
+    mock_db.commit.assert_not_awaited()
+
+
+def test_public_pages_need_no_login_and_show_live_values(mock_db):
+    log_in(None)
+    mock_db.rows = [make_treatment(pending_changes={"title": "Unpublished title"})]
+
+    assert call("get", "").status_code == 200
+    detail = call("get", "/ivf").json()["data"]
+
+    assert detail["title"] == "IVF"  # never the pending edit
+
+
+# ------------------------------------------------------------------------------
+# 5–6, 11. Publish: required content, merging edits, slug redirects
+# ------------------------------------------------------------------------------
+
+BODY = {
+    "type": "doc",
+    "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hi"}]}],
+}
+
+
+@pytest.fixture
+def redirects(monkeypatch):
+    """Records the slug redirects publish asks for, instead of writing them."""
+    calls = []
+
+    async def record(db, entity_type, old_slug, new_slug):
+        calls.append((entity_type, old_slug, new_slug))
+
+    monkeypatch.setattr(publishing, "record_slug_redirect", record)
+    return calls
+
+
+def publish(treatment):
+    return call("post", f"/{treatment.id}/publish", {"lock_version": treatment.lock_version})
+
+
+@pytest.mark.parametrize(
+    ("missing", "message"),
+    [
+        ({"short_description": "  "}, "a short description"),
+        ({"body": {"type": "doc", "content": []}}, "the overview text"),
+        ({"process_steps": []}, "at least one process step"),
+    ],
+)
+def test_publish_refuses_until_required_content_is_there(mock_db, refreshed, missing, message):
+    treatment = mock_db.treatment = make_treatment(status="draft", **{"body": BODY, **missing})
+
+    response = publish(treatment)
+
+    assert response.status_code == 422 and message in response.json()["detail"]
+    assert treatment.status == "draft" and refreshed == []
+    mock_db.commit.assert_not_awaited()
+
+
+def test_publishing_a_draft_puts_it_live(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(status="draft", body=BODY, published_at=None)
+
+    response = publish(treatment)
+
+    assert response.status_code == 200
+    assert treatment.status == "published" and treatment.published_at is not None
+    assert treatment.lock_version == 4
+    assert redirects == []  # it was never public, so there's no old link to keep
+    assert refreshed == [revalidation.treatment_tags("ivf")]
+
+
+def test_publish_merges_unpublished_edits(mock_db, refreshed, redirects):
+    pending = {"title": "IVF Treatment", "process_steps": [STEP, STEP]}
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes=pending)
+
+    publish(treatment)
+
+    assert treatment.title == "IVF Treatment" and len(treatment.process_steps) == 2
+    assert treatment.pending_changes is None and redirects == []
+
+
+def test_publishing_a_new_address_keeps_the_old_link_working(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes={"slug": "ivf-care"})
+
+    publish(treatment)
+
+    assert treatment.slug == "ivf-care"
+    assert redirects == [("treatment", "ivf", "ivf-care")]
+    assert refreshed == [revalidation.treatment_tags("ivf-care", "ivf")]  # both old and new pages
+
+
+def test_publish_rechecks_the_address(mock_db, refreshed, redirects):
+    treatment = mock_db.treatment = make_treatment(body=BODY, pending_changes={"slug": "icsi"})
+    mock_db.slug_owner = uuid.uuid4()  # another live treatment took it after the edit was saved
+
+    response = publish(treatment)
+
+    assert response.status_code == 409
+    assert treatment.slug == "ivf" and treatment.pending_changes == {"slug": "icsi"}
+    assert redirects == [] and refreshed == []
+    mock_db.commit.assert_not_awaited()
+
+
+def test_publish_with_a_stale_lock_version_is_409(mock_db):
+    treatment = mock_db.treatment = make_treatment(status="draft", body=BODY, lock_version=5)
+
+    response = call("post", f"/{treatment.id}/publish", {"lock_version": 4})
+
+    assert response.status_code == 409 and treatment.status == "draft"
+
+
+# ------------------------------------------------------------------------------
+# 7–8. Delete and reorder
+# ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("status", "was_live"), [("published", True), ("draft", False)])
+def test_delete_is_soft_and_releases_the_image(mock_db, refreshed, status, was_live):
+    treatment = mock_db.treatment = make_treatment(
+        status=status, featured_media_id=uuid.uuid4(), pending_changes={"title": "x"}
+    )
+
+    response = call("delete", f"/{treatment.id}")
+
+    assert response.status_code == 204 and treatment.deleted_at is not None
+    assert treatment.featured_media_id is None and treatment.pending_changes is None
+    mock_db.delete.assert_not_called()  # the row stays in the table
+    assert refreshed == ([revalidation.treatment_tags("ivf")] if was_live else [])
+
+
+def test_reorder_sets_the_hub_order(mock_db, refreshed):
+    a, b, c = mock_db.rows = [make_treatment(order=n) for n in (5, 6, 7)]
+
+    response = call("post", "/reorder", {"ids": [str(c.id), str(a.id), str(b.id)]})
+
+    assert response.status_code == 200
+    assert (c.order, a.order, b.order) == (0, 1, 2)
+    assert refreshed == [["treatments", "home"]]
+
+
+@pytest.mark.parametrize("ids", ["missing", "unknown", "repeated"])
+def test_reorder_needs_every_treatment_exactly_once(mock_db, ids):
+    a, b = mock_db.rows = [make_treatment(), make_treatment()]
+    sent = {
+        "missing": [a.id],
+        "unknown": [a.id, b.id, uuid.uuid4()],
+        "repeated": [a.id, a.id, b.id],
+    }
+
+    response = call("post", "/reorder", {"ids": [str(i) for i in sent[ids]]})
+
+    assert response.status_code == 422
+    mock_db.commit.assert_not_awaited()
