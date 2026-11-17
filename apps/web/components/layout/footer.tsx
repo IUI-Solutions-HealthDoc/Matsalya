@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { SITE } from "@/lib/site";
 import type { SiteSettingsData } from "@/components/settings/types";
 
@@ -7,26 +7,27 @@ const FOOTER_COLUMNS = [
   {
     title: "Treatments",
     links: [
-      { href: "/treatments", label: "IVF & ICSI" },
-      { href: "/treatments", label: "IUI Treatment" },
-      { href: "/treatments", label: "Fertility Evaluation" },
+      { href: "/treatments", label: "All Treatments" },
+      { href: "/treatments/ivf", label: "IVF & ICSI" },
+      { href: "/treatments/iui", label: "IUI Treatment" },
       { href: "/second-opinion", label: "Second Opinion" },
+      { href: "/success-stories", label: "Patient Stories" },
     ],
   },
   {
-    title: "About Matsalya",
+    title: "Hospital & Resources",
     links: [
       { href: "/about", label: "About Us" },
-      { href: "/facility", label: "Our Facility" },
-      { href: "/success-stories", label: "Patient Stories" },
-      { href: "/blog", label: "Fertility Education Blog" },
+      { href: "/facility", label: "Our Facility & Labs" },
+      { href: "/blog", label: "Fertility Blog" },
+      { href: "/faqs", label: "Frequently Asked Questions (FAQs)" },
       { href: "/contact", label: "Clinic Contact & Hours" },
     ],
   },
   {
-    title: "Support & Legal",
+    title: "Patient Support & Legal",
     links: [
-      { href: "/faqs", label: "Frequently Asked Questions" },
+      { href: "/contact", label: "Book Consultation" },
       { href: "/privacy-policy", label: "Privacy & Data Policy" },
       { href: "/terms", label: "Terms of Service" },
     ],
@@ -53,17 +54,13 @@ export function Footer({ settings }: FooterProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 pb-10">
           <div className="space-y-3 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={hospitalName}
-                  className="h-10 w-auto max-w-[160px] object-contain rounded-md bg-white p-1 shrink-0"
+              <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-white p-1.5 shadow-sm shrink-0">
+                <BrandLogo
+                  logoUrl={logoUrl}
+                  hospitalName={hospitalName}
+                  className="h-full w-full object-contain"
                 />
-              ) : (
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-rose font-bold text-xl shrink-0">
-                  {hospitalName.charAt(0) || "M"}
-                </span>
-              )}
+              </div>
               <span className="font-bold text-xl text-white truncate min-w-0">{hospitalName}</span>
             </div>
             <div className="text-sm leading-relaxed text-wine-muted space-y-1 break-words">
