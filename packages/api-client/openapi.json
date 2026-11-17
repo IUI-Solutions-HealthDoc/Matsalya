@@ -8659,6 +8659,11 @@
             "type": "integer",
             "title": "Order"
           },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "who_its_for": {
             "items": {
               "$ref": "#/components/schemas/WhoItsForItem"
@@ -8718,11 +8723,6 @@
               }
             ],
             "title": "Published At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
           }
         },
         "type": "object",
@@ -8822,6 +8822,11 @@
           "order": {
             "type": "integer",
             "title": "Order"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -8829,7 +8834,8 @@
           "id",
           "slug",
           "title",
-          "order"
+          "order",
+          "updated_at"
         ],
         "title": "TreatmentListItem",
         "description": "A treatment card on the /treatments hub and the homepage."

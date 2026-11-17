@@ -78,6 +78,12 @@ def test_detail_contains_all_expected_fields():
     assert data["title"] == "IVF"  # the live title, not the draft in pending_changes
 
 
+def test_list_item_has_last_update_for_the_sitemap():
+    data = TreatmentListItem.model_validate(make_row()).model_dump()
+
+    assert data["updated_at"] == datetime(2026, 1, 2, tzinfo=UTC)
+
+
 def test_private_fields_never_in_output():
     row = make_row()
     for schema in (TreatmentListItem, TreatmentDetail):

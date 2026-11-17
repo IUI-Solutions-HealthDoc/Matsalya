@@ -2526,6 +2526,11 @@ export interface components {
             featured_media?: components["schemas"]["TreatmentImage"] | null;
             /** Order */
             order: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
             /** Who Its For */
             who_its_for?: components["schemas"]["WhoItsForItem"][];
             /** Process Steps */
@@ -2540,11 +2545,6 @@ export interface components {
             meta_description?: string | null;
             /** Published At */
             published_at?: string | null;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
         };
         /**
          * TreatmentImage
@@ -2579,6 +2579,11 @@ export interface components {
             featured_media?: components["schemas"]["TreatmentImage"] | null;
             /** Order */
             order: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * TreatmentPublish
