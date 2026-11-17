@@ -3,10 +3,10 @@ import { FaqList } from "@/components/faqs/faq-list";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section, SectionHeader } from "@/components/ui/section";
 import type { FaqItem, TreatmentDetail } from "@/lib/treatments";
+import { OtherTreatments } from "./other-treatments";
 import { ProcessSteps } from "./process-steps";
 import { TreatmentHero } from "./treatment-hero";
 import { WhoItsFor } from "./who-its-for";
-
 /** A treatment's page content. Used by the public page and the admin preview, so they always match. */
 export function TreatmentArticle({ treatment, faqs }: { treatment: TreatmentDetail; faqs: FaqItem[] }) {
   const bodyContent = treatment.body?.content;
@@ -34,6 +34,8 @@ export function TreatmentArticle({ treatment, faqs }: { treatment: TreatmentDeta
           <FaqList faqs={faqs} />
         </Section>
       )}
+
+      <OtherTreatments currentId={treatment.id} />
 
       <ConsultationCta
         title={`Thinking about ${treatment.title}?`}
