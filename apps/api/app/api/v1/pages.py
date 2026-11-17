@@ -4,11 +4,9 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.auth import require_admin
 from app.core.database import get_db
-from app.models.media import MediaAttachment
 from app.models.page import Page
 from app.schemas.common import DataEnvelope
 from app.schemas.page import (
@@ -19,6 +17,7 @@ from app.schemas.page import (
     PageRead,
     PageUpdate,
 )
+from app.services import page_gallery as gallery_service
 from app.services import pages as page_service
 from app.services import revalidation
 
@@ -29,18 +28,7 @@ ADMIN = [Depends(require_admin)]
 
 
 async def _gallery(db: AsyncSession, page_id: uuid.UUID) -> list[GalleryImage]:
-    """The page's gallery photos (MediaAttachment rows), in display order."""
-    stmt = (
-        select(MediaAttachment)
-        .where(
-            MediaAttachment.entity_type == "page",
-            MediaAttachment.entity_id == page_id,
-            MediaAttachment.category == "gallery",
-        )
-        .order_by(MediaAttachment.order)
-        .options(selectinload(MediaAttachment.media))  # async sessions can't lazy-load
-    )
-    attachments = (await db.execute(stmt)).scalars().all()
+    """The page's gallery photos for the public site, in display order."""
     return [
         GalleryImage(
             url=a.media.url,
@@ -49,7 +37,7 @@ async def _gallery(db: AsyncSession, page_id: uuid.UUID) -> list[GalleryImage]:
             height=a.media.height,
             caption=a.caption,
         )
-        for a in attachments
+        for a in await gallery_service.list_photos(db, page_id)
     ]
 
 
@@ -74,7 +62,11 @@ async def list_admin_pages(db: DB):
 )
 async def get_admin_page(page_id: uuid.UUID, db: DB):
     page = await page_service.get_page(db, page_id)
-    return {"data": page_service.to_admin(page)}
+    return await _admin_view(db, page)
+
+
+async def _admin_view(db: AsyncSession, page: Page) -> dict:
+    return {"data": page_service.to_admin(page, await gallery_service.draft_gallery(db, page))}
 
 
 @router.get(
@@ -110,10 +102,10 @@ async def get_page(slug: str, db: Annotated[AsyncSession, Depends(get_db)]):
 )
 async def update_page(page_id: uuid.UUID, page_in: PageUpdate, db: DB):
     page = await page_service.get_page(db, page_id)
-    # No cache refresh: content edits to a live page wait for publish, and the legal
-    # review fields are never shown on the website
+    # No cache refresh: edits to a live page (text and gallery) wait for publish, and the
+    # legal review fields are never shown on the website
     await page_service.update_page(db, page, page_in)
-    return {"data": page_service.to_admin(page)}
+    return await _admin_view(db, page)
 
 
 @router.post(
@@ -130,4 +122,4 @@ async def publish_page(
     page = await page_service.get_page(db, page_id)
     await page_service.publish_page(db, page, body.lock_version)
     revalidation.schedule(background_tasks, revalidation.page_tags(page.slug))
-    return {"data": page_service.to_admin(page)}
+    return await _admin_view(db, page)
