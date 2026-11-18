@@ -1,6 +1,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ClipboardList, HeartHandshake, Microscope, Sofa } from "lucide-react";
 import { JourneyChooser } from "@/components/home/journey-chooser";
 import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
 import { FAQChat } from "@/components/home/faq-chat";
@@ -336,8 +337,8 @@ export default async function HomePage() {
           {/* 4 Pillars Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-line">
-              <div className="h-12 w-12 rounded-xl bg-blush-2 text-rose flex items-center justify-center font-bold text-xl mb-4">
-                🔬
+              <div className="h-12 w-12 rounded-xl bg-blush-2 text-rose flex items-center justify-center mb-4">
+                <Microscope className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-lg text-ink mb-2">Single Clinical Standard</h3>
               <p className="text-xs text-mutedInk leading-relaxed">
@@ -346,8 +347,8 @@ export default async function HomePage() {
             </div>
 
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-line">
-              <div className="h-12 w-12 rounded-xl bg-sky-2 text-sky-ink flex items-center justify-center font-bold text-xl mb-4">
-                📋
+              <div className="h-12 w-12 rounded-xl bg-sky-2 text-sky-ink flex items-center justify-center mb-4">
+                <ClipboardList className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-lg text-ink mb-2">Clear Explanations</h3>
               <p className="text-xs text-mutedInk leading-relaxed">
@@ -356,8 +357,8 @@ export default async function HomePage() {
             </div>
 
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-line">
-              <div className="h-12 w-12 rounded-xl bg-blush-2 text-rose flex items-center justify-center font-bold text-xl mb-4">
-                🛋️
+              <div className="h-12 w-12 rounded-xl bg-blush-2 text-rose flex items-center justify-center mb-4">
+                <Sofa className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-lg text-ink mb-2">Private Spaces</h3>
               <p className="text-xs text-mutedInk leading-relaxed">
@@ -366,8 +367,8 @@ export default async function HomePage() {
             </div>
 
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-line">
-              <div className="h-12 w-12 rounded-xl bg-sky-2 text-sky-ink flex items-center justify-center font-bold text-xl mb-4">
-                🤝
+              <div className="h-12 w-12 rounded-xl bg-sky-2 text-sky-ink flex items-center justify-center mb-4">
+                <HeartHandshake className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="font-bold text-lg text-ink mb-2">Warm Support</h3>
               <p className="text-xs text-mutedInk leading-relaxed">

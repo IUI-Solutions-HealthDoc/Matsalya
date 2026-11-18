@@ -230,6 +230,8 @@ async def test_seeders_add_nothing_when_rows_already_exist():
     db = AsyncMock()
     db.add = MagicMock()
     images = {i["filename"]: MagicMock() for i in seed.SEED_IMAGES}
+    facility = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
+    db.execute.return_value = _filenames_result(facility["gallery"])  # already up to date
 
     with patch.object(seed, "_get_by", new_callable=AsyncMock, return_value=MagicMock()):
         added = (
@@ -242,6 +244,35 @@ async def test_seeders_add_nothing_when_rows_already_exist():
 
     assert added == 0
     db.add.assert_not_called()
+
+
+def _filenames_result(filenames: list[str]) -> MagicMock:
+    result = MagicMock()
+    result.scalars.return_value = iter(filenames)
+    return result
+
+
+@pytest.mark.asyncio
+async def test_old_seed_facility_gallery_is_rebuilt_in_the_new_order():
+    facility = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
+    db = AsyncMock()
+    db.execute.side_effect = [_filenames_result(facility["old_galleries"][-1]), MagicMock()]
+
+    await seed._clear_old_seed_gallery(db, MagicMock(), facility["old_galleries"])
+
+    assert db.execute.await_count == 2  # read the gallery, then delete it
+    assert "DELETE FROM media_attachments" in str(db.execute.await_args_list[1].args[0])
+
+
+@pytest.mark.asyncio
+async def test_gallery_changed_by_an_admin_is_left_alone():
+    facility = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
+    db = AsyncMock()
+    db.execute.return_value = _filenames_result(["seed-facility-lab.jpg", "my-own-photo.jpg"])
+
+    await seed._clear_old_seed_gallery(db, MagicMock(), facility["old_galleries"])
+
+    assert db.execute.await_count == 1  # only read, nothing deleted
 
 
 @pytest.mark.asyncio
