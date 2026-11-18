@@ -9,6 +9,7 @@ const sectionVariants = cva("", {
       sky: "bg-sky border-y border-sky-2",
       blush: "bg-blush border-y border-line",
       "blush-fade": "bg-gradient-to-b from-blush to-white border-t border-line",
+      "sky-fade": "bg-gradient-to-b from-sky to-white border-t border-sky-2",
     },
     spacing: {
       md: "py-20",

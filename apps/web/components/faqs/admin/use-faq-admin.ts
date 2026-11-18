@@ -20,7 +20,7 @@ export function useFaqAdmin() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusFilter>("all");
-  const [shownOn, setShownOn] = useState("all"); // "all", "global" or a treatment id
+  const [shownOn, setShownOn] = useState("all"); // "all", "faqs", "second-opinion" or a treatment id
   const [editing, setEditing] = useState<FaqAdmin | "new" | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const reorder = useFaqReorder(faqs, setFaqs);
@@ -84,7 +84,7 @@ export function useFaqAdmin() {
   const groups = groupForTable(
     faqs.filter((f) => status === "all" || f.status === status),
     treatments
-  ).filter((g) => shownOn === "all" || g.page === (shownOn === "global" ? null : shownOn));
+  ).filter((g) => shownOn === "all" || g.page === shownOn);
   const categories = Array.from(new Set(faqs.map((f) => f.category))).sort();
 
   return {

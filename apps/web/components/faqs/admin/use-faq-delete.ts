@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
-import type { FaqAdmin, FaqRow, Page } from "./types";
+import { pageOf, pagesBody, type FaqAdmin, type FaqRow, type Page } from "./types";
 
 const LIVE_NOTE = "Changes are saved and appear on the website straight away.";
 
@@ -38,10 +38,10 @@ export function useFaqDelete(onUpdated: (faq: FaqAdmin) => void, onDeleted: (faq
   const removeFromPages = (pages: Page[]) =>
     run(async () => {
       const faq = deleting!.faq;
-      const keep = faq.placements.map((p) => p.treatment_id).filter((p) => !pages.includes(p));
+      const keep = faq.placements.map(pageOf).filter((p) => !pages.includes(p));
       const { data, error, response } = await client.PATCH("/api/v1/faqs/{faq_id}", {
         params: { path: { faq_id: faq.id } },
-        body: { on_faqs_page: keep.includes(null), treatment_ids: keep.filter((p): p is string => p !== null) },
+        body: pagesBody(keep),
       });
       if (!data) throw new Error(apiErrorMessage(error, "Please try again.", response));
       onUpdated(data.data);

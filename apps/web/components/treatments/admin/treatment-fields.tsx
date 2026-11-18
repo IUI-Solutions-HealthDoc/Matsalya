@@ -4,7 +4,7 @@ import { Field, Optional } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
-import { RepeatableList } from "./repeatable-list";
+import { RepeatableList } from "@/components/common/repeatable-list";
 import type { TreatmentFormErrors, TreatmentFormValues } from "./treatment-form";
 
 interface TreatmentFieldsProps {

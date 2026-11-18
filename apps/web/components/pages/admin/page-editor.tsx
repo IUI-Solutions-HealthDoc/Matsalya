@@ -8,6 +8,7 @@ import { PageFields } from "./page-fields";
 import { PageGalleryCard } from "./page-gallery-card";
 import { PageLegalCard } from "./page-legal-card";
 import { PagePublishCard } from "./page-publish-card";
+import { PageStepsCard } from "./page-steps-card";
 import { usePageEditor } from "./use-page-editor";
 
 /** Edit one of the website's fixed pages. */
@@ -59,6 +60,9 @@ export function PageEditor({ pageId }: { pageId: string }) {
                   isLive={isLive}
                   onChange={(gallery) => setField("gallery", gallery)}
                 />
+              )}
+              {pageKind(page).hasSteps && (
+                <PageStepsCard steps={values.steps} error={errors.steps} onChange={(steps) => setField("steps", steps)} />
               )}
             </div>
             <div className="space-y-6 lg:sticky lg:top-6">

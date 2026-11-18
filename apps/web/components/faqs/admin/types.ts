@@ -2,7 +2,32 @@ import type { components } from "@packages/api-client";
 import { sortCategories } from "@/components/faqs/categories";
 
 export type FaqAdmin = components["schemas"]["FAQAdmin"];
-export type Page = string | null; // a treatment id, or null for the FAQs page
+export type Page = string; // a treatment id, or "faqs" / "second-opinion"
+type Placement = FaqAdmin["placements"][number];
+
+/** The pages that aren't treatments, in the order they're listed. */
+export const NAMED_PAGES: Page[] = ["faqs", "second-opinion"];
+const NAMED_LABELS: Record<string, string> = { faqs: "FAQs page", "second-opinion": "Second Opinion page" };
+
+export const isTreatmentPage = (page: Page) => !NAMED_PAGES.includes(page);
+export const pageOf = (p: Placement): Page => p.treatment_id ?? p.page;
+
+/** The API fields for these ticked pages (create and edit). */
+export function pagesBody(pages: Page[]) {
+  return {
+    on_faqs_page: pages.includes("faqs"),
+    on_second_opinion_page: pages.includes("second-opinion"),
+    treatment_ids: pages.filter(isTreatmentPage),
+  };
+}
+
+/** Which page a reorder is for, as the API expects it. */
+export function reorderTarget(page: Page) {
+  // The API reads `page` only when there's no treatment_id
+  return isTreatmentPage(page)
+    ? { treatment_id: page, page: "faqs" as const }
+    : { treatment_id: null, page: page as "faqs" | "second-opinion" };
+}
 
 export interface TreatmentOption {
   id: string;
@@ -14,7 +39,7 @@ export const CATEGORY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Name of a page, for the table, the filter and the editor. */
 export function shownOnLabel(page: Page, treatments: TreatmentOption[]) {
-  if (!page) return "FAQs page";
+  if (NAMED_LABELS[page]) return NAMED_LABELS[page];
   // The public treatments list leaves out drafts, so a draft treatment has no title here
   return treatments.find((t) => t.id === page)?.title ?? "Unpublished treatment";
 }
@@ -35,12 +60,14 @@ export interface FaqGroup {
   rows: FaqRow[]; // in their saved order
 }
 
-/** Table groups: the FAQs page first, then treatments A–Z, then categories in the website's order. */
+/** Table groups: the FAQs and Second Opinion pages first, then treatments A–Z, then categories in the website's order. */
 export function groupForTable(faqs: FaqAdmin[], treatments: TreatmentOption[]): FaqGroup[] {
   const groups = new Map<string, FaqGroup>();
   for (const faq of faqs) {
-    for (const { treatment_id: page, order } of faq.placements) {
-      const key = `${page ?? "faqs-page"}:${faq.category}`;
+    for (const placement of faq.placements) {
+      const page = pageOf(placement);
+      const { order } = placement;
+      const key = `${page}:${faq.category}`;
       const group = groups.get(key) ?? {
         key,
         page,
@@ -54,9 +81,10 @@ export function groupForTable(faqs: FaqAdmin[], treatments: TreatmentOption[]): 
   }
   for (const group of groups.values()) group.rows.sort((a, b) => a.order - b.order);
   const categoryOrder = sortCategories(faqs.map((f) => f.category));
+  const rank = (page: Page) => (isTreatmentPage(page) ? NAMED_PAGES.length : NAMED_PAGES.indexOf(page));
   return Array.from(groups.values()).sort(
     (a, b) =>
-      Number(b.page === null) - Number(a.page === null) ||
+      rank(a.page) - rank(b.page) ||
       a.shownOn.localeCompare(b.shownOn) ||
       categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category)
   );

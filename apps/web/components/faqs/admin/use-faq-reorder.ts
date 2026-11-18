@@ -4,7 +4,7 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
-import type { FaqAdmin, FaqRow } from "./types";
+import { pageOf, reorderTarget, type FaqAdmin, type FaqRow } from "./types";
 
 /** Moves an FAQ within its group (one page, one category) and saves that page's new order. */
 export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction<FaqAdmin[]>>) {
@@ -16,7 +16,7 @@ export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction
     const { page } = row;
     const group = faqs
       .filter((f) => f.category === row.faq.category)
-      .flatMap((f) => f.placements.filter((p) => p.treatment_id === page).map((p) => ({ id: f.id, order: p.order })))
+      .flatMap((f) => f.placements.filter((p) => pageOf(p) === page).map((p) => ({ id: f.id, order: p.order })))
       .sort((a, b) => a.order - b.order);
     const ids = group.map((f) => f.id);
     const fromIndex = ids.indexOf(row.faq.id);
@@ -31,7 +31,7 @@ export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction
           ? {
               ...f,
               placements: f.placements.map((p) =>
-                p.treatment_id === page ? { ...p, order: ids.indexOf(f.id) } : p
+                pageOf(p) === page ? { ...p, order: ids.indexOf(f.id) } : p
               ),
             }
           : f
@@ -41,7 +41,7 @@ export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction
     setSaving(true);
     try {
       const { data, error, response } = await client.POST("/api/v1/faqs/reorder", {
-        body: { treatment_id: page, ids },
+        body: { ...reorderTarget(page), ids },
       });
       if (!data) throw new Error(apiErrorMessage(error, "Please try again.", response));
     } catch (e) {

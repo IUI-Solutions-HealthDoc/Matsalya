@@ -15,12 +15,13 @@ interface RepeatableListProps<T extends Item> {
   blank: T; // a new, empty item
   addLabel: string;
   error?: string;
+  max?: number; // hide "add" once there are this many
   onChange: (items: T[]) => void;
 }
 
-/** An editable list of small items: add, remove, move up or down. Used for "Who it's for" and steps. */
+/** An editable list of small items: add, remove, move up or down. Used for treatment and page steps. */
 export function RepeatableList<T extends Item>(props: RepeatableListProps<T>) {
-  const { label, hint, items, fields, blank, addLabel, error, onChange } = props;
+  const { label, hint, items, fields, blank, addLabel, error, max, onChange } = props;
   const update = (i: number, patch: Partial<T>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const move = (i: number, to: number) => {
     const next = [...items];
@@ -63,10 +64,12 @@ export function RepeatableList<T extends Item>(props: RepeatableListProps<T>) {
         </div>
       ))}
       {error && <p className="text-xs text-destructive">{error}</p>}
-      <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => onChange([...items, { ...blank }])}>
-        <Plus className="h-4 w-4" />
-        {addLabel}
-      </Button>
+      {(max === undefined || items.length < max) && (
+        <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => onChange([...items, { ...blank }])}>
+          <Plus className="h-4 w-4" />
+          {addLabel}
+        </Button>
+      )}
     </fieldset>
   );
 }

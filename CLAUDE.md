@@ -29,6 +29,7 @@
 6. **Public Cache Refresh:** After committing a public content change, call `revalidation.schedule()` (`app/services/revalidation.py`); only the API calls Next.js `/api/revalidate` with the secret (never the browser), and a failed refresh is logged, never raised.
 7. **Admin Routes:** Every admin route must use `require_admin` (`app/core/auth.py`), on the route or its router; public routes stay open.
 8. **Previews:** Draft previews are separate `force-dynamic`, `noindex` pages that read the admin API with the admin's cookie (ARCHITECTURE §9.4); public endpoints never return drafts, and the slugs `preview`/`admin` stay reserved.
+9. **Page content by name:** Extra page parts live in `Page.sections` under a named key (e.g. `{"steps": [...]}`), only for pages in `PAGES_WITH_SECTIONS`; FAQ placements use `page` (`faqs` | `second-opinion` | `treatment`) and `treatment_id` is set only for `treatment` (DB check `ck_faq_placements_page`).
 
 ## Frontend Architecture & Modularity (`apps/web`)
 

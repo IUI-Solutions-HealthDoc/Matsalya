@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { shownOnLabel, type Page, type TreatmentOption } from "./types";
+import { isTreatmentPage, NAMED_PAGES, shownOnLabel, type Page, type TreatmentOption } from "./types";
 
 const SEARCH_FROM = 9; // show the search box from this many treatments
 
 interface FaqPagePickerProps {
   label: string;
-  options: Page[]; // the pages to offer; null = the FAQs page
+  options: Page[]; // the pages to offer: "faqs", "second-opinion" and treatment ids
   value: Page[]; // the ticked pages
   onChange: (value: Page[]) => void;
   treatments: TreatmentOption[];
@@ -17,7 +17,7 @@ interface FaqPagePickerProps {
   compact?: boolean; // a shorter treatment box (about 4 rows instead of 6)
 }
 
-/** Checkboxes for pages: the FAQs page on its own, treatments in a box that scrolls and can be searched. */
+/** Checkboxes for pages: the FAQs and Second Opinion pages on their own, treatments in a box that scrolls and can be searched. */
 export function FaqPagePicker(props: FaqPagePickerProps) {
   const { label, options, value, onChange, treatments, note, error, compact } = props;
   const [query, setQuery] = useState("");
@@ -25,14 +25,14 @@ export function FaqPagePicker(props: FaqPagePickerProps) {
   const [tickedAtStart] = useState(() => new Set(value));
   const name = (page: Page) => shownOnLabel(page, treatments);
   const treatmentPages = options
-    .filter((p): p is string => p !== null)
+    .filter(isTreatmentPage)
     .sort((a, b) => Number(tickedAtStart.has(b)) - Number(tickedAtStart.has(a)) || name(a).localeCompare(name(b)));
   const shown = treatmentPages.filter((p) => name(p).toLowerCase().includes(query.trim().toLowerCase()));
   const tickedTreatments = treatmentPages.filter((p) => value.includes(p));
-  const keep = value.filter((p) => p === null || !treatmentPages.includes(p)); // Select all / Clear leave the FAQs page alone
+  const keep = value.filter((p) => !treatmentPages.includes(p)); // Select all / Clear leave the named pages alone
 
   const box = (page: Page) => (
-    <label key={page ?? "faqs-page"} className="flex min-h-9 cursor-pointer items-center gap-2">
+    <label key={page} className="flex min-h-9 cursor-pointer items-center gap-2">
       <input
         type="checkbox"
         checked={value.includes(page)}
@@ -49,7 +49,7 @@ export function FaqPagePicker(props: FaqPagePickerProps) {
   return (
     <fieldset className="min-w-0 space-y-2">
       <legend className="mb-1.5 font-semibold text-foreground">{label}</legend>
-      {options.includes(null) && box(null)}
+      {NAMED_PAGES.filter((p) => options.includes(p)).map(box)}
       {treatmentPages.length > 0 && (
         <div className="rounded-xl border border-input">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-input px-3 py-2 text-xs text-muted-foreground">
