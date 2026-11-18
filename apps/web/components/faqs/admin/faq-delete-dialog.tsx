@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FaqPagePicker } from "./faq-page-picker";
-import type { FaqRow, Page, TreatmentOption } from "./types";
+import { pageOf, type FaqRow, type Page, type TreatmentOption } from "./types";
 
 interface FaqDeleteDialogProps {
   row: FaqRow; // the FAQ, and the page whose 🗑 was clicked
@@ -17,7 +17,7 @@ interface FaqDeleteDialogProps {
 
 /** For an FAQ on several pages: remove it from the ticked pages, or (all ticked) delete it. */
 export function FaqDeleteDialog({ row, treatments, busy, onRemove, onDeleteEverywhere, onClose }: FaqDeleteDialogProps) {
-  const pages = row.faq.placements.map((p) => p.treatment_id);
+  const pages = row.faq.placements.map(pageOf);
   const [remove, setRemove] = useState<Page[]>([row.page]); // the clicked page is ticked to start
   const everywhere = remove.length === pages.length; // an FAQ needs a page, so this means delete
   const count = `${remove.length} page${remove.length === 1 ? "" : "s"}`;

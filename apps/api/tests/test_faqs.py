@@ -31,8 +31,8 @@ VERSIONS = Path(__file__).parents[1] / "migrations/versions"
 IVF, ICSI = uuid.uuid4(), uuid.uuid4()
 
 
-def make_faq(pages=(None,), **overrides) -> FAQ:
-    """pages: the treatment ids it's shown on; None = the FAQs page."""
+def make_faq(pages=("faqs",), **overrides) -> FAQ:
+    """pages: treatment ids and/or "faqs" / "second-opinion"."""
     now = datetime.now(UTC)
     fields = {
         "id": uuid.uuid4(),
@@ -42,7 +42,7 @@ def make_faq(pages=(None,), **overrides) -> FAQ:
         "status": "published",
         "created_at": now,
         "updated_at": now,
-        "placements": [FAQPlacement(treatment_id=p, order=i) for i, p in enumerate(pages)],
+        "placements": [FAQPlacement.on(p, i) for i, p in enumerate(pages)],
     }
     fields.update(overrides)
     return FAQ(**fields)
@@ -107,7 +107,7 @@ def refreshed(monkeypatch):
 
 
 def pages_of(faq) -> set:
-    return {p.treatment_id for p in faq.placements}
+    return {p.key for p in faq.placements}
 
 
 def load_migration(name):
@@ -142,8 +142,9 @@ def test_placement_links_and_one_row_per_page():
     where = {name: str(i.dialect_options["postgresql"]["where"]) for name, i in unique.items()}
     assert where == {
         "uq_faq_placements_treatment": "treatment_id IS NOT NULL",
-        "uq_faq_placements_faqs_page": "treatment_id IS NULL",
+        "uq_faq_placements_page": "treatment_id IS NULL",  # once per FAQs / Second Opinion page
     }
+    assert [c.name for c in unique["uq_faq_placements_page"].columns] == ["faq_id", "page"]
 
 
 def sql_type(col):
@@ -180,8 +181,8 @@ def test_placements_migration_matches_model_and_moves_data(monkeypatch):
     dropped = {c.args[1] for c in fake_op.drop_column.call_args_list}
 
     assert name == "faq_placements"
-    assert set(columns) == set(PLACEMENT.c.keys())
-    for col in PLACEMENT.c:
+    assert set(columns) == set(PLACEMENT.c.keys()) - {"page"}  # page was added later
+    for col in (c for c in PLACEMENT.c if c.name != "page"):
         assert sql_type(columns[col.name]) == sql_type(col), col.name
         assert columns[col.name].nullable == col.nullable, col.name
     assert unique == {"uq_faq_placements_treatment", "uq_faq_placements_faqs_page"}
@@ -207,7 +208,7 @@ def test_public_excludes_drafts_and_soft_deleted(mock_db):
 
 
 def test_public_default_is_the_faqs_page(mock_db):
-    assert has_condition(sent_query(mock_db), FAQPlacement.treatment_id.is_(None))
+    assert has_condition(sent_query(mock_db), FAQPlacement.page == "faqs")
 
 
 def test_public_treatment_filter_needs_a_live_treatment(mock_db):
@@ -216,7 +217,7 @@ def test_public_treatment_filter_needs_a_live_treatment(mock_db):
     assert has_condition(query, Treatment.slug == "ivf")
     assert has_condition(query, Treatment.status == "published")
     assert has_condition(query, Treatment.deleted_at.is_(None))
-    assert not has_condition(query, FAQPlacement.treatment_id.is_(None))
+    assert not has_condition(query, FAQPlacement.page == "faqs")
 
 
 def test_public_sorted_by_category_then_order_on_that_page(mock_db):
@@ -249,7 +250,7 @@ def in_schema_on(mock_db, slug, faq, live):
 
 def test_json_ld_goes_on_the_faqs_page_when_ticked(mock_db):
     assert TestClient(app).get(URL).status_code == 200  # FAQs page: always in_schema
-    faq = make_faq(pages=(None, IVF))
+    faq = make_faq(pages=("faqs", IVF))
 
     assert in_schema_on(mock_db, "ivf", faq, {IVF: "ivf"}) is False
 
@@ -275,7 +276,7 @@ def test_json_ld_skips_draft_treatments(mock_db):
 
 
 def test_admin_list_includes_drafts_and_every_page(mock_db):
-    mock_db.rows = [make_faq(status="draft"), make_faq(pages=(None, IVF))]
+    mock_db.rows = [make_faq(status="draft"), make_faq(pages=("faqs", IVF))]
 
     response = TestClient(app).get(f"{URL}/all")
     body = response.json()
@@ -284,8 +285,8 @@ def test_admin_list_includes_drafts_and_every_page(mock_db):
     assert response.status_code == 200
     assert [f["status"] for f in body["data"]] == ["draft", "published"]
     assert body["data"][1]["placements"] == [
-        {"treatment_id": None, "order": 0},
-        {"treatment_id": str(IVF), "order": 1},
+        {"page": "faqs", "treatment_id": None, "order": 0},
+        {"page": "treatment", "treatment_id": str(IVF), "order": 1},
     ]
     assert body["meta"] == {"page": 1, "page_size": 50, "total": 2}
     assert has_condition(query, FAQ.deleted_at.is_(None))
@@ -307,7 +308,7 @@ def test_admin_create_saves_a_draft_on_its_pages(mock_db):
     assert response.status_code == 201
     assert set(response.json()["data"]) == set(FAQAdmin.model_fields)
     assert saved.status == "draft" and saved.category == "general"
-    assert pages_of(saved) == {None, IVF}
+    assert pages_of(saved) == {"faqs", IVF}
     assert {p.order for p in saved.placements} == {4}  # last on each page
     mock_db.commit.assert_awaited_once()
 
@@ -347,7 +348,7 @@ def test_admin_update_changes_only_sent_fields(mock_db):
 
 
 def test_admin_update_ticks_and_unticks_pages(mock_db):
-    faq = make_faq(pages=(None, IVF))
+    faq = make_faq(pages=("faqs", IVF))
     mock_db.faq = faq
     mock_db.live_treatments = [ICSI]
 
@@ -358,7 +359,7 @@ def test_admin_update_ticks_and_unticks_pages(mock_db):
 
 
 def test_admin_update_needs_at_least_one_page(mock_db):
-    mock_db.faq = make_faq(pages=(None,))
+    mock_db.faq = make_faq(pages=("faqs",))
 
     response = TestClient(app).patch(f"{URL}/{mock_db.faq.id}", json={"on_faqs_page": False})
 
@@ -478,18 +479,18 @@ def test_change_is_saved_even_if_the_website_cannot_be_reached(mock_db, monkeypa
 # ------------------------------------------------------------------------------
 
 
-def on_page(*faqs, page=None):
+def on_page(*faqs, page="faqs"):
     """Rows as the reorder query returns them: (placement on that page, faq)."""
-    return [(next(p for p in f.placements if p.treatment_id == page), f) for f in faqs]
+    return [(next(p for p in f.placements if p.key == page), f) for f in faqs]
 
 
-def reorder(ids, page=None):
-    body = {"treatment_id": str(page) if page else None, "ids": [str(i) for i in ids]}
-    return TestClient(app).post(f"{URL}/reorder", json=body)
+def reorder(ids, page="faqs"):
+    where = {"treatment_id": str(page)} if isinstance(page, uuid.UUID) else {"page": page}
+    return TestClient(app).post(f"{URL}/reorder", json={**where, "ids": [str(i) for i in ids]})
 
 
 def test_reorder_sets_order_on_that_page_only(mock_db, refreshed):
-    first, second = make_faq(pages=(None, IVF)), make_faq(pages=(IVF,))
+    first, second = make_faq(pages=("faqs", IVF)), make_faq(pages=(IVF,))
     mock_db.rows = on_page(first, second, page=IVF)
     mock_db.number = 2  # every FAQ in the group was sent
     mock_db.slugs = ["ivf"]
@@ -606,3 +607,139 @@ def test_public_list_needs_no_login(mock_db):
 
     assert TestClient(app).get(URL).status_code == 200
     assert TestClient(app).get(f"{URL}?treatment=ivf").status_code == 200
+
+
+# ------------------------------------------------------------------------------
+# 7. The Second Opinion page
+# ------------------------------------------------------------------------------
+
+SECOND_OPINION_URL = f"{URL}?page=second-opinion"
+
+
+def test_create_on_the_second_opinion_page(mock_db):
+    payload = {"question": "Q?", "answer": "A.", "on_second_opinion_page": True}
+
+    response = TestClient(app).post(URL, json=payload)
+    (placement,) = mock_db.add.call_args.args[0].placements
+
+    assert response.status_code == 201
+    assert (placement.page, placement.treatment_id) == ("second-opinion", None)
+
+
+def test_second_opinion_page_lists_only_its_published_faqs(mock_db):
+    query = sent_query(mock_db, SECOND_OPINION_URL)
+
+    assert has_condition(query, FAQPlacement.page == "second-opinion")
+    assert has_condition(query, FAQ.status == "published")
+    assert has_condition(query, FAQ.deleted_at.is_(None))
+    assert TestClient(app).get(f"{URL}?page=blog").status_code == 422  # not a page FAQs go on
+
+
+@pytest.mark.parametrize(
+    ("pages", "on_second_opinion"),
+    [
+        (("faqs", "second-opinion"), False),  # the FAQs page comes first
+        (("second-opinion", IVF), True),  # then Second Opinion, before any treatment
+    ],
+)
+def test_json_ld_page_order_faqs_then_second_opinion(mock_db, pages, on_second_opinion):
+    faq = make_faq(pages=pages)
+    mock_db.rows = [(faq, 0)]
+
+    item = TestClient(app).get(SECOND_OPINION_URL).json()["data"][0]
+
+    assert item["in_schema"] is on_second_opinion
+    if IVF in pages:
+        assert in_schema_on(mock_db, "ivf", faq, {IVF: "ivf"}) is False
+
+
+def test_reorder_on_the_second_opinion_page_only(mock_db, refreshed):
+    first, second = make_faq(pages=("faqs", "second-opinion")), make_faq(pages=("second-opinion",))
+    mock_db.rows = on_page(first, second, page="second-opinion")
+    mock_db.number = 2
+
+    response = reorder([second.id, first.id], page="second-opinion")
+    query = mock_db.execute.call_args.args[0]
+
+    assert response.status_code == 200
+    assert [p.order for p in first.placements] == [0, 1]  # FAQs page unchanged, now 1 here
+    assert has_condition(query, FAQPlacement.page == "second-opinion")
+    assert refreshed == [["faqs"]]
+
+
+def test_unticking_the_only_page_is_refused(mock_db):
+    mock_db.faq = make_faq(pages=("second-opinion",))
+
+    response = TestClient(app).patch(
+        f"{URL}/{mock_db.faq.id}", json={"on_second_opinion_page": False}
+    )
+
+    assert response.status_code == 422
+    mock_db.commit.assert_not_awaited()
+
+
+def test_publishing_refreshes_the_second_opinion_page(mock_db, refreshed):
+    # The "faqs" tag is on the Second Opinion page's FAQ request too (lib/faqs.ts)
+    mock_db.faq = make_faq(status="draft", pages=("second-opinion",))
+
+    TestClient(app).post(f"{URL}/{mock_db.faq.id}/publish")
+
+    assert refreshed == [["faqs"]]
+
+
+def test_treatment_id_is_set_only_for_treatment_placements():
+    """The database rule, checked by a real SQL engine (SQLite understands it too)."""
+    (rule,) = [c for c in PLACEMENT.constraints if isinstance(c, sa.CheckConstraint)]
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            f"CREATE TABLE p (page TEXT, treatment_id TEXT, CHECK ({rule.sqltext}))"
+        )
+
+        def allowed(page, treatment_id) -> bool:
+            try:
+                with conn.begin_nested():
+                    conn.exec_driver_sql("INSERT INTO p VALUES (?, ?)", (page, treatment_id))
+                return True
+            except sa.exc.IntegrityError:
+                return False
+
+        assert allowed("treatment", "ivf-id")
+        assert allowed("faqs", None) and allowed("second-opinion", None)
+        assert not allowed("faqs", "ivf-id")  # a named page never has a treatment
+        assert not allowed("second-opinion", "ivf-id")
+        assert not allowed("treatment", None)  # a treatment placement needs its treatment
+        assert not allowed("blog", None)  # only known pages
+
+
+def test_second_opinion_migration(monkeypatch):
+    migration = load_migration("c4e8a2f1b6d9_second_opinion_editable")
+    fake_op = MagicMock()
+    monkeypatch.setattr(migration, "op", fake_op)
+
+    migration.upgrade()
+    sqls = [str(c.args[0]) for c in fake_op.execute.call_args_list]
+    (index,) = fake_op.create_index.call_args_list
+    (check,) = fake_op.create_check_constraint.call_args_list
+    (rule,) = [c for c in PLACEMENT.constraints if isinstance(c, sa.CheckConstraint)]
+
+    # Matches the model, and existing rows become "faqs" or "treatment"
+    assert fake_op.add_column.call_args.args[1].name == "page"
+    assert "THEN 'faqs' ELSE 'treatment'" in sqls[0]
+    assert fake_op.alter_column.call_args.kwargs == {"nullable": False}
+    assert index.args[:3] == ("uq_faq_placements_page", "faq_placements", ["faq_id", "page"])
+    assert check.args == ("ck_faq_placements_page", "faq_placements", str(rule.sqltext))
+    # Starting content: drafts, and only when the page has none yet
+    faq_inserts = [s for s in sqls if s.startswith("INSERT INTO faqs")]
+    assert len(faq_inserts) == 3
+    assert all("'draft'" in s and "NOT EXISTS" in s for s in faq_inserts)
+    page_updates = [s for s in sqls if s.startswith("UPDATE pages")]
+    assert all("sections IS NULL" in s for s in page_updates)
+    assert "pending_changes" in page_updates[0] and "status = 'published'" in page_updates[0]
+
+    fake_op.reset_mock()
+    migration.downgrade()  # can be undone
+    sqls = " ".join(str(c.args[0]) for c in fake_op.execute.call_args_list)
+    assert "DELETE FROM faq_placements WHERE page = 'second-opinion'" in sqls
+    assert fake_op.drop_column.call_args.args == ("faq_placements", "page")
+    assert fake_op.create_index.call_args.args[0] == "uq_faq_placements_faqs_page"

@@ -527,7 +527,7 @@ export interface paths {
         };
         /**
          * List published FAQs (Public)
-         * @description FAQs shown on /faqs, or on one treatment's page with ?treatment=<slug>. Never returns drafts.
+         * @description FAQs shown on /faqs, on /second-opinion with ?page=second-opinion, or on one treatment's page with ?treatment=<slug>. Never returns drafts.
          */
         get: operations["list_faqs_api_v1_faqs_get"];
         put?: never;
@@ -1592,7 +1592,7 @@ export interface components {
         };
         /**
          * FAQCreate
-         * @description At least one page: the FAQs page and/or any number of treatment pages.
+         * @description At least one page: the FAQs page, the Second Opinion page and/or treatment pages.
          */
         FAQCreate: {
             /** Question */
@@ -1609,6 +1609,11 @@ export interface components {
              * @default false
              */
             on_faqs_page: boolean;
+            /**
+             * On Second Opinion Page
+             * @default false
+             */
+            on_second_opinion_page: boolean;
             /**
              * Treatment Ids
              * @default []
@@ -1638,6 +1643,8 @@ export interface components {
         };
         /** FAQPlacementRead */
         FAQPlacementRead: {
+            /** Page */
+            page: string;
             /** Treatment Id */
             treatment_id: string | null;
             /** Order */
@@ -1650,6 +1657,12 @@ export interface components {
         FAQReorder: {
             /** Treatment Id */
             treatment_id?: string | null;
+            /**
+             * Page
+             * @default faqs
+             * @enum {string}
+             */
+            page: "faqs" | "second-opinion";
             /** Ids */
             ids: string[];
         };
@@ -1666,6 +1679,8 @@ export interface components {
             category?: string | null;
             /** On Faqs Page */
             on_faqs_page?: boolean | null;
+            /** On Second Opinion Page */
+            on_second_opinion_page?: boolean | null;
             /** Treatment Ids */
             treatment_ids?: string[] | null;
         };
@@ -1872,6 +1887,7 @@ export interface components {
             body?: {
                 [key: string]: unknown;
             } | null;
+            sections?: components["schemas"]["PageSections"] | null;
             /** Meta Title */
             meta_title?: string | null;
             /** Meta Description */
@@ -1938,8 +1954,7 @@ export interface components {
             body?: {
                 [key: string]: unknown;
             } | null;
-            /** Sections */
-            sections?: unknown[] | null;
+            sections?: components["schemas"]["PageSections"] | null;
             /** Version */
             version: number;
             /** Is Legal */
@@ -1959,6 +1974,40 @@ export interface components {
             gallery?: components["schemas"]["GalleryImage"][];
         };
         /**
+         * PageSections
+         * @description Extra parts of a page, each under its own name. Only the Second Opinion page has
+         *     any so far: its "How it works" steps.
+         */
+        PageSections: {
+            /** Steps */
+            steps?: components["schemas"]["PageStep"][];
+        };
+        /**
+         * PageSectionsIn
+         * @description The whole set of steps, in order. [] removes them all.
+         */
+        PageSectionsIn: {
+            /** Steps */
+            steps?: components["schemas"]["PageStepIn"][];
+        };
+        /**
+         * PageStep
+         * @description One "How it works" step.
+         */
+        PageStep: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+        };
+        /** PageStepIn */
+        PageStepIn: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+        };
+        /**
          * PageUpdate
          * @description Only the fields sent are changed. lock_version must match, or the save is refused.
          *
@@ -1973,6 +2022,7 @@ export interface components {
             body?: {
                 [key: string]: unknown;
             } | null;
+            sections?: components["schemas"]["PageSectionsIn"] | null;
             /** Meta Title */
             meta_title?: string | null;
             /** Meta Description */
@@ -3918,6 +3968,8 @@ export interface operations {
             query?: {
                 /** @description Treatment slug */
                 treatment?: string | null;
+                /** @description Used without ?treatment */
+                page?: "faqs" | "second-opinion";
             };
             header?: never;
             path?: never;

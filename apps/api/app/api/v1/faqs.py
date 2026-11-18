@@ -12,24 +12,41 @@ from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
 from app.models.treatment import Treatment
 from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
-from app.schemas.faq import FAQAdmin, FAQBase, FAQCreate, FAQItem, FAQReorder, FAQUpdate
+from app.schemas.faq import (
+    FAQAdmin,
+    FAQBase,
+    FAQCreate,
+    FAQItem,
+    FAQReorder,
+    FAQUpdate,
+    StandalonePage,
+)
 from app.services import revalidation
 
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_admin)]  # every admin route; the public GET "" stays open
-Page = uuid.UUID | None  # a treatment page, or None for the FAQs page
+Page = uuid.UUID | str  # a treatment's id, or "faqs" / "second-opinion"
 
 
 def _on_page(page: Page):
-    return (
-        FAQPlacement.treatment_id.is_(None) if page is None else FAQPlacement.treatment_id == page
-    )
+    if isinstance(page, uuid.UUID):
+        return FAQPlacement.treatment_id == page
+    return FAQPlacement.page == page
 
 
 def _pages(faq: FAQ) -> set[Page]:
-    return {p.treatment_id for p in faq.placements}
+    return {p.key for p in faq.placements}
+
+
+def _treatment_ids(pages: set[Page]) -> set[uuid.UUID]:
+    return {p for p in pages if isinstance(p, uuid.UUID)}
+
+
+def _chosen_pages(on_faqs: bool, on_second_opinion: bool, treatment_ids) -> set[Page]:
+    named = {"faqs": on_faqs, "second-opinion": on_second_opinion}
+    return set(treatment_ids) | {page for page, ticked in named.items() if ticked}
 
 
 async def _get_live_faq(db: AsyncSession, faq_id: uuid.UUID) -> FAQ:
@@ -46,7 +63,7 @@ async def _set_pages(db: AsyncSession, faq: FAQ, pages: set[Page]) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Choose at least one page to show the FAQ on",
         )
-    treatment_ids = pages - {None}
+    treatment_ids = _treatment_ids(pages)
     if treatment_ids:
         found = await db.scalars(
             select(Treatment.id).where(
@@ -58,19 +75,20 @@ async def _set_pages(db: AsyncSession, faq: FAQ, pages: set[Page]) -> None:
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="treatment_ids must match existing treatments",
             )
-    faq.placements = [p for p in faq.placements if p.treatment_id in pages]
+    faq.placements = [p for p in faq.placements if p.key in pages]
     for page in pages - _pages(faq):
         end = await db.scalar(
             select(func.coalesce(func.max(FAQPlacement.order) + 1, 0)).where(_on_page(page))
         )
-        faq.placements.append(FAQPlacement(treatment_id=page, order=end))
+        faq.placements.append(FAQPlacement.on(page, end))
 
 
 async def _refresh_public_faqs(
     db: AsyncSession, background_tasks: BackgroundTasks, pages: set[Page]
 ) -> None:
-    """After commit: refresh /faqs and these treatment pages (before and after the change)."""
-    ids = pages - {None}
+    """After commit: refresh /faqs, /second-opinion and these treatment pages (before and after
+    the change). The "faqs" tag covers the FAQs on both /faqs and /second-opinion."""
+    ids = _treatment_ids(pages)
     slugs = []
     if ids:
         slugs = (await db.scalars(select(Treatment.slug).where(Treatment.id.in_(ids)))).all()
@@ -81,12 +99,13 @@ async def _refresh_public_faqs(
     "",
     response_model=DataEnvelope[list[FAQItem]],
     summary="List published FAQs (Public)",
-    description="FAQs shown on /faqs, or on one treatment's page with ?treatment=<slug>. "
-    "Never returns drafts.",
+    description="FAQs shown on /faqs, on /second-opinion with ?page=second-opinion, or on one "
+    "treatment's page with ?treatment=<slug>. Never returns drafts.",
 )
 async def list_faqs(
     db: DB,
     treatment: Annotated[str | None, Query(description="Treatment slug")] = None,
+    page: Annotated[StandalonePage, Query(description="Used without ?treatment")] = "faqs",
 ):
     stmt = (
         select(FAQ, FAQPlacement.order)
@@ -102,14 +121,14 @@ async def list_faqs(
             Treatment.deleted_at.is_(None),
         )
     else:
-        stmt = stmt.where(FAQPlacement.treatment_id.is_(None))
+        stmt = stmt.where(FAQPlacement.page == page)
     rows = (await db.execute(stmt)).all()
 
-    # FAQPage JSON-LD goes on one page per FAQ: the FAQs page if it's on it,
-    # otherwise its first published treatment page by slug (A-Z)
+    # FAQPage JSON-LD goes on one page per FAQ: the FAQs page if it's on it, otherwise the
+    # Second Opinion page, otherwise its first published treatment page by slug (A-Z)
     live_slugs = {}
     if treatment:
-        ids = {p for faq, _ in rows for p in _pages(faq)} - {None}
+        ids = {p for faq, _ in rows for p in _treatment_ids(_pages(faq))}
         live_slugs = dict(
             (
                 await db.execute(
@@ -124,9 +143,10 @@ async def list_faqs(
 
     def in_schema(faq: FAQ) -> bool:
         pages = _pages(faq)
-        return not treatment or (
-            None not in pages and min(live_slugs[p] for p in pages if p in live_slugs) == treatment
-        )
+        for named in ("faqs", "second-opinion"):
+            if named in pages:
+                return not treatment and page == named
+        return bool(treatment) and min(live_slugs[p] for p in pages if p in live_slugs) == treatment
 
     data = [
         FAQItem(**FAQBase.model_validate(faq).model_dump(), order=order, in_schema=in_schema(faq))
@@ -165,8 +185,9 @@ async def list_all_faqs(
     summary="Create FAQ as a draft (Admin)",
 )
 async def create_faq(faq_in: FAQCreate, db: DB):
-    faq = FAQ(**faq_in.model_dump(exclude={"on_faqs_page", "treatment_ids"}), status="draft")
-    pages = set(faq_in.treatment_ids) | ({None} if faq_in.on_faqs_page else set())
+    page_fields = {"on_faqs_page", "on_second_opinion_page", "treatment_ids"}
+    faq = FAQ(**faq_in.model_dump(exclude=page_fields), status="draft")
+    pages = _chosen_pages(faq_in.on_faqs_page, faq_in.on_second_opinion_page, faq_in.treatment_ids)
     await _set_pages(db, faq, pages)
     db.add(faq)
     await db.commit()
@@ -185,7 +206,8 @@ async def create_faq(faq_in: FAQCreate, db: DB):
     "Their order on that page becomes 0, 1, 2, ...",
 )
 async def reorder_faqs(body: FAQReorder, db: DB, background_tasks: BackgroundTasks):
-    on_page = _on_page(body.treatment_id)
+    page = body.treatment_id or body.page
+    on_page = _on_page(page)
     found = await db.execute(
         select(FAQPlacement, FAQ)
         .join(FAQ)
@@ -218,7 +240,7 @@ async def reorder_faqs(body: FAQReorder, db: DB, background_tasks: BackgroundTas
         placement.order = position
     await db.commit()
     if any(faq.status == "published" for _, faq in ordered):
-        await _refresh_public_faqs(db, background_tasks, {body.treatment_id})
+        await _refresh_public_faqs(db, background_tasks, {page})
     return DataEnvelope(data=[FAQAdmin.model_validate(faq) for _, faq in ordered])
 
 
@@ -234,9 +256,12 @@ async def update_faq(
     faq = await _get_live_faq(db, faq_id)
     old_pages = _pages(faq)
     changes = faq_in.model_dump(exclude_unset=True)
-    on_faqs_page = changes.pop("on_faqs_page", None in old_pages)
-    treatment_ids = set(changes.pop("treatment_ids", old_pages - {None}))
-    await _set_pages(db, faq, treatment_ids | ({None} if on_faqs_page else set()))
+    pages = _chosen_pages(
+        changes.pop("on_faqs_page", "faqs" in old_pages),
+        changes.pop("on_second_opinion_page", "second-opinion" in old_pages),
+        changes.pop("treatment_ids", _treatment_ids(old_pages)),
+    )
+    await _set_pages(db, faq, pages)
     for field, value in changes.items():
         setattr(faq, field, value)
     await db.commit()

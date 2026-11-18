@@ -2317,7 +2317,7 @@
           "FAQs"
         ],
         "summary": "List published FAQs (Public)",
-        "description": "FAQs shown on /faqs, or on one treatment's page with ?treatment=<slug>. Never returns drafts.",
+        "description": "FAQs shown on /faqs, on /second-opinion with ?page=second-opinion, or on one treatment's page with ?treatment=<slug>. Never returns drafts.",
         "operationId": "list_faqs_api_v1_faqs_get",
         "parameters": [
           {
@@ -2337,6 +2337,22 @@
               "title": "Treatment"
             },
             "description": "Treatment slug"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "faqs",
+                "second-opinion"
+              ],
+              "type": "string",
+              "description": "Used without ?treatment",
+              "default": "faqs",
+              "title": "Page"
+            },
+            "description": "Used without ?treatment"
           }
         ],
         "responses": {
@@ -6393,6 +6409,11 @@
             "title": "On Faqs Page",
             "default": false
           },
+          "on_second_opinion_page": {
+            "type": "boolean",
+            "title": "On Second Opinion Page",
+            "default": false
+          },
           "treatment_ids": {
             "items": {
               "type": "string",
@@ -6409,7 +6430,7 @@
           "answer"
         ],
         "title": "FAQCreate",
-        "description": "At least one page: the FAQs page and/or any number of treatment pages."
+        "description": "At least one page: the FAQs page, the Second Opinion page and/or treatment pages."
       },
       "FAQItem": {
         "properties": {
@@ -6453,6 +6474,10 @@
       },
       "FAQPlacementRead": {
         "properties": {
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
           "treatment_id": {
             "anyOf": [
               {
@@ -6472,6 +6497,7 @@
         },
         "type": "object",
         "required": [
+          "page",
           "treatment_id",
           "order"
         ],
@@ -6490,6 +6516,15 @@
               }
             ],
             "title": "Treatment Id"
+          },
+          "page": {
+            "type": "string",
+            "enum": [
+              "faqs",
+              "second-opinion"
+            ],
+            "title": "Page",
+            "default": "faqs"
           },
           "ids": {
             "items": {
@@ -6560,6 +6595,17 @@
               }
             ],
             "title": "On Faqs Page"
+          },
+          "on_second_opinion_page": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Second Opinion Page"
           },
           "treatment_ids": {
             "anyOf": [
@@ -7033,6 +7079,16 @@
             ],
             "title": "Body"
           },
+          "sections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageSections"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meta_title": {
             "anyOf": [
               {
@@ -7207,14 +7263,12 @@
           "sections": {
             "anyOf": [
               {
-                "items": {},
-                "type": "array"
+                "$ref": "#/components/schemas/PageSections"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sections"
+            ]
           },
           "version": {
             "type": "integer",
@@ -7282,6 +7336,76 @@
         "title": "PageRead",
         "description": "A published static page (about, facility, privacy-policy, ...).\n\nNever includes pending_changes, lock_version, status or the legal reviewer's name."
       },
+      "PageSections": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PageStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "title": "PageSections",
+        "description": "Extra parts of a page, each under its own name. Only the Second Opinion page has\nany so far: its \"How it works\" steps."
+      },
+      "PageSectionsIn": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PageStepIn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "title": "PageSectionsIn",
+        "description": "The whole set of steps, in order. [] removes them all."
+      },
+      "PageStep": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "PageStep",
+        "description": "One \"How it works\" step."
+      },
+      "PageStepIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "PageStepIn"
+      },
       "PageUpdate": {
         "properties": {
           "lock_version": {
@@ -7312,6 +7436,16 @@
               }
             ],
             "title": "Body"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageSectionsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "meta_title": {
             "anyOf": [

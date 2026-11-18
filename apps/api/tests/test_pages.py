@@ -102,6 +102,18 @@ def test_get_page_returns_live_content_only(mock_db):
     assert PRIVATE_FIELDS.isdisjoint(data)
 
 
+def test_get_page_returns_published_steps_never_pending_ones(mock_db):
+    live = {"steps": [{"title": "Send a request", "description": "We call you."}]}
+    pending = {"steps": [{"title": "Unpublished", "description": "Draft step."}]}
+    mock_db.page = make_page(
+        slug="second-opinion", sections=live, pending_changes={"sections": pending}
+    )
+
+    data = TestClient(app).get("/api/v1/pages/second-opinion").json()["data"]
+
+    assert data["sections"] == live
+
+
 def test_get_page_404_when_missing(mock_db):
     response = TestClient(app).get("/api/v1/pages/does-not-exist")
 

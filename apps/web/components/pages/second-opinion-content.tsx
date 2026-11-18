@@ -1,99 +1,78 @@
-import React from "react";
 import { Breadcrumb } from "@/components/common/breadcrumb";
 import { JsonLd } from "@/components/common/json-ld";
-import { EnquiryForm } from "@/components/enquiry-form";
+import { StepTimeline } from "@/components/common/step-timeline";
+import { FaqList } from "@/components/faqs/faq-list";
+import { buttonVariants } from "@/components/ui/button";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section } from "@/components/ui/section";
-import { breadcrumbList, type Crumb } from "@/lib/json-ld";
+import { getSecondOpinionFaqs } from "@/lib/faqs";
+import { breadcrumbList, faqPage, type Crumb } from "@/lib/json-ld";
 import type { PageData } from "@/lib/pages";
+import { SecondOpinionFormCard } from "./second-opinion-form-card";
 import { SecondOpinionReasons } from "./second-opinion-reasons";
-import { SecondOpinionProcess } from "./second-opinion-process";
-import { SecondOpinionFaqs } from "./second-opinion-faqs";
-import { ShieldCheck, Award, FileCheck2 } from "lucide-react";
 
-const SLUG = "second-opinion";
-const CRUMBS: Crumb[] = [["Second Opinion", `/${SLUG}`]];
+const CRUMBS: Crumb[] = [["Second Opinion", "/second-opinion"]];
+const HEADING = "text-2xl font-bold tracking-tight text-ink sm:text-3xl";
 
-const TRUST_PILLARS = [
-  { icon: ShieldCheck, label: "100% Confidential" },
-  { icon: Award, label: "Senior Embryologist Review" },
-  { icon: FileCheck2, label: "No Re-test Pressure" },
-];
+/**
+ * The Second Opinion page. Used by /second-opinion and its admin preview.
+ * The admin edits the title, text and steps (Admin → Pages) and the questions (Admin → FAQs);
+ * a section with nothing in it is hidden.
+ */
+export async function SecondOpinionContent({ page }: { page: PageData }) {
+  const faqs = await getSecondOpinionFaqs().catch(() => []); // the page still works without them
+  const steps = page.sections?.steps ?? [];
+  const faqLd = faqPage(faqs);
 
-/** The Second Opinion page content. Used by /second-opinion and its admin preview. */
-export function SecondOpinionContent({ page }: { page: PageData }) {
   return (
     <>
-      <JsonLd graph={[breadcrumbList(CRUMBS)]} />
-      <Section tone="blush-fade" className="py-12 sm:py-16 md:py-20">
+      <JsonLd graph={faqLd ? [breadcrumbList(CRUMBS), faqLd] : [breadcrumbList(CRUMBS)]} />
+
+      <Section tone="sky-fade">
         <Breadcrumb crumbs={CRUMBS} />
-
-        {/* Hero Section */}
-        <div className="max-w-3xl mb-12 sm:mb-16">
-          <span className="eyebrow mb-2.5 block">Senior Fertility &amp; Embryology Review</span>
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">
-            {page.title || "Get a Second Opinion on Your Fertility Journey"}
-          </h1>
-
-          {/* Intro copy: smoothly incorporates CMS rich text if present */}
-          {page.body ? (
-            <div className="mt-4 text-base sm:text-lg text-mutedInk leading-relaxed">
-              <RichTextRenderer content={page.body} />
-            </div>
-          ) : (
-            <p className="mt-4 text-base sm:text-lg text-mutedInk leading-relaxed">
-              If you have faced unexpected IVF cycle outcomes, implantation failures, or unanswered questions at another clinic, our senior medical team provides an objective, empathetic audit of your medical records.
-            </p>
-          )}
-
-          {/* Quick Trust Badges */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-5">
-            {TRUST_PILLARS.map((p) => {
-              const Icon = p.icon;
-              return (
-                <div
-                  key={p.label}
-                  className="flex items-center gap-2 rounded-full border border-line bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-ink shadow-2xs"
-                >
-                  <Icon className="h-3.5 w-3.5 text-rose shrink-0" />
-                  <span>{p.label}</span>
-                </div>
-              );
-            })}
+        <div className="max-w-3xl">
+          <span className="eyebrow mb-3 block text-sky-ink">Second opinion</span>
+          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">{page.title}</h1>
+          {page.body && <RichTextRenderer content={page.body} className="mt-4" />}
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="#request-review" className={buttonVariants()}>
+              Request a review
+            </a>
+            {steps.length > 0 && (
+              <a href="#how-it-works" className={buttonVariants({ variant: "outline", className: "rounded-full border-sky-ink text-sky-ink" })}>
+                How it works ↓
+              </a>
+            )}
           </div>
         </div>
+      </Section>
 
-        {/* Two-Column Responsive Grid */}
-        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Column: Clinical Content & Guidance */}
-          <div className="min-w-0 space-y-12 sm:space-y-14 lg:col-span-7">
-            <SecondOpinionReasons />
-            <SecondOpinionProcess />
-            <SecondOpinionFaqs />
-          </div>
+      <Section className="pt-4 sm:pt-8">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2">
+          <SecondOpinionReasons />
+          {steps.length > 0 && (
+            <section id="how-it-works" aria-labelledby="steps-heading" className="min-w-0 scroll-mt-20 rounded-2xl bg-sky p-5 sm:p-8">
+              <h2 id="steps-heading" className={`${HEADING} mb-6`}>How it works</h2>
+              <StepTimeline steps={steps} tone="sky" />
+            </section>
+          )}
+        </div>
 
-          {/* Right Column: Sticky Consultation Form Card */}
-          <div className="min-w-0 lg:col-span-5 lg:sticky lg:top-20">
-            <div className="rounded-2xl border border-line bg-white p-4 sm:p-5 shadow-lg max-h-[calc(100vh-5.5rem)] overflow-y-auto">
-              <div className="mb-3">
-                <span className="eyebrow block mb-0.5 text-[11px]">Case Review</span>
-                <h2 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
-                  Request a Case Review
-                </h2>
-                <p className="mt-1 text-xs text-mutedInk leading-snug">
-                  Leave your contact details and our clinical coordination team will phone you to discuss your case history.
-                </p>
-              </div>
+        {faqs.length > 0 && (
+          <section aria-labelledby="questions-heading" className="mt-16 max-w-3xl">
+            <h2 id="questions-heading" className={`${HEADING} mb-6`}>Questions about second opinions</h2>
+            <FaqList faqs={faqs} openFirst frameless />
+          </section>
+        )}
+      </Section>
 
-              <EnquiryForm source={SLUG} compact />
-
-              <div className="mt-3 pt-2.5 border-t border-line/60 text-center">
-                <p className="text-[11px] text-mutedInk leading-tight">
-                  DPDP Act Compliant • Encrypted &amp; Strictly Confidential • We never contact your current clinic without consent.
-                </p>
-              </div>
-            </div>
-          </div>
+      <Section tone="sky" id="request-review" className="scroll-mt-20">
+        <div className="mx-auto mb-8 max-w-xl text-center">
+          <h2 className={HEADING}>Ready for a fresh look at your case?</h2>
+          <p className="mt-3 text-mutedInk">Send your details and we&apos;ll call you to take it from there.</p>
+        </div>
+        <div className="mx-auto w-full max-w-xl">
+          <SecondOpinionFormCard />
         </div>
       </Section>
     </>

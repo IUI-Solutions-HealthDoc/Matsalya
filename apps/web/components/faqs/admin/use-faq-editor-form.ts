@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
-import { CATEGORY_PATTERN, type FaqAdmin, type Page } from "./types";
+import { CATEGORY_PATTERN, pageOf, pagesBody, type FaqAdmin, type Page } from "./types";
 
 export interface FaqFormValues {
   question: string;
   answer: string;
   category: string;
-  pages: Page[]; // the ticked pages; null = the FAQs page
+  pages: Page[]; // the ticked pages: "faqs", "second-opinion" and treatment ids
 }
 type FormErrors = Partial<Record<keyof FaqFormValues, string>>;
 
@@ -18,7 +18,7 @@ function initialValues(faq: FaqAdmin | null): FaqFormValues {
     question: faq?.question ?? "",
     answer: faq?.answer ?? "",
     category: faq?.category ?? "general",
-    pages: faq ? faq.placements.map((p) => p.treatment_id) : [null], // new: the FAQs page
+    pages: faq ? faq.placements.map(pageOf) : ["faqs"], // new: the FAQs page
   };
 }
 
@@ -56,8 +56,7 @@ export function useFaqEditorForm(faq: FaqAdmin | null, onSaved: (faq: FaqAdmin) 
       question: values.question.trim(),
       answer: values.answer.trim(),
       category: values.category,
-      on_faqs_page: values.pages.includes(null),
-      treatment_ids: values.pages.filter((p): p is string => p !== null),
+      ...pagesBody(values.pages),
     };
     setSaving(true);
     setFormError(null);

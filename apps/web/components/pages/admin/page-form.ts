@@ -5,6 +5,14 @@ import type { PageAdmin } from "./types";
 // Same as the API's GALLERY_PAGES: the public pages that show a photo gallery
 export const GALLERY_PAGES = ["about", "facility"];
 export const MAX_GALLERY_PHOTOS = 50;
+// Same as the API's PAGES_WITH_SECTIONS: pages with "How it works" steps
+export const STEP_PAGES = ["second-opinion"];
+export const MAX_STEPS = 6;
+
+export interface Step {
+  title: string;
+  description: string;
+}
 
 export interface GalleryPhoto {
   media: MediaItem;
@@ -20,6 +28,7 @@ export interface PageFormValues {
   reviewedBy: string; // legal pages only
   reviewedOn: string; // yyyy-mm-dd or "", legal pages only
   gallery: GalleryPhoto[]; // About and Facility only, in display order
+  steps: Step[]; // Second Opinion only, in order
 }
 export type PageFormErrors = Partial<Record<keyof PageFormValues, string>>;
 
@@ -35,6 +44,7 @@ export function initialValues(page: PageAdmin | null): PageFormValues {
       media: photo.media as MediaItem,
       caption: photo.caption ?? "",
     })),
+    steps: page?.sections?.steps ?? [],
   };
 }
 
@@ -48,6 +58,9 @@ export function validate(v: PageFormValues): PageFormErrors {
     errors.metaDescription = "Keep the SEO description under 500 characters.";
   }
   if (v.reviewedBy.trim().length > 255) errors.reviewedBy = "Keep the name under 255 characters.";
+  if (v.steps.some((s) => !s.title.trim() || !s.description.trim())) {
+    errors.steps = "Each step needs a title and a description.";
+  }
   return errors;
 }
 
@@ -58,18 +71,20 @@ export function validateForPublish(v: PageFormValues): PageFormErrors {
   return errors;
 }
 
-/** What the page allows besides its text: legal review details, or a gallery. */
+/** What the page allows besides its text: legal review details, a gallery, or steps. */
 export interface PageKind {
   isLegal: boolean;
   hasGallery: boolean;
+  hasSteps: boolean;
 }
 
 export function pageKind(page: PageAdmin | null): PageKind {
-  return { isLegal: page?.is_legal ?? false, hasGallery: GALLERY_PAGES.includes(page?.slug ?? "") };
+  const slug = page?.slug ?? "";
+  return { isLegal: page?.is_legal ?? false, hasGallery: GALLERY_PAGES.includes(slug), hasSteps: STEP_PAGES.includes(slug) };
 }
 
-/** The fields as the API expects them. Legal review and gallery fields only where allowed. */
-export function toBody(v: PageFormValues, { isLegal, hasGallery }: PageKind) {
+/** The fields as the API expects them. Legal review, gallery and steps fields only where allowed. */
+export function toBody(v: PageFormValues, { isLegal, hasGallery, hasSteps }: PageKind) {
   return {
     title: v.title.trim(),
     body: (v.body as Record<string, unknown> | null) ?? null,
@@ -81,6 +96,9 @@ export function toBody(v: PageFormValues, { isLegal, hasGallery }: PageKind) {
     }),
     ...(hasGallery && {
       gallery: v.gallery.map((photo) => ({ media_id: photo.media.id, caption: photo.caption.trim() || null })),
+    }),
+    ...(hasSteps && {
+      sections: { steps: v.steps.map((s) => ({ title: s.title.trim(), description: s.description.trim() })) },
     }),
   };
 }

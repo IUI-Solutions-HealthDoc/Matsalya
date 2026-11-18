@@ -279,7 +279,7 @@ SiteStat                            # edits go live directly (no drafts of edits
 
 Page                                # about, facility, second-opinion, privacy, terms
 ├── id, slug, title
-├── body (rich text JSON), sections (JSON, optional)
+├── body (rich text JSON), sections (JSON by name, optional; e.g. {"steps": [...]} on second-opinion)
 ├── version (int)
 ├── is_medical (bool), is_legal (bool)
 ├── legal_reviewed_by, legal_reviewed_at          # optional, for privacy/terms
@@ -328,7 +328,8 @@ FAQ
 
 FAQPlacement                        # one row per page an FAQ is shown on
 ├── faq_id (FK, cascade)
-├── treatment_id (FK, restrict; empty = the FAQs page)
+├── page (faqs | second-opinion | treatment)
+├── treatment_id (FK, restrict; set only when page = treatment, enforced by a check rule)
 ├── order                           # position on that page (within its category)
 └── unique per FAQ and page (two partial unique indexes)
 
@@ -388,6 +389,7 @@ RateLimitBucket                     # Unlogged / simple table for shared rate li
 | Success Story | Title · Story text · Optional treatment link · Consent note (internal) |
 | Blog post | Title · Excerpt · Content · Cover image · Author (default "Clinic medical team") |
 | About / Facility | Narrative sections + gallery (MediaAttachment) |
+| Second Opinion | Title · Text · "Is this for you?" (in code) · How it works steps (Page sections, admin-editable) · Questions (FAQs placed on the page) · Case review form |
 | Home | Hero · Journey chooser · Verified stats · Featured treatments · Stories · Book Your Consultation CTA |
 
 ### 7.3 Translation readiness

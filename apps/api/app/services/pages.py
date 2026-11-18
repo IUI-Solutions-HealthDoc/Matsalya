@@ -32,6 +32,8 @@ from app.schemas.page import (
 from app.services import page_gallery
 from app.services.rich_text import has_text
 
+PAGES_WITH_SECTIONS = {"second-opinion"}  # pages with extra parts, e.g. "How it works" steps
+
 
 def draft_values(page: Page) -> dict[str, Any]:
     """The page's public fields as the admin is editing them: live values plus pending edits."""
@@ -61,6 +63,7 @@ def to_admin(page: Page, gallery: list[GalleryItemAdmin] | None = None) -> PageA
     return PageAdmin(
         **to_list_item(page).model_dump(),
         body=values["body"],
+        sections=values["sections"],
         meta_title=values["meta_title"],
         meta_description=values["meta_description"],
         legal_reviewed_by=page.legal_reviewed_by,
@@ -98,6 +101,8 @@ async def update_page(db: AsyncSession, page: Page, page_in: PageUpdate) -> None
     legal = {k: v for k, v in changes.items() if k in LEGAL_FIELDS}
     if legal and not page.is_legal:
         raise _unprocessable("Legal review details are only for the Privacy Policy and Terms")
+    if "sections" in content and page.slug not in PAGES_WITH_SECTIONS:
+        raise _unprocessable("Only the Second Opinion page has steps")
     gallery = page_in.gallery if "gallery" in page_in.model_fields_set else None
     if gallery is not None:
         await page_gallery.check_entries(db, page, gallery)

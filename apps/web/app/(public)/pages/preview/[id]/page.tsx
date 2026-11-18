@@ -33,7 +33,7 @@ export default async function PagePreviewPage({ params }: PreviewPageProps) {
     slug: admin.slug,
     title: admin.title,
     body: admin.body,
-    sections: null,
+    sections: admin.sections ?? null, // draft steps included
     version: admin.version,
     is_legal: admin.is_legal,
     meta_title: admin.meta_title,

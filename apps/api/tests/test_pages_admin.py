@@ -162,7 +162,7 @@ def test_admin_page_shows_pending_edits_and_legal_review():
     assert data["has_pending_changes"] is True
     assert data["legal_reviewed_by"] == "Adv. S. Kulkarni"
     assert data["lock_version"] == 3
-    assert "sections" not in data
+    assert data["sections"] is None  # only the Second Opinion page has sections (its steps)
 
 
 async def test_get_page_404_when_missing_or_deleted():
@@ -264,6 +264,57 @@ async def test_edit_refuses_out_of_date_lock_version():
 
     await assert_http_error(service.update_page(db, page, PageUpdate(lock_version=1)), 409)
     db.commit.assert_not_awaited()
+
+
+STEPS = {"steps": [{"title": "Send a request", "description": "We call you."}]}
+
+
+def second_opinion(**overrides) -> Page:
+    return make_page(slug="second-opinion", title="Second Opinion", **overrides)
+
+
+async def test_steps_on_a_draft_page_save_directly():
+    page = second_opinion(status="draft")
+
+    await service.update_page(make_db(), page, PageUpdate(lock_version=3, sections=STEPS))
+
+    assert page.sections == STEPS and page.pending_changes is None
+
+
+async def test_steps_on_a_live_page_wait_until_published():
+    page = second_opinion(status="published", sections={"steps": []})
+
+    await service.update_page(make_db(), page, PageUpdate(lock_version=3, sections=STEPS))
+
+    assert page.sections == {"steps": []}  # the website still shows the old steps
+    assert page.pending_changes == {"sections": STEPS}
+    assert service.to_admin(page).sections.model_dump() == STEPS  # the admin sees the draft
+
+    await service.publish_page(make_db(), page, lock_version=4)
+
+    assert page.sections == STEPS and page.pending_changes is None
+
+
+async def test_steps_refused_on_other_pages():
+    page = make_page(slug="about")
+    db = make_db()
+
+    edit = PageUpdate(lock_version=3, sections=STEPS)
+    await assert_http_error(service.update_page(db, page, edit), 422)
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [{"title": "  ", "description": "We call you."}],  # blank title
+        [{"title": "Send a request", "description": ""}],  # no description
+        [{"title": "Step", "description": "Text."}] * 7,  # more than 6
+    ],
+)
+def test_steps_must_be_complete_and_at_most_six(steps):
+    with pytest.raises(ValidationError):
+        PageUpdate(lock_version=3, sections={"steps": steps})
 
 
 def test_edit_endpoint_does_not_refresh_the_website():

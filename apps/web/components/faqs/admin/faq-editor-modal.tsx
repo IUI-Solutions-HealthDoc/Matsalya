@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { FaqCategoryField } from "./faq-category-field";
 import { FaqPagePicker } from "./faq-page-picker";
-import type { FaqAdmin, TreatmentOption } from "./types";
+import { isTreatmentPage, NAMED_PAGES, type FaqAdmin, type TreatmentOption } from "./types";
 import { useFaqEditorForm } from "./use-faq-editor-form";
 
 interface FaqEditorModalProps {
@@ -47,9 +47,9 @@ export function FaqEditorModal({ faq, categories, treatments, onClose, onSaved }
   const { values, errors, formError, saving, setField, save } = useFaqEditorForm(faq, onSaved);
   // A ticked draft treatment isn't in the public list: keep it listed so saving doesn't untick it
   const pages = [
-    null,
+    ...NAMED_PAGES,
     ...treatments.map((t) => t.id),
-    ...values.pages.filter((p) => p && !treatments.some((t) => t.id === p)),
+    ...values.pages.filter((p) => isTreatmentPage(p) && !treatments.some((t) => t.id === p)),
   ];
 
   return (

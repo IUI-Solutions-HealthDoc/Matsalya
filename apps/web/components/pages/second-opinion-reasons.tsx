@@ -1,76 +1,30 @@
-import React from "react";
-import { RotateCcw, Microscope, HelpCircle, ShieldAlert } from "lucide-react";
+import { Check } from "lucide-react";
 
-interface ReasonItem {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  description: string;
-}
-
-const REASONS: ReasonItem[] = [
-  {
-    icon: RotateCcw,
-    title: "Prior IVF or IUI Failures",
-    description:
-      "If you have experienced one or more unsuccessful embryo transfers, a fresh audit of endometrial timing, stimulation curves, and protocol selection can uncover actionable adjustments.",
-  },
-  {
-    icon: Microscope,
-    title: "Embryo Development Concerns",
-    description:
-      "When fertilisation rates, egg maturity, or Day 5 blastocyst formation fall below expected benchmarks, our embryology director reviews the laboratory parameters.",
-  },
-  {
-    icon: HelpCircle,
-    title: "Unexplained Infertility",
-    description:
-      "When standard diagnostic tests show no clear obstacle, advanced investigations—such as sperm DNA fragmentation or uterine cavity assessment—can provide definitive answers.",
-  },
-  {
-    icon: ShieldAlert,
-    title: "Questioning Add-on Treatments",
-    description:
-      "Before committing to expensive or invasive add-ons (PGT-A, ERA, PRP), get an independent, evidence-based clinical opinion on whether they are truly indicated for you.",
-  },
+// Kept in code: general situations that rarely change (the steps and questions are in the admin)
+const REASONS = [
+  "Earlier IVF or IUI cycles didn't work",
+  "You have questions about your embryos",
+  "No clear reason has been found",
+  "You're unsure about extra treatments you were offered",
 ];
 
+/** "Is this for you?" as four boxes, two per row (one per row on very small phones). */
 export function SecondOpinionReasons() {
   return (
-    <section aria-labelledby="reasons-heading" className="space-y-5">
-      <div>
-        <span className="eyebrow block mb-1.5">Clinical Indicators</span>
-        <h2
-          id="reasons-heading"
-          className="text-2xl sm:text-3xl font-bold text-ink tracking-tight"
-        >
-          When to Consider a Second Opinion
-        </h2>
-        <p className="mt-2 text-sm sm:text-base text-mutedInk leading-relaxed">
-          Fertility care is a deeply personal journey. A fresh, unbiased assessment from senior specialists helps you move forward with clarity, confidence, and reassurance.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-        {REASONS.map((reason) => {
-          const Icon = reason.icon;
-          return (
-            <div
-              key={reason.title}
-              className="rounded-2xl border border-line/80 bg-white p-5 sm:p-6 shadow-2xs hover:border-rose/30 transition-colors flex flex-col justify-between"
-            >
-              <div>
-                <div className="h-10 w-10 rounded-xl bg-rose/10 text-rose flex items-center justify-center mb-3.5">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-bold text-ink mb-1.5">{reason.title}</h3>
-                <p className="text-xs sm:text-sm text-mutedInk leading-relaxed">
-                  {reason.description}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+    <section aria-labelledby="reasons-heading" className="min-w-0">
+      <h2 id="reasons-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        Is this for you?
+      </h2>
+      <ul className="mt-6 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+        {REASONS.map((reason) => (
+          <li key={reason} className="flex flex-col gap-3 rounded-2xl border border-sky-2 bg-white p-4 sm:p-5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-ink text-white" aria-hidden="true">
+              <Check className="h-4 w-4" strokeWidth={3} />
+            </span>
+            <span className="font-semibold leading-snug text-ink">{reason}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

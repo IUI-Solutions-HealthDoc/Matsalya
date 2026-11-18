@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import type { StatusFilter } from "./use-faq-admin";
-import { shownOnLabel, type TreatmentOption } from "./types";
+import { NAMED_PAGES, shownOnLabel, type TreatmentOption } from "./types";
 
 const STATUS_FILTERS: { label: string; value: StatusFilter }[] = [
   { label: "All", value: "all" },
@@ -43,7 +43,11 @@ export function FaqAdminFilters(props: FaqAdminFiltersProps) {
         className="h-9 w-full min-w-0 rounded-full border border-border bg-card px-3 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose/20 sm:w-auto"
       >
         <option value="all">Shown on: anywhere</option>
-        <option value="global">{shownOnLabel(null, treatments)}</option>
+        {NAMED_PAGES.map((page) => (
+          <option key={page} value={page}>
+            {shownOnLabel(page, treatments)}
+          </option>
+        ))}
         {treatments.map((t) => (
           <option key={t.id} value={t.id}>
             {t.title}
