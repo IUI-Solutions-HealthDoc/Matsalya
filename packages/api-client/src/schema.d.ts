@@ -1434,7 +1434,7 @@ export interface components {
             /** Phone */
             phone: string;
             /** Email */
-            email?: string | null;
+            email: string;
             /**
              * Preferred Language
              * @default English

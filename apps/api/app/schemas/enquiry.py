@@ -3,41 +3,37 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
+from email_validator import EmailNotValidError, validate_email
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class EnquiryBase(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    phone: str = Field(min_length=7, max_length=50)
-    email: str | None = Field(default=None, max_length=255)
+    phone: str = Field(max_length=50)  # an Indian mobile, saved as its 10 digits
+    email: str = Field(max_length=255)  # required: the visitor's auto-reply goes here
     preferred_language: str = Field(default="English", max_length=50)
     message: str | None = Field(default=None, max_length=3000)
     source_page: str = Field(default="contact", max_length=255)
     treatment_id: uuid.UUID | None = None
     utm: dict[str, Any] | None = None
 
-    @field_validator("email", mode="before")
+    @field_validator("email")
     @classmethod
-    def validate_email_optional(cls, v: Any) -> str | None:
-        if v is None:
-            return None
-        if isinstance(v, str):
-            v_str = v.strip()
-            if not v_str:
-                return None
-            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", v_str):
-                raise ValueError("Invalid email format.")
-            return v_str
-        return str(v)
+    def validate_email(cls, v: str) -> str:
+        try:  # checks the format only; no network lookup
+            return validate_email(v.strip(), check_deliverability=False).normalized
+        except EmailNotValidError:
+            raise ValueError("Enter a valid email address, e.g. name@gmail.com.") from None
 
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
-        cleaned = re.sub(r"[\s\-\(\)\.]", "", v)
-        digits = re.sub(r"\D", "", cleaned)
-        if len(digits) < 7 or len(digits) > 15:
-            raise ValueError("Phone number must contain between 7 and 15 digits.")
-        return v.strip()
+        """Indian mobiles only: 10 digits starting 6-9. A +91, 91 or 0 in front is removed."""
+        digits = re.sub(r"[\s\-()]", "", v)
+        digits = re.sub(r"^(?:\+?91|0)(?=\d{10}$)", "", digits)
+        if not re.fullmatch(r"[6-9]\d{9}", digits):
+            raise ValueError("Enter a 10-digit mobile number starting with 6, 7, 8 or 9.")
+        return digits
 
 
 class EnquiryCreate(EnquiryBase):

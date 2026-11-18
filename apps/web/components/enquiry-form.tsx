@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { EnquirySuccessView } from "./enquiry-success-view";
+import { ContactFields } from "./enquiry-contact-fields";
 import { useEnquiryForm } from "./use-enquiry-form";
 
 interface EnquiryFormProps {
@@ -22,6 +23,8 @@ export function EnquiryForm({
     loading,
     submitted,
     errorMessage,
+    fieldErrors,
+    touch,
     handleSubmit,
   } = useEnquiryForm({ source, treatmentId });
 
@@ -64,38 +67,13 @@ export function EnquiryForm({
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1">
-          <label htmlFor="phone" className="text-sm font-semibold text-ink flex items-center gap-1">
-            Phone Number <span className="text-rose font-bold" aria-hidden="true">*</span>
-          </label>
-          <input
-            id="phone"
-            type="tel"
-            required
-            autoComplete="tel"
-            value={formData.phone}
-            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-            className="w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-rose focus:ring-2 focus:ring-blush-2"
-            placeholder="+91 98765 00000"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="email" className="text-sm font-semibold text-ink flex items-center gap-1">
-            Email Address <span className="text-xs font-normal text-mutedInk">(optional)</span>
-          </label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            className="w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-rose focus:ring-2 focus:ring-blush-2"
-            placeholder="you@example.com"
-          />
-        </div>
-      </div>
+      <ContactFields
+        phone={formData.phone}
+        email={formData.email}
+        errors={fieldErrors}
+        onChange={(field, value) => setFormData((prev) => ({ ...prev, [field]: value }))}
+        onLeave={touch}
+      />
 
       <div className="space-y-1">
         <label htmlFor="lang" className="text-sm font-semibold text-ink">
