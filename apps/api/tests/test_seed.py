@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from PIL import Image
 
 from app import seed
 from app.schemas.treatment import TreatmentDetail
@@ -172,6 +173,42 @@ async def test_seed_media_swaps_old_placeholders_for_photos_in_place():
     assert first is old_rows[0]
     assert first.alt_text == spec["alt_text"]
     assert (first.width, first.height) == (1200, 800)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("alt_text", "swapped"), [("previous", True), ("Edited by an admin", False)]
+)
+async def test_seed_media_swaps_a_replaced_seed_photo_but_not_an_admin_edit(alt_text, swapped):
+    spec = next(i for i in seed.SEED_IMAGES if "replaces" in i)
+    row = MagicMock(
+        key="uploads/ivf.jpg", alt_text=spec["replaces"] if alt_text == "previous" else alt_text
+    )
+    rows = {spec["filename"]: row}
+    with (
+        patch.object(
+            seed,
+            "_get_by",
+            new_callable=AsyncMock,
+            side_effect=lambda db, model, filename: rows.get(filename, MagicMock(alt_text="Kept")),
+        ),
+        patch.object(seed.media_service, "upload_file_to_s3", new_callable=AsyncMock) as mock_put,
+    ):
+        await seed.seed_media(AsyncMock())
+
+    if swapped:  # the new photo goes into the same row and storage key
+        assert [c.args[1] for c in mock_put.await_args_list] == ["uploads/ivf.jpg"]
+        assert row.alt_text == spec["alt_text"]
+    else:
+        mock_put.assert_not_awaited()
+        assert row.alt_text == "Edited by an admin"
+
+
+def test_treatment_photos_are_1200x800_jpegs_without_exif():
+    for spec in seed.SEED_IMAGES:
+        if "replaces" in spec:
+            photo = Image.open(seed.SEED_PHOTOS_DIR / spec["filename"])
+            assert (photo.format, photo.size, len(photo.getexif())) == ("JPEG", (1200, 800), 0)
 
 
 @pytest.mark.asyncio
