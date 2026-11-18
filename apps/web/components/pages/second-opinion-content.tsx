@@ -79,7 +79,11 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
       </Section>
 
       {/* Same blue-to-pink band as the booking band on the treatment pages (ConsultationCta) */}
-      <Section tone="sky" id="request-review" className="scroll-mt-20 bg-gradient-to-br from-sky to-blush">
+      <Section
+        tone="sky"
+        id="request-review"
+        className="scroll-mt-20 bg-gradient-to-br from-sky/60 via-blush/40 to-rose-50/40 border-b-0 pb-16 sm:pb-20"
+      >
         <div className="mx-auto max-w-xl text-center">
           <h2 className={HEADING}>Ready for a fresh look at your case?</h2>
           <p className="mt-3 text-mutedInk">Send your details and we&apos;ll call you to take it from there.</p>

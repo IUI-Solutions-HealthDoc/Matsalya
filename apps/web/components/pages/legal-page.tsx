@@ -36,7 +36,7 @@ export function LegalArticle({ page }: { page: PageData }) {
   });
 
   return (
-    <article className="py-12 md:py-20 min-h-screen">
+    <article className="pt-24 pb-12 md:pt-32 md:pb-20 min-h-screen">
       <JsonLd graph={[breadcrumbList(crumbs)]} />
       <div className="container mx-auto max-w-[840px] px-6">
         <Breadcrumb crumbs={crumbs} />

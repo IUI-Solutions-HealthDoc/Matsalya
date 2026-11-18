@@ -26,7 +26,7 @@ export default async function BlogPage() {
   }
 
   return (
-    <div className="py-16 md:py-24 bg-gradient-to-b from-blush/60 via-white to-sky/30 min-h-screen">
+    <div className="pt-24 pb-16 md:pt-32 md:pb-24 bg-gradient-to-b from-blush/60 via-white to-sky/30 min-h-screen">
       <div className="container mx-auto max-w-[1120px] px-6">
         {/* Page Hero Header */}
         <div className="max-w-2xl mx-auto text-center mb-12">

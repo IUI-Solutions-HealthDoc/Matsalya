@@ -512,7 +512,7 @@ export default async function HomePage() {
       {/* --------------------------------------------------------------------- */}
       {/* 10. BOOK CONSULTATION / CONTACT REQUEST FORM                          */}
       {/* --------------------------------------------------------------------- */}
-      <section id="book" className="py-24 bg-gradient-to-b from-white to-blush border-t border-line">
+      <section id="book" className="py-24 bg-gradient-to-b from-white via-blush/40 to-rose-50/40 border-t border-line border-b-0">
         <div className="container mx-auto max-w-[1120px] px-6">
           <div className="mx-auto max-w-[960px] rounded-3xl bg-white border border-line shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
             {/* Left Column: Hospitality Copy & Helpline */}
