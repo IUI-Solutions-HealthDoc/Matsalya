@@ -11,9 +11,9 @@ export async function OtherTreatments({ currentId }: { currentId: string }) {
     <Section>
       <SectionHeader title="Other treatments" />
       <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {others.map((t) => (
+        {others.map((t, i) => (
           <li key={t.id}>
-            <TreatmentCard treatment={t} />
+            <TreatmentCard treatment={t} tone={i % 2 ? "blue" : "pink"} />
           </li>
         ))}
       </ul>
