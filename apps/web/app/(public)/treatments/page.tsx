@@ -43,9 +43,9 @@ export default async function TreatmentsPage() {
           <TreatmentsFallback />
         ) : treatments.length > 0 ? (
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {treatments.map((treatment) => (
+            {treatments.map((treatment, i) => (
               <li key={treatment.id}>
-                <TreatmentCard treatment={treatment} />
+                <TreatmentCard treatment={treatment} tone={i % 2 ? "blue" : "pink"} />
               </li>
             ))}
           </ul>

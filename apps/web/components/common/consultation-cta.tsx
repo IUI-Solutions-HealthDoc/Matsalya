@@ -13,7 +13,8 @@ export function ConsultationCta({
   description = "Send us a request and our team will call you back to talk through your options.",
 }: ConsultationCtaProps) {
   return (
-    <Section tone="sky">
+    // A soft blue-to-pink fade over the light-blue band
+    <Section tone="sky" className="bg-gradient-to-br from-sky to-blush">
       <SectionHeader align="center" title={title} description={description} />
       <div className="flex justify-center">
         <Link href="/contact" className={buttonVariants()}>
