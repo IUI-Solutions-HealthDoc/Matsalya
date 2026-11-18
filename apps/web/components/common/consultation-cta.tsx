@@ -13,10 +13,10 @@ export function ConsultationCta({
   description = "Send us a request and our team will call you back to talk through your options.",
 }: ConsultationCtaProps) {
   return (
-    // A soft blue-to-pink fade over the light-blue band that blends seamlessly into the footer
+    // Seamless theme gradient that flows directly into the footer without any dividing line
     <Section
-      tone="sky"
-      className="bg-gradient-to-br from-sky/60 via-blush/40 to-rose-50/40 border-b-0 pb-16 sm:pb-20"
+      tone="white"
+      className="bg-gradient-to-b from-sky-50/50 via-blush/30 to-rose-50/40 border-0 pb-16 sm:pb-20"
     >
       <SectionHeader align="center" title={title} description={description} />
       <div className="flex justify-center">

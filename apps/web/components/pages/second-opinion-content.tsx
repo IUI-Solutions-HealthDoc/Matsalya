@@ -75,11 +75,11 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
         )}
       </Section>
 
-      {/* Same blue-to-pink band as the booking band on the treatment pages (ConsultationCta) */}
+      {/* Seamless theme gradient matching ConsultationCta that flows directly into the footer */}
       <Section
-        tone="sky"
+        tone="white"
         id="request-review"
-        className="scroll-mt-20 bg-gradient-to-br from-sky/60 via-blush/40 to-rose-50/40 border-b-0 pb-16 sm:pb-20"
+        className="scroll-mt-20 bg-gradient-to-b from-sky-50/50 via-blush/30 to-rose-50/40 border-0 pb-16 sm:pb-20"
       >
         <div className="mx-auto max-w-xl text-center">
           <h2 className={HEADING}>Ready for a fresh look at your case?</h2>
