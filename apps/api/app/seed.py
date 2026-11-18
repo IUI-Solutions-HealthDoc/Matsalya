@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers
 
@@ -103,6 +103,11 @@ SEED_IMAGES: list[dict[str, Any]] = [
         "caption": "Recovery ward",
     },
     {
+        "filename": "seed-facility-theatre.jpg",
+        "alt_text": "Our team in the egg collection theatre",
+        "caption": "Egg collection theatre",
+    },
+    {
         "filename": "seed-about-centre.jpg",
         "alt_text": "The Matsalya centre building",
         "caption": "Our centre",
@@ -144,14 +149,25 @@ SEED_PAGES: list[dict[str, Any]] = [
             "Our centre includes an in-house embryology lab, private consultation rooms and "
             "a comfortable recovery area.",
         ),
-        # New photos go after lab and room, so galleries seeded before keep their order
         "gallery": [
+            "seed-facility-reception.jpg",
             "seed-facility-lab.jpg",
             "seed-facility-room.jpg",
-            "seed-facility-reception.jpg",
             "seed-facility-procedure.jpg",
             "seed-facility-recovery.jpg",
-            "seed-ivf.jpg",
+            "seed-facility-theatre.jpg",
+        ],
+        # Galleries earlier seeds created; one still exactly like this is rebuilt as "gallery"
+        "old_galleries": [
+            ["seed-facility-lab.jpg", "seed-facility-room.jpg"],
+            [
+                "seed-facility-lab.jpg",
+                "seed-facility-room.jpg",
+                "seed-facility-reception.jpg",
+                "seed-facility-procedure.jpg",
+                "seed-facility-recovery.jpg",
+                "seed-ivf.jpg",
+            ],
         ],
         "meta_title": "Facility Tour | Matsalya",
         "meta_description": "See the embryology lab and consultation rooms at Matsalya.",
@@ -468,6 +484,8 @@ async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
     added = 0
     for spec in SEED_PAGES:
         page = await _get_by(db, Page, slug=spec["slug"])
+        if page is not None and spec.get("old_galleries"):
+            await _clear_old_seed_gallery(db, page, spec["old_galleries"])
         if page is None:
             page = Page(
                 slug=spec["slug"],
@@ -490,6 +508,25 @@ async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
             caption = IMAGE_CAPTIONS.get(filename)
             added += await _seed_gallery_image(db, page, images[filename], order, caption)
     return added
+
+
+async def _clear_old_seed_gallery(
+    db: AsyncSession, page: Page, old_galleries: list[list[str]]
+) -> None:
+    """Removes the page's gallery if it is still exactly one an earlier seed created, so it is
+    re-added in the current photos and order. A gallery an admin has changed is left alone."""
+    gallery = MediaAttachment.entity_id == page.id, MediaAttachment.category == "gallery"
+    filenames = await db.execute(
+        select(Media.filename)
+        .join(MediaAttachment, MediaAttachment.media_id == Media.id)
+        .where(MediaAttachment.entity_type == "page", *gallery)
+        .order_by(MediaAttachment.order)
+    )
+    if list(filenames.scalars()) in old_galleries:
+        await db.execute(
+            delete(MediaAttachment).where(MediaAttachment.entity_type == "page", *gallery)
+        )
+        await db.flush()
 
 
 async def _seed_privacy_version(db: AsyncSession, page: Page) -> int:
