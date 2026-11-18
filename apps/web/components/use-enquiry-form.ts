@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 interface UseEnquiryFormProps {
   source?: string;
   treatmentId?: string;
+  onSent?: () => void;
 }
 
 const CONSENT_UNAVAILABLE_MESSAGE =
@@ -33,7 +34,7 @@ async function fetchConsentVersion(): Promise<number | null> {
   }
 }
 
-export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryFormProps) {
+export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: UseEnquiryFormProps) {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -133,6 +134,7 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
       }
 
       setSubmitted(true);
+      onSent?.();
     } catch (err: unknown) {
       setErrorMessage(
         err instanceof Error

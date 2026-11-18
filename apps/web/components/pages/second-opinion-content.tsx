@@ -8,20 +8,32 @@ import { Section } from "@/components/ui/section";
 import { getSecondOpinionFaqs } from "@/lib/faqs";
 import { breadcrumbList, faqPage, type Crumb } from "@/lib/json-ld";
 import type { PageData } from "@/lib/pages";
-import { SecondOpinionFormCard } from "./second-opinion-form-card";
+import { RequestReviewModal } from "./second-opinion-request";
 import { SecondOpinionReasons } from "./second-opinion-reasons";
 
 const CRUMBS: Crumb[] = [["Second Opinion", "/second-opinion"]];
 const HEADING = "text-2xl font-bold tracking-tight text-ink sm:text-3xl";
 
+// Shown until the admin publishes steps (Admin → Pages → Second Opinion), so the section is never empty
+const DEFAULT_STEPS = [
+  {
+    title: "Send a request",
+    description:
+      "Our team calls you to understand your history and tells you which reports to keep ready, such as past cycle sheets and recent hormone tests.",
+  },
+  { title: "We review your records", description: "Our doctors and embryologists go through your past cycles and reports." },
+  { title: "One-to-one consultation", description: "In person or by video: your options and a clear next step." },
+];
+
 /**
  * The Second Opinion page. Used by /second-opinion and its admin preview.
- * The admin edits the title, text and steps (Admin → Pages) and the questions (Admin → FAQs);
- * a section with nothing in it is hidden.
+ * The admin edits the title, text and steps (Admin → Pages) and the questions (Admin → FAQs).
+ * With no published steps the default steps show; with no published questions that section is hidden.
  */
 export async function SecondOpinionContent({ page }: { page: PageData }) {
   const faqs = await getSecondOpinionFaqs().catch(() => []); // the page still works without them
-  const steps = page.sections?.steps ?? [];
+  const published = page.sections?.steps ?? [];
+  const steps = published.length > 0 ? published : DEFAULT_STEPS;
   const faqLd = faqPage(faqs);
 
   return (
@@ -51,7 +63,7 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2">
           <SecondOpinionReasons />
           {steps.length > 0 && (
-            <section id="how-it-works" aria-labelledby="steps-heading" className="min-w-0 scroll-mt-20 rounded-2xl bg-sky p-5 sm:p-8">
+            <section id="how-it-works" aria-labelledby="steps-heading" className="min-w-0 scroll-mt-20 rounded-2xl bg-gradient-to-br from-sky to-blush p-5 sm:p-8">
               <h2 id="steps-heading" className={`${HEADING} mb-6`}>How it works</h2>
               <StepTimeline steps={steps} tone="sky" />
             </section>
@@ -66,15 +78,17 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
         )}
       </Section>
 
-      <Section tone="sky" id="request-review" className="scroll-mt-20">
-        <div className="mx-auto mb-8 max-w-xl text-center">
+      {/* Same blue-to-pink band as the booking band on the treatment pages (ConsultationCta) */}
+      <Section tone="sky" id="request-review" className="scroll-mt-20 bg-gradient-to-br from-sky to-blush">
+        <div className="mx-auto max-w-xl text-center">
           <h2 className={HEADING}>Ready for a fresh look at your case?</h2>
           <p className="mt-3 text-mutedInk">Send your details and we&apos;ll call you to take it from there.</p>
-        </div>
-        <div className="mx-auto w-full max-w-xl">
-          <SecondOpinionFormCard />
+          <a href="#request-review" className={buttonVariants({ className: "mt-8" })}>
+            Request a review
+          </a>
         </div>
       </Section>
+      <RequestReviewModal />
     </>
   );
 }
