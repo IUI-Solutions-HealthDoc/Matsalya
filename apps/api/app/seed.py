@@ -2,18 +2,19 @@
 Sample data for local development and staging: `python -m app.cli seed`.
 
 Safe to re-run: rows are matched by slug (or filename / email) and only missing ones are
-added. Nothing is updated or deleted. Placeholder images are uploaded through the media
-service, so object storage must be running (MinIO locally: `make docker-up`).
+added. Nothing is deleted, and the only update is swapping old generated colour placeholders
+for the stock photos in app/seed_photos/. Images are uploaded through the media service, so
+object storage must be running (MinIO locally: `make docker-up`).
 
 All people, emails and phone numbers are fictional.
 """
 
 import io
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, UploadFile
-from PIL import Image, ImageDraw
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers
@@ -45,19 +46,68 @@ def _body(*paragraphs: str) -> dict[str, Any]:
 # ------------------------------------------------------------------------------
 # Sample data
 # ------------------------------------------------------------------------------
+# Stock photos in app/seed_photos/ (see the README there). The caption is used when the photo
+# is in a page gallery.
+SEED_PHOTOS_DIR = Path(__file__).parent / "seed_photos"
+
 SEED_IMAGES: list[dict[str, Any]] = [
-    {"filename": "seed-ivf.jpg", "label": "IVF", "color": (176, 74, 90)},
-    {"filename": "seed-iui.jpg", "label": "IUI", "color": (74, 120, 176)},
-    {"filename": "seed-icsi.jpg", "label": "ICSI", "color": (90, 150, 110)},
-    {"filename": "seed-egg-freezing.jpg", "label": "Egg Freezing", "color": (150, 110, 170)},
-    {"filename": "seed-story-1.jpg", "label": "Story", "color": (210, 150, 90)},
-    {"filename": "seed-story-2.jpg", "label": "Story", "color": (120, 160, 170)},
-    {"filename": "seed-story-3.jpg", "label": "Story", "color": (180, 130, 140)},
-    {"filename": "seed-facility-lab.jpg", "label": "Embryology Lab", "color": (100, 130, 150)},
-    {"filename": "seed-facility-room.jpg", "label": "Consultation Room", "color": (140, 120, 100)},
+    {
+        "filename": "seed-ivf.jpg",
+        "alt_text": "Our team during an egg collection procedure",
+        "caption": "Egg collection theatre",
+    },
+    {"filename": "seed-iui.jpg", "alt_text": "A couple holding hands for support"},
+    {"filename": "seed-icsi.jpg", "alt_text": "Specialists working together in the lab"},
+    {"filename": "seed-egg-freezing.jpg", "alt_text": "Labelled sample vials ready for freezing"},
+    {"filename": "seed-story-1.jpg", "alt_text": "A newborn's tiny feet wrapped in a soft towel"},
+    {"filename": "seed-story-2.jpg", "alt_text": "A baby sleeping peacefully"},
+    {"filename": "seed-story-3.jpg", "alt_text": "A smiling baby with bright blue eyes"},
+    {
+        "filename": "seed-facility-lab.jpg",
+        "alt_text": "Samples being prepared in our embryology lab",
+        "caption": "Our embryology lab",
+    },
+    {
+        "filename": "seed-facility-room.jpg",
+        "alt_text": "A bright, modern consultation room",
+        "caption": "Private consultation rooms",
+    },
+    {
+        "filename": "seed-facility-reception.jpg",
+        "alt_text": "The bright reception area",
+        "caption": "Welcoming reception",
+    },
+    {
+        "filename": "seed-facility-procedure.jpg",
+        "alt_text": "A clean, well-equipped procedure room",
+        "caption": "Procedure room",
+    },
+    {
+        "filename": "seed-facility-recovery.jpg",
+        "alt_text": "Comfortable beds in the recovery ward",
+        "caption": "Recovery ward",
+    },
+    {
+        "filename": "seed-about-centre.jpg",
+        "alt_text": "The Matsalya centre building",
+        "caption": "Our centre",
+    },
+    {
+        "filename": "seed-about-nursing.jpg",
+        "alt_text": "A smiling member of our nursing team",
+        "caption": "Our friendly nursing team",
+    },
+    {
+        "filename": "seed-about-checkup.jpg",
+        "alt_text": "A nurse checking a patient's blood pressure",
+        "caption": "Regular check-ups at every stage",
+    },
 ]
-for _image in SEED_IMAGES:
-    _image["alt_text"] = f"Placeholder image: {_image['label']}"
+
+IMAGE_CAPTIONS = {i["filename"]: i["caption"] for i in SEED_IMAGES if "caption" in i}
+
+# Alt text the old generated placeholders had; those images are swapped for the photos on re-seed
+OLD_PLACEHOLDER_ALT = "Placeholder image:"
 
 SEED_PAGES: list[dict[str, Any]] = [
     {
@@ -68,6 +118,7 @@ SEED_PAGES: list[dict[str, Any]] = [
             "every step of their treatment journey.",
             "Our team explains each option clearly so you can make informed decisions.",
         ),
+        "gallery": ["seed-about-centre.jpg", "seed-about-nursing.jpg", "seed-about-checkup.jpg"],
         "meta_title": "About Matsalya IVF Centre",
         "meta_description": "Learn about Matsalya, our team and our approach to fertility care.",
     },
@@ -78,7 +129,15 @@ SEED_PAGES: list[dict[str, Any]] = [
             "Our centre includes an in-house embryology lab, private consultation rooms and "
             "a comfortable recovery area.",
         ),
-        "gallery": ["seed-facility-lab.jpg", "seed-facility-room.jpg"],
+        # New photos go after lab and room, so galleries seeded before keep their order
+        "gallery": [
+            "seed-facility-lab.jpg",
+            "seed-facility-room.jpg",
+            "seed-facility-reception.jpg",
+            "seed-facility-procedure.jpg",
+            "seed-facility-recovery.jpg",
+            "seed-ivf.jpg",
+        ],
         "meta_title": "Facility Tour | Matsalya",
         "meta_description": "See the embryology lab and consultation rooms at Matsalya.",
     },
@@ -337,13 +396,9 @@ CONSENT_POLICY_VERSION = 1
 # ------------------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------------------
-def placeholder_image(label: str, color: tuple[int, int, int]) -> bytes:
-    """Solid-colour 1200x800 JPEG with a text label."""
-    img = Image.new("RGB", (1200, 800), color)
-    ImageDraw.Draw(img).text((60, 60), label, fill=(255, 255, 255), font_size=72)
-    buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=85)
-    return buffer.getvalue()
+def seed_photo(filename: str) -> bytes:
+    """The stock photo for a seed image (1200x800 JPEG)."""
+    return (SEED_PHOTOS_DIR / filename).read_bytes()
 
 
 async def _get_by(db: AsyncSession, model: type, **filters: Any) -> Any:
@@ -358,21 +413,36 @@ async def _get_by(db: AsyncSession, model: type, **filters: Any) -> Any:
 # Seeders: each returns the number of rows it added
 # ------------------------------------------------------------------------------
 async def seed_media(db: AsyncSession) -> tuple[dict[str, Media], int]:
-    """Uploads placeholder images through the media service (EXIF strip, validation, storage)."""
+    """Uploads the seed photos through the media service (EXIF strip, validation, storage).
+
+    Databases seeded before the photos existed still hold generated colour placeholders; those
+    are swapped for the photo in place (same row, same storage key), so pages using them update.
+    Images an admin has since edited keep their own alt text and are left alone.
+    """
     images: dict[str, Media] = {}
     added = 0
     for spec in SEED_IMAGES:
         media = await _get_by(db, Media, filename=spec["filename"])
         if media is None:
             upload = UploadFile(
-                file=io.BytesIO(placeholder_image(spec["label"], spec["color"])),
+                file=io.BytesIO(seed_photo(spec["filename"])),
                 filename=spec["filename"],
                 headers=Headers({"content-type": "image/jpeg"}),
             )
             media = await media_service.create_media(db, upload, alt_text=spec["alt_text"])
             added += 1
+        elif (media.alt_text or "").startswith(OLD_PLACEHOLDER_ALT):
+            await _replace_placeholder(media, spec)
+            added += 1
         images[spec["filename"]] = media
     return images, added
+
+
+async def _replace_placeholder(media: Media, spec: dict[str, Any]) -> None:
+    content, width, height = media_service.process_image(seed_photo(spec["filename"]), "image/jpeg")
+    await media_service.upload_file_to_s3(content, media.key, "image/jpeg")
+    media.alt_text = spec["alt_text"]
+    media.size, media.width, media.height = len(content), width, height
 
 
 async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
@@ -399,7 +469,8 @@ async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
         if spec["slug"] == "privacy-policy":
             added += await _seed_privacy_version(db, page)
         for order, filename in enumerate(spec.get("gallery", [])):
-            added += await _seed_gallery_image(db, page, images[filename], order)
+            caption = IMAGE_CAPTIONS.get(filename)
+            added += await _seed_gallery_image(db, page, images[filename], order, caption)
     return added
 
 
@@ -414,7 +485,9 @@ async def _seed_privacy_version(db: AsyncSession, page: Page) -> int:
     return 1
 
 
-async def _seed_gallery_image(db: AsyncSession, page: Page, media: Media, order: int) -> int:
+async def _seed_gallery_image(
+    db: AsyncSession, page: Page, media: Media, order: int, caption: str | None
+) -> int:
     if await _get_by(db, MediaAttachment, entity_type="page", entity_id=page.id, media_id=media.id):
         return 0
     db.add(
@@ -423,6 +496,7 @@ async def _seed_gallery_image(db: AsyncSession, page: Page, media: Media, order:
             entity_type="page",
             entity_id=page.id,
             category="gallery",
+            caption=caption,
             order=order,
         )
     )
@@ -618,13 +692,13 @@ async def run_seed(only: str = "all") -> dict[str, int]:
             added["users"] = await seed_users(db)
 
         if images or target == "media":
-            added["media"] = media_added
+            added["media (incl. placeholders swapped for photos)"] = media_added
 
         if images and target in ("all", "treatments"):
             added["treatments"] = await seed_treatments(db, images)
 
         if images and target in ("all", "pages"):
-            added["pages (incl. privacy version + facility gallery)"] = await seed_pages(db, images)
+            added["pages (incl. privacy version + galleries)"] = await seed_pages(db, images)
 
         if images and target in ("all", "stories"):
             added["success stories"] = await seed_stories(db, images)

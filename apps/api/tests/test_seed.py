@@ -117,26 +117,61 @@ def test_seed_images_have_alt_text():
         assert image["alt_text"].strip()
 
 
-def test_placeholder_image_passes_media_validation():
-    content = seed.placeholder_image("IVF", (176, 74, 90))
+def test_seed_photos_exist_and_pass_media_validation():
+    for image in seed.SEED_IMAGES:
+        content = seed.seed_photo(image["filename"])
 
-    assert validate_file_magic_bytes(content, "image/jpeg")
-    _, width, height = media_service.process_image(content, "image/jpeg")
-    assert (width, height) == (1200, 800)
+        assert validate_file_magic_bytes(content, "image/jpeg"), image["filename"]
+        _, width, height = media_service.process_image(content, "image/jpeg")
+        assert (width, height) == (1200, 800), image["filename"]
+
+
+def test_every_gallery_photo_has_a_caption():
+    for page in seed.SEED_PAGES:
+        for filename in page.get("gallery", []):
+            assert seed.IMAGE_CAPTIONS.get(filename, "").strip(), filename
 
 
 @pytest.mark.asyncio
 async def test_seed_media_reuses_existing_images_without_uploading():
-    existing = MagicMock()
+    existing = MagicMock(alt_text="Edited by an admin")
     with (
         patch.object(seed, "_get_by", new_callable=AsyncMock, return_value=existing),
         patch.object(seed.media_service, "create_media", new_callable=AsyncMock) as mock_create,
+        patch.object(seed.media_service, "upload_file_to_s3", new_callable=AsyncMock) as mock_put,
     ):
         images, added = await seed.seed_media(AsyncMock())
 
     assert added == 0
     mock_create.assert_not_awaited()
+    mock_put.assert_not_awaited()
+    assert existing.alt_text == "Edited by an admin"
     assert set(images) == {i["filename"] for i in seed.SEED_IMAGES}
+
+
+@pytest.mark.asyncio
+async def test_seed_media_swaps_old_placeholders_for_photos_in_place():
+    spec = seed.SEED_IMAGES[0]
+    old_rows = [
+        MagicMock(key=f"uploads/old-{n}.jpg", alt_text="Placeholder image: IVF")
+        for n in range(len(seed.SEED_IMAGES))
+    ]
+    with (
+        patch.object(seed, "_get_by", new_callable=AsyncMock, side_effect=old_rows),
+        patch.object(seed.media_service, "create_media", new_callable=AsyncMock) as mock_create,
+        patch.object(seed.media_service, "upload_file_to_s3", new_callable=AsyncMock) as mock_put,
+    ):
+        images, added = await seed.seed_media(AsyncMock())
+
+    assert added == len(seed.SEED_IMAGES)
+    mock_create.assert_not_awaited()
+    content, key, content_type = mock_put.await_args_list[0].args
+    assert (key, content_type) == ("uploads/old-0.jpg", "image/jpeg")
+    assert validate_file_magic_bytes(content, "image/jpeg")
+    first = images[spec["filename"]]
+    assert first is old_rows[0]
+    assert first.alt_text == spec["alt_text"]
+    assert (first.width, first.height) == (1200, 800)
 
 
 @pytest.mark.asyncio
@@ -173,7 +208,7 @@ async def test_seeders_add_nothing_when_rows_already_exist():
 
 
 @pytest.mark.asyncio
-async def test_seed_pages_adds_privacy_version_and_facility_gallery():
+async def test_seed_pages_adds_privacy_version_and_galleries():
     db = AsyncMock()
     db.add = MagicMock()
     images = {i["filename"]: MagicMock() for i in seed.SEED_IMAGES}
@@ -182,8 +217,14 @@ async def test_seed_pages_adds_privacy_version_and_facility_gallery():
         added = await seed.seed_pages(db, images)
 
     added_types = [type(call.args[0]).__name__ for call in db.add.call_args_list]
-    gallery_size = len(next(p for p in seed.SEED_PAGES if p["slug"] == "facility")["gallery"])
+    gallery_size = sum(len(p.get("gallery", [])) for p in seed.SEED_PAGES)
     assert added_types.count("Page") == len(seed.SEED_PAGES)
     assert added_types.count("PageVersion") == 1
     assert added_types.count("MediaAttachment") == gallery_size
     assert added == len(seed.SEED_PAGES) + 1 + gallery_size
+    captions = [
+        c.args[0].caption
+        for c in db.add.call_args_list
+        if type(c.args[0]).__name__ == "MediaAttachment"
+    ]
+    assert "Our centre" in captions

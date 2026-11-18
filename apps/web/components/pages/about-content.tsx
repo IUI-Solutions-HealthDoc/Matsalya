@@ -1,8 +1,10 @@
 import { Breadcrumb } from "@/components/common/breadcrumb";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { JsonLd } from "@/components/common/json-ld";
+import { AboutGlance } from "@/components/pages/about-glance";
+import { AboutOffer, AboutPromise } from "@/components/pages/about-offer";
+import { AboutApproach, AboutWhoWeAre } from "@/components/pages/about-story";
 import { Accreditations } from "@/components/pages/accreditations";
-import { PhotoGallery } from "@/components/pages/photo-gallery";
 import type { SiteSettingsData } from "@/components/settings/types";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section, SectionHeader } from "@/components/ui/section";
@@ -11,29 +13,43 @@ import type { PageData } from "@/lib/pages";
 
 const CRUMBS: Crumb[] = [["About Us", "/about"]];
 
-/** The About page content. Used by /about and its admin preview. */
+/**
+ * The About page. Used by /about and its admin preview.
+ * The admin edits the title, intro text and photo (Admin → Pages); the first gallery photo shows
+ * faintly behind "Who we are". The facts bar and registrations come from Site Settings.
+ */
 export function AboutContent({ page, settings }: { page: PageData; settings: SiteSettingsData }) {
   const gallery = page.gallery ?? [];
 
   return (
     <>
       <JsonLd graph={[breadcrumbList(CRUMBS)]} />
-      <Section tone="blush-fade">
-        <Breadcrumb crumbs={CRUMBS} />
-        <div className="max-w-3xl">
-          <span className="eyebrow mb-3 block">About Us</span>
-          <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">
+
+      <header className="hero-radial pb-20 pt-12 sm:pb-24 sm:pt-16">
+        <div className="container mx-auto max-w-[1120px] px-6">
+          <Breadcrumb crumbs={CRUMBS} />
+          <span className="eyebrow mb-3 block">About us</span>
+          <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-[58px] lg:leading-[1.1]">
             {page.title}
           </h1>
-          <RichTextRenderer content={page.body} className="mt-6" />
+          {page.body && (
+            <RichTextRenderer
+              content={page.body}
+              className="mt-5 max-w-[640px] !text-lg text-[#3B2F37] sm:!text-xl [&_p]:!leading-relaxed"
+            />
+          )}
         </div>
-      </Section>
+      </header>
 
-      {gallery.length > 0 && (
-        <Section tone="white">
-          <PhotoGallery images={gallery} />
-        </Section>
-      )}
+      {/* One soft pink-to-blue band runs behind the facts bar and "Who we are" */}
+      <div className="bg-gradient-to-r from-white via-blush to-sky">
+        <AboutGlance settings={settings} />
+        <AboutWhoWeAre photo={gallery[0]} />
+      </div>
+
+      <AboutApproach />
+      <AboutOffer />
+      <AboutPromise />
 
       <Section tone="white">
         <SectionHeader
