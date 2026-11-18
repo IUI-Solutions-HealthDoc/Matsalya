@@ -1,5 +1,6 @@
 import { Breadcrumb } from "@/components/common/breadcrumb";
 import { JsonLd } from "@/components/common/json-ld";
+import { EnquiryModal } from "@/components/common/enquiry-modal";
 import { StepTimeline } from "@/components/common/step-timeline";
 import { FaqList } from "@/components/faqs/faq-list";
 import { buttonVariants } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import { Section } from "@/components/ui/section";
 import { getSecondOpinionFaqs } from "@/lib/faqs";
 import { breadcrumbList, faqPage, type Crumb } from "@/lib/json-ld";
 import type { PageData } from "@/lib/pages";
-import { RequestReviewModal } from "./second-opinion-request";
 import { SecondOpinionReasons } from "./second-opinion-reasons";
 
 const CRUMBS: Crumb[] = [["Second Opinion", "/second-opinion"]];
@@ -88,7 +88,19 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
           </a>
         </div>
       </Section>
-      <RequestReviewModal />
+      <EnquiryModal
+        hash="#request-review"
+        source="second-opinion"
+        eyebrow="Case Review"
+        title="Request a Case Review"
+        description="Leave your contact details and our clinical coordination team will phone you to discuss your case history."
+      >
+        <div className="mt-3 pt-2.5 border-t border-line/60 text-center">
+          <p className="text-[11px] text-mutedInk leading-tight">
+            DPDP Act Compliant • Encrypted &amp; Strictly Confidential • We never contact your current clinic without consent.
+          </p>
+        </div>
+      </EnquiryModal>
     </>
   );
 }
