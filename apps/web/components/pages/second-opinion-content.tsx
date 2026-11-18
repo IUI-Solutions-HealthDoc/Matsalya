@@ -1,4 +1,3 @@
-import { Breadcrumb } from "@/components/common/breadcrumb";
 import { JsonLd } from "@/components/common/json-ld";
 import { EnquiryModal } from "@/components/common/enquiry-modal";
 import { StepTimeline } from "@/components/common/step-timeline";
@@ -41,9 +40,7 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
       <JsonLd graph={faqLd ? [breadcrumbList(CRUMBS), faqLd] : [breadcrumbList(CRUMBS)]} />
 
       <Section tone="sky-fade">
-        <Breadcrumb crumbs={CRUMBS} />
         <div className="max-w-3xl">
-          <span className="eyebrow mb-3 block text-sky-ink">Second opinion</span>
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">{page.title}</h1>
           {page.body && <RichTextRenderer content={page.body} className="mt-4" />}
           <div className="mt-8 flex flex-wrap gap-3">

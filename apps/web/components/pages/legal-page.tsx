@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { Breadcrumb } from "@/components/common/breadcrumb";
 import { JsonLd } from "@/components/common/json-ld";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { loadOrDefer } from "@/lib/cache";
@@ -39,7 +38,6 @@ export function LegalArticle({ page }: { page: PageData }) {
     <article className="pt-24 pb-12 md:pt-32 md:pb-20 min-h-screen">
       <JsonLd graph={[breadcrumbList(crumbs)]} />
       <div className="container mx-auto max-w-[840px] px-6">
-        <Breadcrumb crumbs={crumbs} />
 
         <header className="mb-8 border-b border-line pb-6">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">{page.title}</h1>

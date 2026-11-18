@@ -1,4 +1,3 @@
-import { Breadcrumb } from "@/components/common/breadcrumb";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { JsonLd } from "@/components/common/json-ld";
 import { AboutGlance } from "@/components/pages/about-glance";
@@ -16,7 +15,7 @@ const CRUMBS: Crumb[] = [["About Us", "/about"]];
 /**
  * The About page. Used by /about and its admin preview.
  * The admin edits the title, intro text and photo (Admin → Pages); the first gallery photo shows
- * faintly behind "Who we are". The facts bar and registrations come from Site Settings.
+ * faintly behind "Who we are". The fact pills and registrations come from Site Settings.
  */
 export function AboutContent({ page, settings }: { page: PageData; settings: SiteSettingsData }) {
   const gallery = page.gallery ?? [];
@@ -25,10 +24,8 @@ export function AboutContent({ page, settings }: { page: PageData; settings: Sit
     <>
       <JsonLd graph={[breadcrumbList(CRUMBS)]} />
 
-      <header className="hero-radial pb-20 pt-12 sm:pb-24 sm:pt-16">
+      <header className="hero-radial pb-16 pt-28 sm:pb-20 sm:pt-32">
         <div className="container mx-auto max-w-[1120px] px-6">
-          <Breadcrumb crumbs={CRUMBS} />
-          <span className="eyebrow mb-3 block">About us</span>
           <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-[58px] lg:leading-[1.1]">
             {page.title}
           </h1>
@@ -38,12 +35,11 @@ export function AboutContent({ page, settings }: { page: PageData; settings: Sit
               className="mt-5 max-w-[640px] !text-lg text-[#3B2F37] sm:!text-xl [&_p]:!leading-relaxed"
             />
           )}
+          <AboutGlance settings={settings} />
         </div>
       </header>
 
-      {/* One soft pink-to-blue band runs behind the facts bar and "Who we are" */}
       <div className="bg-gradient-to-r from-white via-blush to-sky">
-        <AboutGlance settings={settings} />
         <AboutWhoWeAre photo={gallery[0]} />
       </div>
 

@@ -1,4 +1,3 @@
-import { Breadcrumb } from "@/components/common/breadcrumb";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { JsonLd } from "@/components/common/json-ld";
 import { PhotoGallery } from "@/components/pages/photo-gallery";
@@ -17,9 +16,7 @@ export function FacilityContent({ page }: { page: PageData }) {
     <>
       <JsonLd graph={[breadcrumbList(CRUMBS)]} />
       <Section tone="blush-fade">
-        <Breadcrumb crumbs={CRUMBS} />
         <div className="max-w-3xl">
-          <span className="eyebrow mb-3 block">Our Facility</span>
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">
             {page.title}
           </h1>
