@@ -2,7 +2,9 @@ import React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const sectionVariants = cva("", {
+const sectionVariants = cva(
+  "first-of-type:border-t-0 first-of-type:pt-24 first-of-type:sm:pt-28 md:first-of-type:pt-32 last-of-type:border-b-0",
+  {
   variants: {
     tone: {
       white: "bg-white",

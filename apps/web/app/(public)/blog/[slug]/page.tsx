@@ -47,7 +47,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const readingTime = Math.max(2, Math.ceil(wordCount / 200));
 
   return (
-    <article className="py-12 md:py-20 bg-gradient-to-b from-blush/40 via-white to-sky/20 min-h-screen">
+    <article className="pt-24 pb-12 md:pt-32 md:pb-20 bg-gradient-to-b from-blush/40 via-white to-sky/20 min-h-screen">
       <div className="container mx-auto max-w-[840px] px-6">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="mb-8 flex items-center gap-1.5 text-xs text-mutedInk">
