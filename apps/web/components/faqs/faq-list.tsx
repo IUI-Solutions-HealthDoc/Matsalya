@@ -59,10 +59,26 @@ function FaqBubble({ faq, defaultOpen }: { faq: FaqItem; defaultOpen: boolean })
 }
 
 /** Chat-style questions: the visitor's question on the right, the care team's answer on the left. */
-export function FaqList({ faqs, openFirst = false }: { faqs: FaqItem[]; openFirst?: boolean }) {
+export function FaqList({
+  faqs,
+  openFirst = false,
+  frameless = false,
+  className,
+}: {
+  faqs: FaqItem[];
+  openFirst?: boolean;
+  frameless?: boolean;
+  className?: string;
+}) {
   return (
-    // A chat window: the bubbles sit inside a framed panel instead of floating at the page edges
-    <div className="space-y-4 rounded-3xl border border-line bg-white p-3 sm:p-6">
+    // A chat window: the bubbles sit inside a framed panel instead of floating at the page edges (unless frameless)
+    <div
+      className={cn(
+        "space-y-4",
+        !frameless && "rounded-3xl border border-line bg-white p-3 sm:p-6",
+        className
+      )}
+    >
       {faqs.map((faq, i) => (
         <FaqBubble key={faq.id} faq={faq} defaultOpen={openFirst && i === 0} />
       ))}
