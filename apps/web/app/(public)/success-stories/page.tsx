@@ -63,7 +63,7 @@ export default async function SuccessStoriesPage({
         <Pagination page={page} totalPages={totalPages} basePath="/success-stories" className="mt-10" />
       </Section>
 
-      <Section tone="sky">
+      <Section tone="white" className="bg-gradient-to-b from-sky-50/50 via-blush/30 to-rose-50/40 border-0 pb-16 sm:pb-20">
         <SectionHeader
           align="center"
           title="Start your own journey"
