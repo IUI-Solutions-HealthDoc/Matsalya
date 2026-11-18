@@ -51,14 +51,29 @@ def _body(*paragraphs: str) -> dict[str, Any]:
 SEED_PHOTOS_DIR = Path(__file__).parent / "seed_photos"
 
 SEED_IMAGES: list[dict[str, Any]] = [
+    # Treatment photos: face-free and true to the treatment. "replaces" is the alt text of the
+    # photo they replaced, so databases seeded with that one get the new photo too.
     {
         "filename": "seed-ivf.jpg",
-        "alt_text": "Our team during an egg collection procedure",
-        "caption": "Egg collection theatre",
+        "alt_text": "Gloved hand placing a culture dish under a laboratory microscope",
+        "caption": "Embryo culture under the microscope",
+        "replaces": "Our team during an egg collection procedure",
     },
-    {"filename": "seed-iui.jpg", "alt_text": "A couple holding hands for support"},
-    {"filename": "seed-icsi.jpg", "alt_text": "Specialists working together in the lab"},
-    {"filename": "seed-egg-freezing.jpg", "alt_text": "Labelled sample vials ready for freezing"},
+    {
+        "filename": "seed-iui.jpg",
+        "alt_text": "Doctor in a white coat writing notes on a clipboard",
+        "replaces": "A couple holding hands for support",
+    },
+    {
+        "filename": "seed-icsi.jpg",
+        "alt_text": "Close-up of laboratory microscope lenses above the stage",
+        "replaces": "Specialists working together in the lab",
+    },
+    {
+        "filename": "seed-egg-freezing.jpg",
+        "alt_text": "Rows of small sample tubes in a laboratory rack",
+        "replaces": "Labelled sample vials ready for freezing",
+    },
     {"filename": "seed-story-1.jpg", "alt_text": "A newborn's tiny feet wrapped in a soft towel"},
     {"filename": "seed-story-2.jpg", "alt_text": "A baby sleeping peacefully"},
     {"filename": "seed-story-3.jpg", "alt_text": "A smiling baby with bright blue eyes"},
@@ -415,8 +430,9 @@ async def _get_by(db: AsyncSession, model: type, **filters: Any) -> Any:
 async def seed_media(db: AsyncSession) -> tuple[dict[str, Media], int]:
     """Uploads the seed photos through the media service (EXIF strip, validation, storage).
 
-    Databases seeded before the photos existed still hold generated colour placeholders; those
-    are swapped for the photo in place (same row, same storage key), so pages using them update.
+    Databases seeded before the photos existed still hold generated colour placeholders, and some
+    hold a photo since replaced (its old alt text is the spec's "replaces"); both are swapped for
+    the photo in place (same row, same storage key), so pages using them update.
     Images an admin has since edited keep their own alt text and are left alone.
     """
     images: dict[str, Media] = {}
@@ -431,7 +447,9 @@ async def seed_media(db: AsyncSession) -> tuple[dict[str, Media], int]:
             )
             media = await media_service.create_media(db, upload, alt_text=spec["alt_text"])
             added += 1
-        elif (media.alt_text or "").startswith(OLD_PLACEHOLDER_ALT):
+        elif (media.alt_text or "").startswith(OLD_PLACEHOLDER_ALT) or media.alt_text == spec.get(
+            "replaces"
+        ):
             await _replace_placeholder(media, spec)
             added += 1
         images[spec["filename"]] = media
