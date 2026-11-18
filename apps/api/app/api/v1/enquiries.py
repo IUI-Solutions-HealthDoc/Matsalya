@@ -84,8 +84,6 @@ async def create_enquiry(
 
     # 5. Create database record
     enquiry_data = enquiry_in.model_dump(exclude={"honeypot", "turnstile_token"})
-    if not enquiry_data.get("email"):
-        enquiry_data["email"] = ""
     now = utc_now()
     enquiry = Enquiry(
         id=uuid.uuid4(),

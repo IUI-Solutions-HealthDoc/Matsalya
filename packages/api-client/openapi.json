@@ -5952,19 +5952,11 @@
           "phone": {
             "type": "string",
             "maxLength": 50,
-            "minLength": 7,
             "title": "Phone"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 255,
             "title": "Email"
           },
           "preferred_language": {
@@ -6060,6 +6052,7 @@
         "required": [
           "name",
           "phone",
+          "email",
           "consent_given_at"
         ],
         "title": "EnquiryCreate"

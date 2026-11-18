@@ -4,11 +4,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.core.database import get_db
 from app.main import app
 from app.models.enquiry import Enquiry
 from app.models.rate_limit_bucket import RateLimitBucket
+from app.schemas.enquiry import EnquiryCreate
 from app.services.notifications import NotificationService, notification_service
 from tests.helpers import log_in
 
@@ -111,43 +113,57 @@ def test_submit_enquiry_success():
     assert data["consent_policy_version"] == 1
 
 
-def test_submit_enquiry_success_without_email():
-    """Verify phone-only consultation requests succeed with 201 when email is omitted."""
-    mock_db = AsyncMock()
-    mock_db.add = MagicMock()
-    mock_db.commit = AsyncMock()
-    mock_db.refresh = AsyncMock()
-
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = None
-    mock_db.execute.return_value = mock_scalar
-
-    app.dependency_overrides[get_db] = lambda: mock_db
-    client = TestClient(app)
-
+def test_submit_enquiry_without_email_is_422():
+    """The email is required: the visitor's auto-reply is sent to it."""
     payload = {
         "name": "Kavita Rao",
-        "phone": "+91 99887 76655",
-        "preferred_language": "Hindi",
-        "message": "Please phone me regarding consultation slots.",
+        "phone": "9988776655",
         "consent_given_at": datetime.now(UTC).isoformat(),
-        "consent_policy_version": 1,
     }
+    response = TestClient(app).post("/api/v1/enquiries", json=payload)
+    assert response.status_code == 422
 
-    with (
-        current_policy_version(1),
-        patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock),
-    ):
-        response = client.post("/api/v1/enquiries", json=payload)
 
-    app.dependency_overrides.clear()
+def enquiry_in(**overrides) -> EnquiryCreate:
+    fields = {
+        "name": "Kavita Rao",
+        "phone": "9988776655",
+        "email": "kavita@gmail.com",
+        "consent_given_at": datetime.now(UTC),
+    }
+    return EnquiryCreate(**{**fields, **overrides})
 
-    assert response.status_code == 201
-    data = response.json()["data"]
-    assert data["name"] == "Kavita Rao"
-    assert data["phone"] == "+91 99887 76655"
-    assert data["email"] == ""
-    assert data["status"] == "new"
+
+@pytest.mark.parametrize("phone", ["9876543210", "+91 98765 43210", "919876543210", "09876543210"])
+def test_phone_is_saved_as_ten_digits(phone):
+    assert enquiry_in(phone=phone).phone == "9876543210"  # +91, 91 or 0 in front is removed
+
+
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "5876543210",  # must start with 6, 7, 8 or 9
+        "98765",  # too short
+        "98765432101",  # 11 digits
+        "98765abcde",  # letters
+        "+44 7911 123456",  # not an Indian mobile
+    ],
+)
+def test_phone_must_be_an_indian_mobile(phone):
+    with pytest.raises(ValidationError):
+        enquiry_in(phone=phone)
+
+
+@pytest.mark.parametrize(
+    "email", ["abc", "abc@abc", "a b@gmail.com", "a..b@gmail.com", "@gmail.com"]
+)
+def test_email_must_be_valid(email):
+    with pytest.raises(ValidationError):
+        enquiry_in(email=email)
+
+
+def test_valid_email_is_accepted():
+    assert enquiry_in(email="  priya.sharma@gmail.com ").email == "priya.sharma@gmail.com"
 
 
 def test_submit_enquiry_validation_invalid_phone():

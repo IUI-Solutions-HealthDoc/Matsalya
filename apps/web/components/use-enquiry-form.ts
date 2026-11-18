@@ -8,6 +8,19 @@ interface UseEnquiryFormProps {
 const CONSENT_UNAVAILABLE_MESSAGE =
   "Online booking is unavailable right now. Please call the clinic.";
 
+/** Keeps only the 10 digits of an Indian mobile: removes +91, 91 or 0 in front, and anything not a digit. */
+export function toMobileDigits(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits.replace(/^(?:91|0)(?=\d{10}$)/, "").slice(0, 10);
+}
+
+const MOBILE = /^[6-9]\d{9}$/; // same rules as the API
+const EMAIL = /^(?!.*\.\.)[^\s@.][^\s@]*@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i; // the API checks it fully
+const PHONE_ERROR = "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.";
+const EMAIL_ERROR = "Enter a valid email address, e.g. name@gmail.com.";
+
+export type ContactField = "phone" | "email";
+
 /** Live privacy policy version the visitor is agreeing to, or null if none is published. */
 async function fetchConsentVersion(): Promise<number | null> {
   try {
@@ -35,6 +48,18 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [policyVersion, setPolicyVersion] = useState<number | null>(null);
+  const [touched, setTouched] = useState({ phone: false, email: false }); // left the box at least once
+
+  const invalid = {
+    phone: MOBILE.test(formData.phone) ? null : PHONE_ERROR,
+    email: EMAIL.test(formData.email.trim()) ? null : EMAIL_ERROR,
+  };
+  // Shown once the visitor leaves the box; a full 10-digit phone is checked straight away
+  const fieldErrors = {
+    phone: touched.phone || formData.phone.length === 10 ? invalid.phone : null,
+    email: touched.email ? invalid.email : null,
+  };
+  const touch = (field: ContactField) => setTouched((prev) => ({ ...prev, [field]: true }));
 
   // Load the version when the form opens, so consent is for the policy the visitor could read
   useEffect(() => {
@@ -50,13 +75,13 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
       return;
     }
 
-    if (!formData.name.trim() || !formData.phone.trim()) {
-      setErrorMessage("Please provide both your name and phone number so our team can reach you.");
+    if (!formData.name.trim()) {
+      setErrorMessage("Please enter your name so our team knows who to call.");
       return;
     }
 
-    if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      setErrorMessage("Please enter a valid email address, or leave it blank.");
+    if (invalid.phone || invalid.email) {
+      setTouched({ phone: true, email: true }); // show the messages under the boxes
       return;
     }
 
@@ -80,8 +105,8 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
         body: JSON.stringify({
           type: "appointment_request",
           name: formData.name.trim(),
-          phone: formData.phone.trim(),
-          email: formData.email.trim() || null,
+          phone: formData.phone,
+          email: formData.email.trim(),
           preferred_language: formData.preferred_language,
           message: formData.message.trim() || null,
           source_page: source,
@@ -98,8 +123,12 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
           setPolicyVersion(await fetchConsentVersion());
           setFormData((prev) => ({ ...prev, consent: false }));
         }
+        // A 422 lists the problems; show the first one without Pydantic's "Value error, " prefix
+        const invalid = Array.isArray(errorData?.detail)
+          ? String(errorData.detail[0]?.msg ?? "").replace(/^Value error, /, "")
+          : null;
         throw new Error(
-          errorData?.error?.message || errorData?.detail || "Failed to submit request."
+          errorData?.error?.message || invalid || errorData?.detail || "Failed to submit request."
         );
       }
 
@@ -121,6 +150,8 @@ export function useEnquiryForm({ source = "homepage", treatmentId }: UseEnquiryF
     loading,
     submitted,
     errorMessage,
+    fieldErrors,
+    touch,
     handleSubmit,
   };
 }
