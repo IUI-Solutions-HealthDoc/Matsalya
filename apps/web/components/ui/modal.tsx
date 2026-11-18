@@ -13,6 +13,8 @@ export interface ModalProps {
   footer?: React.ReactNode;
   className?: string;
   size?: "sm" | "md" | "lg" | "xl" | "full";
+  /** Keep the content (and anything typed in it) in the page while closed, hidden. */
+  keepMounted?: boolean;
 }
 
 const sizeClasses = {
@@ -32,6 +34,7 @@ export function Modal({
   footer,
   className,
   size = "md",
+  keepMounted = false,
 }: ModalProps) {
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -53,10 +56,11 @@ export function Modal({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen && !keepMounted) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    // A closed keepMounted modal is hidden with a class: the `hidden` attribute loses to `flex`
+    <div className={cn("fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto", !isOpen && "hidden")}>
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in-0 duration-200"

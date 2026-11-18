@@ -15,7 +15,7 @@ export function PageStepsCard({ steps, error, onChange }: PageStepsCardProps) {
     <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
       <RepeatableList
         label="How it works"
-        hint={`The steps shown on the page, in order (up to ${MAX_STEPS}). With no steps, the section is hidden.`}
+        hint={`The steps shown on the page, in order (up to ${MAX_STEPS}). With no steps, the page shows the 3 default steps.`}
         items={steps}
         fields={[
           { key: "title", label: "Step, e.g. Send a request" },

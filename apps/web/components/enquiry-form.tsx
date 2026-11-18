@@ -12,6 +12,7 @@ interface EnquiryFormProps {
   treatmentId?: string;
   className?: string;
   compact?: boolean;
+  onSent?: () => void; // called after a request is saved
 }
 
 export function EnquiryForm({
@@ -19,6 +20,7 @@ export function EnquiryForm({
   treatmentId,
   className = "",
   compact = false,
+  onSent,
 }: EnquiryFormProps) {
   const {
     formData,
@@ -29,7 +31,7 @@ export function EnquiryForm({
     fieldErrors,
     touch,
     handleSubmit,
-  } = useEnquiryForm({ source, treatmentId });
+  } = useEnquiryForm({ source, treatmentId, onSent });
 
   if (submitted) {
     return (

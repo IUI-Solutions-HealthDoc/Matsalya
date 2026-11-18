@@ -8,7 +8,7 @@ interface TimelineStep {
 
 const TONES = {
   rose: { dot: "bg-rose ring-blush", line: "bg-rose/20" }, // on a blush band (treatment pages)
-  sky: { dot: "bg-sky-ink ring-sky", line: "bg-sky-ink/25" }, // on a sky box (Second Opinion)
+  sky: { dot: "bg-sky-ink ring-white/70", line: "bg-sky-ink/25" }, // on the blue-to-pink box (Second Opinion)
 };
 
 /** Steps as a timeline: numbered circles joined by a line, each duration in a pill. */
