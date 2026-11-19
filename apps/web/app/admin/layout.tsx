@@ -212,7 +212,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area: Standardized spacing & fluid responsive bounds */}
-      <main className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8">
+      <main className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8 [scrollbar-width:thin]">
         <div className="w-full max-w-7xl">{children}</div>
       </main>
 

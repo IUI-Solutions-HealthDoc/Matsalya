@@ -4,20 +4,28 @@ import { AboutGlance } from "@/components/pages/about-glance";
 import { AboutOffer, AboutPromise } from "@/components/pages/about-offer";
 import { AboutApproach, AboutWhoWeAre } from "@/components/pages/about-story";
 import { Accreditations } from "@/components/pages/accreditations";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import type { SiteSettingsData } from "@/components/settings/types";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section, SectionHeader } from "@/components/ui/section";
 import { breadcrumbList, type Crumb } from "@/lib/json-ld";
 import type { PageData } from "@/lib/pages";
+import type { ReviewItem } from "@/lib/reviews";
 
 const CRUMBS: Crumb[] = [["About Us", "/about"]];
+
+interface AboutContentProps {
+  page: PageData;
+  settings: SiteSettingsData;
+  reviews: ReviewItem[]; // published reviews ticked for the About page (Admin → Reviews)
+}
 
 /**
  * The About page. Used by /about and its admin preview.
  * The admin edits the title, intro text and photo (Admin → Pages); the first gallery photo shows
  * faintly behind "Who we are". The fact pills and registrations come from Site Settings.
  */
-export function AboutContent({ page, settings }: { page: PageData; settings: SiteSettingsData }) {
+export function AboutContent({ page, settings, reviews }: AboutContentProps) {
   const gallery = page.gallery ?? [];
 
   return (
@@ -58,6 +66,8 @@ export function AboutContent({ page, settings }: { page: PageData; settings: Sit
           accreditations={settings.accreditations}
         />
       </Section>
+
+      <ReviewsSection reviews={reviews} eyebrow="Families we've cared for" title="One step at a time" />
 
       <ConsultationCta
         title="Talk to our team"

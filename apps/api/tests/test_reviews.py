@@ -59,6 +59,7 @@ def mock_db():
     result.scalars.return_value.all.side_effect = lambda: db.rows
     db.execute.return_value = result
     db.get.side_effect = lambda model, id: db.review
+    db.scalar.return_value = 0  # other published reviews on the page (the limit check)
     app.dependency_overrides[get_db] = lambda: db
     yield db
     app.dependency_overrides.clear()
@@ -158,11 +159,12 @@ def test_sending_refuses_invalid_input(mock_db, change):
     assert saved_review(mock_db) is None
 
 
-def test_rating_is_optional(mock_db):
+def test_sending_without_a_rating_is_refused(mock_db):
     payload = {k: v for k, v in SEND.items() if k != "rating"}
 
-    assert TestClient(app).post(URL, json=payload).status_code == 201
-    assert saved_review(mock_db).rating is None
+    assert TestClient(app).post(URL, json=payload).status_code == 422
+    assert TestClient(app).post(URL, json={**SEND, "rating": None}).status_code == 422
+    assert saved_review(mock_db) is None
 
 
 def test_a_filled_honeypot_is_not_saved(mock_db):
@@ -336,3 +338,56 @@ async def test_seed_adds_sample_reviews_only_to_an_empty_table(existing, added):
     rows = [c.args[0] for c in db.add.call_args_list]
     assert len(rows) == added
     assert all(r.status == "published" and r.on_homepage and r.on_about for r in rows)
+
+
+# ------------------------------------------------------------------------------
+# 11. Page limits: at most 6 published reviews on the Homepage and 10 on the About page
+# ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("field", "limit"), [("on_homepage", 6), ("on_about", 10)])
+def test_ticking_a_full_page_is_refused(mock_db, field, limit):
+    review = mock_db.review = make_review(on_homepage=False, on_about=False)
+    mock_db.scalar.return_value = limit
+
+    response = TestClient(app).patch(f"{URL}/{review.id}", json={field: True})
+
+    assert response.status_code == 409
+    assert f"already shows {limit} reviews" in response.json()["detail"]
+    mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("field", "limit"), [("on_homepage", 6), ("on_about", 10)])
+def test_publishing_onto_a_full_page_is_refused(mock_db, field, limit):
+    pages = {"on_homepage": False, "on_about": False, field: True}
+    review = mock_db.review = make_review(status="pending", published_at=None, **pages)
+    mock_db.scalar.return_value = limit
+
+    assert TestClient(app).post(f"{URL}/{review.id}/publish").status_code == 409
+    assert review.status == "pending"
+    mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("start", "change", "others"),
+    [
+        ({"on_homepage": True}, {"on_homepage": False}, 6),  # unticking
+        ({"on_homepage": True}, {"body": "Edited."}, 6),  # editing a review already counted
+        ({"on_homepage": False}, {"on_homepage": True}, 5),  # below the limit
+    ],
+)
+def test_changes_that_fit_the_limit_still_work(mock_db, start, change, others):
+    review = mock_db.review = make_review(**start)
+    mock_db.scalar.return_value = others
+
+    assert TestClient(app).patch(f"{URL}/{review.id}", json=change).status_code == 200
+    mock_db.commit.assert_awaited_once()
+
+
+def test_pending_reviews_can_be_ticked_for_a_full_page(mock_db):
+    review = mock_db.review = make_review(status="pending", on_homepage=False)
+    mock_db.scalar.return_value = 6
+
+    assert (
+        TestClient(app).patch(f"{URL}/{review.id}", json={"on_homepage": True}).status_code == 200
+    )

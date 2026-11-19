@@ -100,6 +100,19 @@
               linear-gradient(180deg, var(--blush) 0%, #fff 100%);
 }
 
+/* Patient review cards: soft pink or blue at the bottom melting into white, with a matching shadow.
+   Colours are space-separated so rgb(var(--c) / .35) works (commas make browsers drop them). */
+.review-card {
+  --c: 248 220 231;
+  --s: 143 58 98;
+  background: linear-gradient(0deg, rgb(var(--c)) 0%, rgb(var(--c) / 0.35) 45%, rgb(255 255 255 / 0) 100%);
+  box-shadow: 0 14px 30px -22px rgb(var(--s) / 0.5);
+}
+.review-card.is-blue {
+  --c: 215 232 245;
+  --s: 63 111 149;
+}
+
 @keyframes pop {
   0% { transform: scale(0.96); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }

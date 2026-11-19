@@ -2,7 +2,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import require_admin
@@ -26,8 +26,36 @@ router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_admin)]  # every admin route; sending and the public list stay open
-PAGE_LIMITS = {"home": 6, "about": 10}  # how many each page's spotlight shows
+PAGE_LIMITS = {"home": 6, "about": 10}  # the most published reviews each page may have
 ON_PAGE = {"home": Review.on_homepage, "about": Review.on_about}
+PAGE_NAMES = {"home": "Homepage", "about": "About page"}
+
+
+def _pages_shown_on(review: Review) -> set[str]:
+    """The pages this review counts towards now: only published reviews take a place."""
+    if review.status != "published":
+        return set()
+    return {page for page, column in ON_PAGE.items() if getattr(review, column.key)}
+
+
+async def _check_room(db: AsyncSession, review: Review, already_on: set[str]) -> None:
+    """Refuse (409) putting a published review on a page that already has its limit of reviews.
+    Pages the review was already counted on are skipped, so editing its text always works."""
+    for page, column in ON_PAGE.items():
+        if page in already_on or not getattr(review, column.key):
+            continue
+        with db.no_autoflush:  # count what's saved, without writing this unsaved change first
+            others = await db.scalar(
+                select(func.count())
+                .select_from(Review)
+                .where(Review.status == "published", column.is_(True), Review.id != review.id)
+            )
+        if others >= PAGE_LIMITS[page]:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"The {PAGE_NAMES[page]} already shows {PAGE_LIMITS[page]} reviews. "
+                "Untick one there first.",
+            )
 
 
 async def _get_review(db: AsyncSession, review_id: uuid.UUID) -> Review:
@@ -111,8 +139,11 @@ async def update_review(
     review_id: uuid.UUID, review_in: ReviewUpdate, db: DB, background_tasks: BackgroundTasks
 ):
     review = await _get_review(db, review_id)
+    already_on = _pages_shown_on(review)
     for field, value in review_in.model_dump(exclude_unset=True).items():
         setattr(review, field, value)
+    if review.status == "published":
+        await _check_room(db, review, already_on)
     await db.commit()
     await db.refresh(review)
     _refresh_if_public(background_tasks, review.status == "published")
@@ -127,6 +158,7 @@ async def update_review(
 )
 async def publish_review(review_id: uuid.UUID, db: DB, background_tasks: BackgroundTasks):
     review = await _get_review(db, review_id)
+    await _check_room(db, review, _pages_shown_on(review))
     review.status, review.published_at = "published", review.published_at or utc_now()
     await db.commit()
     await db.refresh(review)

@@ -8316,16 +8316,9 @@
             "title": "Body"
           },
           "rating": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 5.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
             "title": "Rating"
           },
           "consent": {
@@ -8360,6 +8353,7 @@
         "type": "object",
         "required": [
           "body",
+          "rating",
           "consent"
         ],
         "title": "ReviewCreate",

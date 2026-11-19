@@ -2255,7 +2255,7 @@ export interface components {
             /** Body */
             body: string;
             /** Rating */
-            rating?: number | null;
+            rating: number;
             /**
              * Consent
              * @constant
