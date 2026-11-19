@@ -9,6 +9,7 @@ from app.models.page import Page
 from app.models.page_version import PageVersion
 from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.refresh_token import RefreshToken
+from app.models.review import Review
 from app.models.site_settings import SiteSettings
 from app.models.site_stat import SiteStat
 from app.models.slug_redirect import SlugRedirect
@@ -29,6 +30,7 @@ __all__ = [
     "PageVersion",
     "RateLimitBucket",
     "RefreshToken",
+    "Review",
     "SiteSettings",
     "SiteStat",
     "SlugRedirect",
