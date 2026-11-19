@@ -46,27 +46,48 @@ export function FAQChat() {
     <div className="mx-auto max-w-[760px] space-y-4">
       {faqs.map((faq, idx) => {
         const isOpen = openIndex === idx;
+        const answerId = `faq-chat-answer-${idx}`;
         return (
-          <div key={idx} className="flex flex-col space-y-2">
+          <div key={idx} className="flex flex-col">
             {/* Question Bubble (Right Aligned like visitor text) */}
             <button
               type="button"
               onClick={() => toggle(idx)}
+              aria-expanded={isOpen}
+              aria-controls={answerId}
               className="self-end max-w-[85%] rounded-[20px] rounded-br-[6px] bg-rose px-5 py-3.5 text-left text-sm md:text-base font-semibold text-white shadow-sm hover:bg-rose-hover transition-colors flex items-center justify-between gap-4"
             >
               <span>{faq.question}</span>
-              <span className="text-xs opacity-75">{isOpen ? "▲" : "▼"}</span>
+              <span
+                aria-hidden="true"
+                className={`text-xs opacity-75 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+              >
+                ▼
+              </span>
             </button>
 
-            {/* Answer Bubble (Left Aligned like clinic response) */}
-            {isOpen && (
-              <div className="self-start max-w-[88%] rounded-[20px] rounded-bl-[6px] bg-sky px-5 py-4 text-sm md:text-base text-ink leading-relaxed border border-sky-2 animate-in fade-in zoom-in-95 duration-150">
-                <span className="block text-xs font-bold text-sky-ink mb-1.5 uppercase tracking-wider">
-                  Clinical Care Team:
-                </span>
-                <p>{faq.answer}</p>
+            {/* Answer Bubble (Left Aligned like clinic response). It grows from 0 to its full height
+                and fades in, so the questions below glide down instead of jumping. */}
+            <div
+              id={answerId}
+              inert={!isOpen}
+              className={`grid transition-[grid-template-rows,opacity] duration-500 ease-in-out motion-reduce:transition-none ${
+                isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div
+                  className={`mt-2 w-fit max-w-[88%] rounded-[20px] rounded-bl-[6px] bg-sky px-5 py-4 text-sm md:text-base text-ink leading-relaxed border border-sky-2 origin-top-left transition-transform duration-500 ease-in-out motion-reduce:transition-none ${
+                    isOpen ? "translate-y-0 scale-100" : "-translate-y-1 scale-[0.98]"
+                  }`}
+                >
+                  <span className="block text-xs font-bold text-sky-ink mb-1.5 uppercase tracking-wider">
+                    Clinical Care Team:
+                  </span>
+                  <p>{faq.answer}</p>
+                </div>
               </div>
-            )}
+            </div>
           </div>
         );
       })}

@@ -13,7 +13,7 @@ export function ReviewCard({ review, blue, spotlight }: ReviewCardProps) {
   return (
     <figure
       className={cn(
-        "review-card group relative grid w-full min-w-0 content-start gap-2.5 rounded-3xl p-5 pb-12 text-left transition duration-500 ease-out motion-reduce:transition-none sm:p-6 sm:pb-12",
+        "review-card group relative grid w-full min-w-0 content-start gap-2.5 rounded-3xl p-5 pb-12 text-left review-card-move sm:p-6 sm:pb-12",
         blue && "is-blue",
         spotlight
           ? "hover:-translate-y-2 hover:shadow-[0_26px_44px_-22px_rgb(var(--s)/0.6)] md:scale-[1.04] md:hover:scale-[1.04]"
