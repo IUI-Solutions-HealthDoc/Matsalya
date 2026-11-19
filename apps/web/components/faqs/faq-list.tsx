@@ -58,15 +58,16 @@ function FaqBubble({ faq, defaultOpen }: { faq: FaqItem; defaultOpen: boolean })
   );
 }
 
-/** Chat-style questions: the visitor's question on the right, the care team's answer on the left. */
+/**
+ * Chat-style questions: the visitor's question on the right, the care team's answer on the left.
+ * The first answer starts open (every FAQ list on the site does); each closes only when clicked.
+ */
 export function FaqList({
   faqs,
-  openFirst = false,
   frameless = false,
   className,
 }: {
   faqs: FaqItem[];
-  openFirst?: boolean;
   frameless?: boolean;
   className?: string;
 }) {
@@ -80,7 +81,7 @@ export function FaqList({
       )}
     >
       {faqs.map((faq, i) => (
-        <FaqBubble key={faq.id} faq={faq} defaultOpen={openFirst && i === 0} />
+        <FaqBubble key={faq.id} faq={faq} defaultOpen={i === 0} />
       ))}
     </div>
   );

@@ -6,6 +6,7 @@ import { JourneyChooser } from "@/components/home/journey-chooser";
 import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
 import { FAQChat } from "@/components/home/faq-chat";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
+import { DottedWave } from "@/components/common/dotted-wave";
 import { StatsGrid } from "@/components/common/stats-grid";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
@@ -481,12 +482,15 @@ export default async function HomePage() {
       {/* --------------------------------------------------------------------- */}
       {/* 8. TESTIMONIAL QUOTES TABS                                            */}
       {/* --------------------------------------------------------------------- */}
-      <ReviewsSection reviews={reviews} eyebrow="In their words" title="What families tell us" />
+      {/* One background behind reviews and FAQ: the FAQ glow fades up to the "Share your experience" button */}
+      <div className="relative isolate bg-white">
+      <ReviewsSection reviews={reviews} eyebrow="In their words" title="What families tell us" background="bg-transparent" />
 
       {/* --------------------------------------------------------------------- */}
       {/* 9. CHAT-BUBBLE FAQS                                                   */}
       {/* --------------------------------------------------------------------- */}
-      <section id="faq" className="py-24 bg-white">
+      <section id="faq" className="relative pt-24 pb-32">
+        <div aria-hidden="true" className="faq-glow-layer pointer-events-none absolute inset-x-0 -top-80 -z-10 h-[1200px]" />
         <div className="container mx-auto max-w-[1120px] px-6">
           <div className="text-center max-w-xl mx-auto mb-14">
             <span className="eyebrow block mb-2">Common Inquiries</span>
@@ -509,12 +513,14 @@ export default async function HomePage() {
             </Link>
           </div>
         </div>
+        <DottedWave className="pointer-events-none absolute inset-x-0 bottom-6 h-10 w-full" />
       </section>
+      </div>
 
       {/* --------------------------------------------------------------------- */}
       {/* 10. BOOK CONSULTATION / CONTACT REQUEST FORM                          */}
       {/* --------------------------------------------------------------------- */}
-      <section id="book" className="py-24 bg-gradient-to-b from-white via-blush/40 to-rose-50/40 border-t border-line border-b-0">
+      <section id="book" className="py-24 bg-gradient-to-b from-white via-blush/40 to-rose-50/40">
         <div className="container mx-auto max-w-[1120px] px-6">
           <div className="mx-auto max-w-[960px] rounded-3xl bg-white border border-line shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
             {/* Left Column: Hospitality Copy & Helpline */}

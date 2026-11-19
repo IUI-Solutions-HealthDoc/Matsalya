@@ -113,6 +113,39 @@
   --s: 63 111 149;
 }
 
+/* Homepage FAQ: a faint blue glow on the left and pink on the right, on a fixed-height layer pinned
+   to the top of the FAQ. It reaches up to the reviews' "Share your experience" button and fades out
+   on every side; its fixed size keeps it still when FAQ answers open. */
+.faq-glow-layer {
+  background:
+    radial-gradient(45% 60% at 12% 50%, rgb(217 233 244 / 0.75), transparent 72%),
+    radial-gradient(45% 60% at 88% 50%, rgb(246 220 230 / 0.75), transparent 72%);
+}
+
+/* Review spotlight movement. Change the speed here (one place for the slide, the grow/fade and
+   the fade-in): */
+:root {
+  --review-speed: 1s;
+}
+/* Cards slide between places */
+.review-slide {
+  transition: transform var(--review-speed) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--review-speed) ease;
+}
+/* The card itself grows/shrinks and fades as it moves; the hover lift stays quick */
+.review-card-move {
+  transition: transform var(--review-speed) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--review-speed) ease,
+    filter var(--review-speed) ease, box-shadow 0.3s ease;
+}
+/* A review that wraps round the end of the list fades in instead of sliding across */
+@keyframes review-fade-in {
+  from { opacity: 0; }
+}
+.animate-review-fade-in { animation: review-fade-in var(--review-speed) ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .review-slide, .review-card-move { transition: none; }
+  .animate-review-fade-in { animation: none; }
+}
+
 @keyframes pop {
   0% { transform: scale(0.96); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }

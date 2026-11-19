@@ -1,6 +1,7 @@
 import type { ReviewItem } from "@/lib/reviews";
 import { ReviewPlaceholder } from "./review-placeholder";
 import { ReviewSpotlight } from "./review-spotlight";
+import { ShareReviewLink } from "./share-review-link";
 import { ShareReviewModal } from "./share-review-modal";
 
 const SHARE_REVIEW_HASH = "#share-review"; // e.g. /about#share-review opens the form
@@ -9,6 +10,7 @@ interface ReviewsSectionProps {
   reviews: ReviewItem[];
   eyebrow: string;
   title: string;
+  background?: string; // "bg-transparent" lets a page's own background show through
 }
 
 /**
@@ -19,10 +21,11 @@ export function ReviewsSection({
   reviews,
   eyebrow,
   title,
+  background = "bg-white",
 }: ReviewsSectionProps) {
   return (
     <>
-      <section className="overflow-hidden bg-white py-16 text-center sm:py-20">
+      <section className={`overflow-hidden py-16 text-center sm:py-20 ${background}`}>
         <div className="container mx-auto max-w-[1120px] px-4 sm:px-6">
           <span className="eyebrow mb-2 block">{eyebrow}</span>
           <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
@@ -37,12 +40,9 @@ export function ReviewsSection({
             {reviews.length > 0 ? (
               <>
                 <ReviewSpotlight reviews={reviews} />
-                <a
-                  href={SHARE_REVIEW_HASH}
-                  className="mt-7 inline-flex min-h-11 items-center text-sm font-semibold text-rose underline underline-offset-4 hover:text-rose-hover"
-                >
-                  Share your experience
-                </a>
+                <div className="mt-7">
+                  <ShareReviewLink href={SHARE_REVIEW_HASH} />
+                </div>
               </>
             ) : (
               <ReviewPlaceholder shareHref={SHARE_REVIEW_HASH} />

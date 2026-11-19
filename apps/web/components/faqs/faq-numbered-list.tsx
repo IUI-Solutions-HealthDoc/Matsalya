@@ -22,20 +22,9 @@ export function FaqNumberedList({ faqs, openSlug }: { faqs: FaqItem[]; openSlug:
 
 function FaqRow({ faq, index, defaultOpen }: { faq: FaqItem; index: number; defaultOpen: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [copied, setCopied] = useState(false);
   const answerId = useId();
-  const slug = faqSlug(faq.question);
+  const slug = faqSlug(faq.question); // links like /faqs#is-ivf-painful open this question
   const blue = index % 2 === 0;
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}/faqs#${slug}`);
-    } catch {
-      history.replaceState(null, "", `#${slug}`); // no clipboard: the address bar shows the link instead
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
 
   return (
     <li id={slug} className="scroll-mt-28">
@@ -70,9 +59,6 @@ function FaqRow({ faq, index, defaultOpen }: { faq: FaqItem; index: number; defa
             )}
           >
             <p className="whitespace-pre-line text-sm leading-relaxed text-ink/85 sm:text-[15px]">{faq.answer}</p>
-            <button type="button" onClick={copyLink} className="mt-1 min-h-8 text-xs font-semibold text-sky-ink hover:underline">
-              {copied ? "Link copied" : "Copy link"}
-            </button>
           </div>
         </div>
       </div>
