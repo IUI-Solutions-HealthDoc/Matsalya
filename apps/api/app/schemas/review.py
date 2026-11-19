@@ -28,7 +28,7 @@ class ReviewCreate(BaseModel):
 
     name: Name | None = None
     body: Body
-    rating: Rating | None = None
+    rating: Rating  # required for new reviews; older ones without a rating stay as they are
     consent: Literal[True]  # "Matsalya may publish this review on its website"
     honeypot: str | None = Field(default=None, max_length=100)
     turnstile_token: str | None = None

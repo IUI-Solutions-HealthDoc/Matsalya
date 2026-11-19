@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AboutContent } from "@/components/pages/about-content";
 import { loadOrDefer } from "@/lib/cache";
 import { getPage } from "@/lib/pages";
+import { getReviews } from "@/lib/reviews";
 import { getSiteSettings } from "@/lib/site";
 
 const SLUG = "about";
@@ -18,11 +19,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [page, settings] = await Promise.all([
+  const [page, settings, reviews] = await Promise.all([
     loadOrDefer(getPage(SLUG)),
     getSiteSettings(), // falls back to built-in defaults if the API is down
+    getReviews("about"), // none if the API is down
   ]);
   if (!page) notFound(); // not published yet
 
-  return <AboutContent page={page} settings={settings} />;
+  return <AboutContent page={page} settings={settings} reviews={reviews} />;
 }

@@ -7,6 +7,7 @@ import { SecondOpinionContent } from "@/components/pages/second-opinion-content"
 import { adminRequest, PREVIEW_METADATA, previewLabel } from "@/lib/admin-preview";
 import { client } from "@/lib/api";
 import type { PageData } from "@/lib/pages";
+import { getReviews } from "@/lib/reviews";
 import { getSiteSettings } from "@/lib/site";
 
 // Admins only: never cached, never shown in search engines
@@ -62,7 +63,7 @@ async function PageContent({ page }: { page: PageData }) {
   if (page.is_legal) return <LegalArticle page={page} />;
   switch (page.slug) {
     case "about":
-      return <AboutContent page={page} settings={await getSiteSettings()} />;
+      return <AboutContent page={page} settings={await getSiteSettings()} reviews={await getReviews("about")} />;
     case "facility":
       return <FacilityContent page={page} />;
     case "second-opinion":

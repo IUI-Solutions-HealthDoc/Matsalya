@@ -5,10 +5,11 @@ import { ClipboardList, HeartHandshake, Microscope, Sofa } from "lucide-react";
 import { JourneyChooser } from "@/components/home/journey-chooser";
 import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
 import { FAQChat } from "@/components/home/faq-chat";
-import { ReviewTabs } from "@/components/home/review-tabs";
+import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { StatsGrid } from "@/components/common/stats-grid";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
+import { getReviews } from "@/lib/reviews";
 import { getStats } from "@/lib/stats";
 
 export const metadata = {
@@ -18,7 +19,11 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const [settings, stats] = await Promise.all([getSiteSettings(), getStats().catch(() => [])]);
+  const [settings, stats, reviews] = await Promise.all([
+    getSiteSettings(),
+    getStats().catch(() => []),
+    getReviews("home"), // none if the API is down
+  ]);
   // The hero badge shows two published stats by key; any that aren't published are left out
   const rating = stats.find((s) => s.key === "patient-rating")?.value;
   const families = stats.find((s) => s.key === "families-supported")?.value;
@@ -476,11 +481,7 @@ export default async function HomePage() {
       {/* --------------------------------------------------------------------- */}
       {/* 8. TESTIMONIAL QUOTES TABS                                            */}
       {/* --------------------------------------------------------------------- */}
-      <section className="py-20 bg-sky border-b border-sky-2">
-        <div className="container mx-auto max-w-[1120px] px-6">
-          <ReviewTabs />
-        </div>
-      </section>
+      <ReviewsSection reviews={reviews} eyebrow="In their words" title="What families tell us" />
 
       {/* --------------------------------------------------------------------- */}
       {/* 9. CHAT-BUBBLE FAQS                                                   */}
