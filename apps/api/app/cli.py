@@ -191,6 +191,7 @@ def main():
             "enquiries",
             "events",
             "redirects",
+            "reviews",
         ],
         default="all",
         help="Seed only a specific dataset (default: all)",

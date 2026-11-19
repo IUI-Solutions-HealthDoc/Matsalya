@@ -26,6 +26,7 @@ from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
 from app.models.page import Page
 from app.models.page_version import PageVersion
+from app.models.review import Review
 from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
@@ -420,6 +421,28 @@ SEED_SLUG_REDIRECTS: list[dict[str, str]] = [
     {"entity_type": "treatment", "old_slug": "in-vitro-fertilisation", "new_slug": "ivf"},
 ]
 
+# Published sample reviews, shown on both the Homepage and the About page
+SEED_REVIEWS: list[dict[str, Any]] = [
+    {
+        "name": "Anjali & Rohit Kapoor",
+        "rating": 5,
+        "body": "From the first call to our last scan, the team explained every step patiently. "
+        "We never felt rushed.",
+    },
+    {
+        "name": "Meera & Sameer Gupta",
+        "rating": 5,
+        "body": "The nurses remembered our names and our worries. Small things, but they made a "
+        "hard time easier.",
+    },
+    {
+        "name": "Pooja Sharma",
+        "rating": 4,
+        "body": "Clear explanations at every visit and honest answers. We always knew what came next.",
+    },
+    {"name": None, "rating": None, "body": "I came in nervous and left feeling informed."},
+]
+
 # Privacy policy version that seeded enquiries consented to (matches the PageVersion below)
 CONSENT_POLICY_VERSION = 1
 
@@ -677,6 +700,25 @@ async def seed_slug_redirects(db: AsyncSession) -> int:
     return added
 
 
+async def seed_reviews(db: AsyncSession) -> int:
+    """Adds the sample reviews only to an empty table, so re-seeding never duplicates them."""
+    if await db.scalar(select(func.count()).select_from(Review)):
+        return 0
+    now = datetime.now(UTC)
+    for spec in SEED_REVIEWS:
+        db.add(
+            Review(
+                **spec,
+                status="published",
+                on_homepage=True,
+                on_about=True,
+                consent_at=now,
+                published_at=now,
+            )
+        )
+    return len(SEED_REVIEWS)
+
+
 async def seed_users(db: AsyncSession) -> int:
     """Seeds the default administrator account if not present."""
     default_email = "admin@matsalya.com"
@@ -701,7 +743,8 @@ async def run_seed(only: str = "all") -> dict[str, int]:
     """
     Seeds tables in dependency order and commits once at the end.
     Supports filtering by dataset via the `only` parameter:
-    'all', 'admin'/'users', 'media', 'treatments', 'pages', 'stories', 'enquiries', 'events', 'redirects'.
+    'all', 'admin'/'users', 'media', 'treatments', 'pages', 'stories', 'enquiries', 'events',
+    'redirects', 'reviews'.
     """
     target = only.lower().strip()
     added: dict[str, int] = {}
@@ -724,6 +767,11 @@ async def run_seed(only: str = "all") -> dict[str, int]:
 
         if target == "redirects":
             added["slug redirects"] = await seed_slug_redirects(db)
+            await db.commit()
+            return added
+
+        if target == "reviews":
+            added["reviews"] = await seed_reviews(db)
             await db.commit()
             return added
 
@@ -766,6 +814,9 @@ async def run_seed(only: str = "all") -> dict[str, int]:
 
         if target in ("all", "redirects"):
             added["slug redirects"] = await seed_slug_redirects(db)
+
+        if target == "all":
+            added["reviews"] = await seed_reviews(db)
 
         await db.commit()
 

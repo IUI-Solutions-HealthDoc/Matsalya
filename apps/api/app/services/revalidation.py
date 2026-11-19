@@ -51,6 +51,11 @@ def stat_tags() -> list[str]:
     return ["stats", "home"]
 
 
+def review_tags() -> list[str]:
+    """Reviews show on the Homepage and the About page."""
+    return ["reviews", "home", "page:about"]
+
+
 def settings_tags() -> list[str]:
     return ["settings", "home"]
 

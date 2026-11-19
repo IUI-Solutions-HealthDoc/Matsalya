@@ -11,6 +11,7 @@ from app.api.v1.faqs import router as faqs_router
 from app.api.v1.health import router as health_router
 from app.api.v1.media import router as media_router
 from app.api.v1.pages import router as pages_router
+from app.api.v1.reviews import router as reviews_router
 from app.api.v1.settings import router as settings_router
 from app.api.v1.stats import router as stats_router
 
@@ -41,6 +42,7 @@ api_v1_router.include_router(dashboard_router, prefix="/dashboard", tags=["Dashb
 api_v1_router.include_router(treatments_router, prefix="/treatments", tags=["Treatments"])
 api_v1_router.include_router(faqs_router, prefix="/faqs", tags=["FAQs"])
 api_v1_router.include_router(stats_router, prefix="/stats", tags=["Site Stats"])
+api_v1_router.include_router(reviews_router, prefix="/reviews", tags=["Reviews"])
 
 # ------------------------------------------------------------------------------
 # Person C: Stories, Pages, Media Library, Consent Version

@@ -30,6 +30,7 @@
 7. **Admin Routes:** Every admin route must use `require_admin` (`app/core/auth.py`), on the route or its router; public routes stay open.
 8. **Previews:** Draft previews are separate `force-dynamic`, `noindex` pages that read the admin API with the admin's cookie (ARCHITECTURE §9.4); public endpoints never return drafts, and the slugs `preview`/`admin` stay reserved.
 9. **Page content by name:** Extra page parts live in `Page.sections` under a named key (e.g. `{"steps": [...]}`), only for pages in `PAGES_WITH_SECTIONS`; FAQ placements use `page` (`faqs` | `second-opinion` | `treatment`) and `treatment_id` is set only for `treatment` (DB check `ck_faq_placements_page`).
+10. **Patient reviews:** Website submissions are always saved `pending` and need `consent`; the public list returns only `display_name` (first name(s) + surname initial, never the full name) and only published reviews ticked for that page (`on_homepage` / `on_about`).
 
 ## Frontend Architecture & Modularity (`apps/web`)
 

@@ -707,6 +707,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published reviews for a page (Public)
+         * @description Published reviews ticked for the Homepage or About page, newest first.
+         */
+        get: operations["list_reviews_api_v1_reviews_get"];
+        put?: never;
+        /**
+         * Send a review (Public)
+         * @description Saved as pending: nothing appears on the website until an admin publishes it.
+         */
+        post: operations["create_review_api_v1_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reviews by status (Admin) */
+        get: operations["list_all_reviews_api_v1_reviews_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a review (Admin) */
+        delete: operations["delete_review_api_v1_reviews__review_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a review (Admin)
+         * @description Shorten it, remove private details, or choose its pages. A published review changes on the website straight away.
+         */
+        patch: operations["update_review_api_v1_reviews__review_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/reviews/{review_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a review (Admin) */
+        post: operations["publish_review_api_v1_reviews__review_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{review_id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a review off the website (Admin) */
+        post: operations["unpublish_review_api_v1_reviews__review_id__unpublish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stories": {
         parameters: {
             query?: never;
@@ -1350,6 +1446,10 @@ export interface components {
         DataEnvelope_PageRead_: {
             data: components["schemas"]["PageRead"];
         };
+        /** DataEnvelope[ReviewAdmin] */
+        DataEnvelope_ReviewAdmin_: {
+            data: components["schemas"]["ReviewAdmin"];
+        };
         /** DataEnvelope[SiteSettingsRead] */
         DataEnvelope_SiteSettingsRead_: {
             data: components["schemas"]["SiteSettingsRead"];
@@ -1401,6 +1501,16 @@ export interface components {
         DataEnvelope_list_PageAdminListItem__: {
             /** Data */
             data: components["schemas"]["PageAdminListItem"][];
+        };
+        /** DataEnvelope[list[ReviewAdmin]] */
+        DataEnvelope_list_ReviewAdmin__: {
+            /** Data */
+            data: components["schemas"]["ReviewAdmin"][];
+        };
+        /** DataEnvelope[list[ReviewItem]] */
+        DataEnvelope_list_ReviewItem__: {
+            /** Data */
+            data: components["schemas"]["ReviewItem"][];
         };
         /** DataEnvelope[list[SiteStatAdmin]] */
         DataEnvelope_list_SiteStatAdmin__: {
@@ -2092,6 +2202,102 @@ export interface components {
         RefreshTokenRequest: {
             /** Refresh Token */
             refresh_token?: string | null;
+        };
+        /** ReviewAdmin */
+        ReviewAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Body */
+            body: string;
+            /** Rating */
+            rating: number | null;
+            /** Status */
+            status: string;
+            /** On Homepage */
+            on_homepage: boolean;
+            /** On About */
+            on_about: boolean;
+            /**
+             * Consent At
+             * Format: date-time
+             */
+            consent_at: string;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Display Name
+             * @description How the website shows the name, so the admin sees it before publishing.
+             */
+            readonly display_name: string;
+        };
+        /**
+         * ReviewCreate
+         * @description Sent from the website's review form. Always saved as pending.
+         */
+        ReviewCreate: {
+            /** Name */
+            name?: string | null;
+            /** Body */
+            body: string;
+            /** Rating */
+            rating?: number | null;
+            /**
+             * Consent
+             * @constant
+             */
+            consent: true;
+            /** Honeypot */
+            honeypot?: string | null;
+            /** Turnstile Token */
+            turnstile_token?: string | null;
+        };
+        /**
+         * ReviewItem
+         * @description A published review as the website shows it. Never the full surname.
+         */
+        ReviewItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Body */
+            body: string;
+            /** Rating */
+            rating: number | null;
+        };
+        /**
+         * ReviewUpdate
+         * @description Only the fields sent change. The admin may shorten a review or remove private details.
+         */
+        ReviewUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Rating */
+            rating?: number | null;
+            /** On Homepage */
+            on_homepage?: boolean | null;
+            /** On About */
+            on_about?: boolean | null;
         };
         /** SiteSettingsRead */
         SiteSettingsRead: {
@@ -4435,6 +4641,247 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_SiteStatAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reviews_api_v1_reviews_get: {
+        parameters: {
+            query: {
+                page: "home" | "about";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_ReviewItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_review_api_v1_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_reviews_api_v1_reviews_all_get: {
+        parameters: {
+            query?: {
+                status?: "pending" | "published";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_ReviewAdmin__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_review_api_v1_reviews__review_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_review_api_v1_reviews__review_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_ReviewAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_review_api_v1_reviews__review_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_ReviewAdmin_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpublish_review_api_v1_reviews__review_id__unpublish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_ReviewAdmin_"];
                 };
             };
             /** @description Validation Error */
