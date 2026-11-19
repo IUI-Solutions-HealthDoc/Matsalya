@@ -6,7 +6,7 @@ import { LegalArticle } from "@/components/pages/legal-page";
 import { SecondOpinionContent } from "@/components/pages/second-opinion-content";
 import { adminRequest, PREVIEW_METADATA, previewLabel } from "@/lib/admin-preview";
 import { client } from "@/lib/api";
-import type { PageData } from "@/lib/pages";
+import { getPage, type PageData } from "@/lib/pages";
 import { getReviews } from "@/lib/reviews";
 import { getSiteSettings } from "@/lib/site";
 
@@ -63,7 +63,14 @@ async function PageContent({ page }: { page: PageData }) {
   if (page.is_legal) return <LegalArticle page={page} />;
   switch (page.slug) {
     case "about":
-      return <AboutContent page={page} settings={await getSiteSettings()} reviews={await getReviews("about")} />;
+      return (
+        <AboutContent
+          page={page}
+          settings={await getSiteSettings()}
+          reviews={await getReviews("about")}
+          facilityPhotos={(await getPage("facility").catch(() => null))?.gallery ?? []}
+        />
+      );
     case "facility":
       return <FacilityContent page={page} />;
     case "second-opinion":

@@ -19,12 +19,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [page, settings, reviews] = await Promise.all([
+  const [page, settings, reviews, facility] = await Promise.all([
     loadOrDefer(getPage(SLUG)),
     getSiteSettings(), // falls back to built-in defaults if the API is down
     getReviews("about"), // none if the API is down
+    getPage("facility").catch(() => null), // its photos for the "See our facility" strip
   ]);
   if (!page) notFound(); // not published yet
 
-  return <AboutContent page={page} settings={settings} reviews={reviews} />;
+  return (
+    <AboutContent page={page} settings={settings} reviews={reviews} facilityPhotos={facility?.gallery ?? []} />
+  );
 }
