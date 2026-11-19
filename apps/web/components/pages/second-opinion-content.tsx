@@ -70,7 +70,7 @@ export async function SecondOpinionContent({ page }: { page: PageData }) {
         {faqs.length > 0 && (
           <section aria-labelledby="questions-heading" className="mt-16 max-w-3xl">
             <h2 id="questions-heading" className={`${HEADING} mb-6`}>Questions about second opinions</h2>
-            <FaqList faqs={faqs} openFirst frameless />
+            <FaqList faqs={faqs} frameless />
           </section>
         )}
       </Section>

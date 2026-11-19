@@ -36,16 +36,22 @@ const faqs: FAQItem[] = [
 ];
 
 export function FAQChat() {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  // The first answer starts open; each answer closes only when its own question is clicked
+  const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
 
   const toggle = (idx: number) => {
-    setOpenIndex(openIndex === idx ? null : idx);
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
   };
 
   return (
     <div className="mx-auto max-w-[760px] space-y-4">
       {faqs.map((faq, idx) => {
-        const isOpen = openIndex === idx;
+        const isOpen = open.has(idx);
         const answerId = `faq-chat-answer-${idx}`;
         return (
           <div key={idx} className="flex flex-col">
