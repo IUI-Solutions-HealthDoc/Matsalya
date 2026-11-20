@@ -21,7 +21,7 @@ export function PhotoGallery({ images }: { images: GalleryImage[] }) {
               />
             </div>
             {image.caption && (
-              <figcaption className="px-5 py-4 text-sm text-mutedInk">{image.caption}</figcaption>
+              <figcaption className="px-5 py-3.5 text-sm font-semibold text-ink">{image.caption}</figcaption>
             )}
           </figure>
         </li>

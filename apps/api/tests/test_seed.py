@@ -419,6 +419,53 @@ def _filenames_result(filenames: list[str]) -> MagicMock:
 
 
 @pytest.mark.asyncio
+async def test_old_seeded_facility_intro_is_replaced_without_legal_versions():
+    spec = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
+    page = Page(
+        id=uuid.uuid4(),
+        slug="facility",
+        title="Our Facility",
+        body=spec["old_bodies"][0],
+        is_legal=False,
+        version=1,
+        lock_version=2,
+        pending_changes=None,
+    )
+    fake = _FakeDb(page)
+
+    with patch.object(seed, "_get_by", side_effect=fake.get_by):
+        added = await seed._upgrade_old_seed_text(fake, page, spec)
+
+    assert added == 1
+    assert (page.title, page.body) == ("Our facility", spec["body"])
+    assert fake.added == []  # only legal pages keep numbered versions
+    assert page.version == 1
+
+
+def test_facility_gallery_starts_with_the_four_area_photos():
+    # The Facility page illustrates its lab, consultation, recovery and waiting rows with the
+    # first four gallery photos, in this order
+    facility = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
+
+    assert facility["gallery"][:4] == [
+        "seed-facility-lab.jpg",
+        "seed-facility-room.jpg",
+        "seed-facility-recovery.jpg",
+        "seed-facility-reception.jpg",
+    ]
+    # The previous order is rebuilt into this one; the current order never is
+    assert facility["gallery"] not in facility["old_galleries"]
+    assert facility["old_galleries"][0] == [
+        "seed-facility-reception.jpg",
+        "seed-facility-lab.jpg",
+        "seed-facility-room.jpg",
+        "seed-facility-procedure.jpg",
+        "seed-facility-recovery.jpg",
+        "seed-facility-theatre.jpg",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_old_seed_facility_gallery_is_rebuilt_in_the_new_order():
     facility = next(p for p in seed.SEED_PAGES if p["slug"] == "facility")
     db = AsyncMock()
