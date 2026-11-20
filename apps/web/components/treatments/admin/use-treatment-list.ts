@@ -5,8 +5,12 @@ import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
 import type { TreatmentAdminListItem } from "./treatment-form";
+import { moveWithinSection, toSections } from "./treatment-sections";
 
-/** Loads the treatments in hub order, and reorders or deletes them. The API refreshes the website. */
+/**
+ * Loads the treatments, shown in sections by group (For women, For men, Advanced), and reorders
+ * them within a section or deletes them. The API refreshes the website.
+ */
 export function useTreatmentList() {
   const { toast } = useToast();
   const [treatments, setTreatments] = useState<TreatmentAdminListItem[]>([]);
@@ -32,10 +36,12 @@ export function useTreatmentList() {
     load();
   }, [load]);
 
-  async function move(index: number, to: number) {
+  const sections = toSections(treatments);
+
+  /** Moves a treatment within its group's section, then saves the whole order. */
+  async function move(sectionKey: string, index: number, to: number) {
     const before = treatments;
-    const next = [...treatments];
-    next.splice(to, 0, ...next.splice(index, 1));
+    const next = moveWithinSection(sections, sectionKey, index, to);
     setTreatments(next); // show the new order straight away; put it back if saving fails
     setBusy(true);
     try {
@@ -70,5 +76,5 @@ export function useTreatmentList() {
     }
   }
 
-  return { treatments, loading, loadError, load, move, busy, deleting, setDeleting, confirmDelete };
+  return { treatments, sections, loading, loadError, load, move, busy, deleting, setDeleting, confirmDelete };
 }

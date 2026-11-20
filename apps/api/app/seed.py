@@ -334,6 +334,14 @@ SEED_PAGES: list[dict[str, Any]] = [
     },
 ]
 
+# The hub group of each sample treatment (the migration sets the same for existing databases)
+SEED_TREATMENT_CATEGORIES = {
+    "iui": "women",
+    "egg-freezing": "women",
+    "icsi": "men",
+    "ivf": "advanced",
+}
+
 SEED_TREATMENTS: list[dict[str, Any]] = [
     {
         "slug": "ivf",
@@ -769,6 +777,7 @@ async def seed_treatments(db: AsyncSession, images: dict[str, Media]) -> int:
                 slug=spec["slug"],
                 title=spec["title"],
                 short_description=spec["short_description"],
+                category=SEED_TREATMENT_CATEGORIES.get(spec["slug"]),
                 featured_media_id=images[spec["image"]].id,
                 who_its_for=spec["who_its_for"],
                 process_steps=spec["process_steps"],

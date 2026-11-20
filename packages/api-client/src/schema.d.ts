@@ -2753,6 +2753,8 @@ export interface components {
             status: string;
             /** Has Pending Changes */
             has_pending_changes: boolean;
+            /** Category */
+            category?: string | null;
             /** Order */
             order: number;
             /**
@@ -2800,6 +2802,8 @@ export interface components {
             status: string;
             /** Has Pending Changes */
             has_pending_changes: boolean;
+            /** Category */
+            category?: string | null;
             /** Order */
             order: number;
             /**
@@ -2819,6 +2823,8 @@ export interface components {
             slug?: string | null;
             /** Short Description */
             short_description?: string | null;
+            /** Category */
+            category?: ("women" | "men" | "advanced") | null;
             /** Featured Media Id */
             featured_media_id?: string | null;
             /**
@@ -2856,6 +2862,8 @@ export interface components {
             title: string;
             /** Short Description */
             short_description?: string | null;
+            /** Category */
+            category?: string | null;
             featured_media?: components["schemas"]["TreatmentImage"] | null;
             /** Order */
             order: number;
@@ -2909,6 +2917,8 @@ export interface components {
             title: string;
             /** Short Description */
             short_description?: string | null;
+            /** Category */
+            category?: string | null;
             featured_media?: components["schemas"]["TreatmentImage"] | null;
             /** Order */
             order: number;
@@ -2947,6 +2957,8 @@ export interface components {
             slug?: string | null;
             /** Short Description */
             short_description?: string | null;
+            /** Category */
+            category?: ("women" | "men" | "advanced") | null;
             /** Featured Media Id */
             featured_media_id?: string | null;
             /** Who Its For */

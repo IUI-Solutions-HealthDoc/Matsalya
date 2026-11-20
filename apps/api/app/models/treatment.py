@@ -1,7 +1,7 @@
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,11 +27,17 @@ class Treatment(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Publ
             unique=True,
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        CheckConstraint(
+            "category IS NULL OR category IN ('women', 'men', 'advanced')",
+            name="ck_treatments_category",
+        ),
     )
 
     slug: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     short_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The treatments hub groups treatments by this: For women / For men / Advanced (empty = Other)
+    category: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     featured_media_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("media.id", ondelete="RESTRICT"), nullable=True

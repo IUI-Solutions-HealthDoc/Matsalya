@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Breadcrumb } from "@/components/common/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import type { TreatmentDetail } from "@/lib/treatments";
 import { TreatmentImage } from "./treatment-image";
+import { treatmentCrumbs } from "./treatment-json-ld";
 
 export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
   const image = treatment.featured_media;
@@ -10,6 +12,8 @@ export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
 
   return (
     <Section tone="blush-fade">
+      {/* Home › Treatments › this treatment (the same trail as the page's JSON-LD) */}
+      <Breadcrumb crumbs={treatmentCrumbs(treatment)} />
       <div className="grid items-center gap-10 md:grid-cols-2">
         <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">

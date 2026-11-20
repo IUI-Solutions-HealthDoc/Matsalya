@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -43,6 +43,7 @@ class TreatmentListItem(BaseModel):
     slug: str
     title: str
     short_description: str | None = None
+    category: str | None = None  # women | men | advanced; empty shows under "Other"
     featured_media: TreatmentImage | None = None
     order: int
     updated_at: datetime  # the sitemap's lastModified
@@ -74,6 +75,7 @@ CONTENT_FIELDS = (
     "title",
     "slug",
     "short_description",
+    "category",
     "featured_media_id",
     "who_its_for",
     "process_steps",
@@ -87,6 +89,7 @@ Title = Annotated[str, Field(min_length=1, max_length=255)]
 Slug = Annotated[str, Field(min_length=1, max_length=255, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 ShortText = Annotated[str, Field(max_length=500)]
 MetaTitle = Annotated[str, Field(max_length=255)]
+Category = Literal["women", "men", "advanced"]
 WhoItsForList = Annotated[list[WhoItsForItem], Field(max_length=20)]
 StepList = Annotated[list[ProcessStep], Field(max_length=20)]
 
@@ -99,6 +102,7 @@ class TreatmentAdminListItem(BaseModel):
     title: str
     status: str  # draft | published
     has_pending_changes: bool  # a live treatment with edits not yet published
+    category: str | None = None  # women | men | advanced; empty = "Other treatments"
     order: int
     updated_at: datetime
 
@@ -126,6 +130,7 @@ class TreatmentCreate(BaseModel):
     title: Title
     slug: Slug | None = None
     short_description: ShortText | None = None
+    category: Category | None = None
     featured_media_id: uuid.UUID | None = None
     who_its_for: WhoItsForList = []
     process_steps: StepList = []
@@ -143,6 +148,7 @@ class TreatmentUpdate(BaseModel):
     title: Title | None = None
     slug: Slug | None = None
     short_description: ShortText | None = None
+    category: Category | None = None  # null clears it
     featured_media_id: uuid.UUID | None = None
     who_its_for: WhoItsForList | None = None
     process_steps: StepList | None = None

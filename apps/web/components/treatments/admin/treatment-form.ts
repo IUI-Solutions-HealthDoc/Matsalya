@@ -1,6 +1,7 @@
 import type { components } from "@packages/api-client";
 import type { MediaItem } from "@/components/media/media-types";
 import { hasText } from "@/components/stories/admin/story-form";
+import type { TreatmentGroupKey } from "@/lib/treatment-groups";
 
 /** A row in /admin/treatments, and one treatment in the editor. Values include unpublished edits. */
 export type TreatmentAdminListItem = components["schemas"]["TreatmentAdminListItem"];
@@ -12,6 +13,7 @@ export interface TreatmentFormValues {
   title: string;
   slug: string;
   shortDescription: string;
+  category: TreatmentGroupKey | ""; // "" = no group yet: a draft can be saved, but not published
   media: MediaItem | null;
   body: unknown; // Tiptap JSON
   whoItsFor: WhoItsForItem[];
@@ -26,6 +28,7 @@ export function initialValues(t: TreatmentAdmin | null): TreatmentFormValues {
     title: t?.title ?? "",
     slug: t?.slug ?? "",
     shortDescription: t?.short_description ?? "",
+    category: (t?.category as TreatmentGroupKey | null | undefined) ?? "",
     media: (t?.featured_media as MediaItem | null | undefined) ?? null,
     body: t?.body ?? null,
     whoItsFor: t?.who_its_for ?? [],
@@ -52,8 +55,9 @@ export function missingForPublish(v: TreatmentFormValues): string[] {
   const checks: [string, unknown][] = [
     ["a title", v.title.trim()],
     ["a short description", v.shortDescription.trim()],
-    ["the overview text", hasText(v.body)],
+    ["the Overview text (the main text box, under Group)", hasText(v.body)],
     ["at least one process step", v.steps.length],
+    ["a Group", v.category],
   ];
   return checks.filter(([, ok]) => !ok).map(([name]) => name);
 }
@@ -64,6 +68,7 @@ export function toBody(v: TreatmentFormValues) {
     title: v.title.trim(),
     slug: v.slug,
     short_description: v.shortDescription.trim() || null,
+    category: v.category || null,
     featured_media_id: v.media?.id ?? null,
     body: (v.body as Record<string, unknown> | null) ?? null,
     who_its_for: v.whoItsFor,

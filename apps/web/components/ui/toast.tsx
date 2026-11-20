@@ -65,7 +65,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={t.id}
               role="status"
               className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-2xl p-4 shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-5",
+                "pointer-events-auto flex gap-3 rounded-2xl p-4 shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-5",
+                // A title-only notification centres the icon, title and close button on one line
+                t.description ? "items-start" : "items-center",
                 "bg-white border",
                 isDestructive && "border-rose-300 ring-1 ring-rose-500/10",
                 isSuccess && "border-emerald-300 ring-1 ring-emerald-500/10",
@@ -73,7 +75,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               )}
             >
               {/* Status Icon */}
-              <div className="shrink-0 mt-0.5">
+              <div className={cn("shrink-0", t.description && "mt-0.5")}>
                 {isSuccess && (
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                     <CheckCircle2 className="h-4 w-4" />
@@ -122,7 +124,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="Dismiss notification"
-                className="shrink-0 -mr-1 -mt-1 rounded-full p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className={cn(
+                  "shrink-0 -mr-1 rounded-full p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors",
+                  t.description && "-mt-1"
+                )}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
