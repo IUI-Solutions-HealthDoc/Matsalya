@@ -183,21 +183,37 @@ SEED_PAGES: list[dict[str, Any]] = [
     },
     {
         "slug": "facility",
-        "title": "Our Facility",
+        "title": "Our facility",
         "body": _body(
-            "Our centre includes an in-house embryology lab, private consultation rooms and "
-            "a comfortable recovery area.",
+            "An in-house embryology laboratory, private consultation rooms and a comfortable "
+            "recovery area, all under one roof.",
         ),
+        "old_bodies": [
+            _body(
+                "Our centre includes an in-house embryology lab, private consultation rooms and "
+                "a comfortable recovery area.",
+            )
+        ],
+        # The first four photos illustrate the lab, consultation room, recovery and waiting
+        # rows on the Facility page, in this order
         "gallery": [
-            "seed-facility-reception.jpg",
             "seed-facility-lab.jpg",
             "seed-facility-room.jpg",
-            "seed-facility-procedure.jpg",
             "seed-facility-recovery.jpg",
+            "seed-facility-reception.jpg",
+            "seed-facility-procedure.jpg",
             "seed-facility-theatre.jpg",
         ],
         # Galleries earlier seeds created; one still exactly like this is rebuilt as "gallery"
         "old_galleries": [
+            [
+                "seed-facility-reception.jpg",
+                "seed-facility-lab.jpg",
+                "seed-facility-room.jpg",
+                "seed-facility-procedure.jpg",
+                "seed-facility-recovery.jpg",
+                "seed-facility-theatre.jpg",
+            ],
             ["seed-facility-lab.jpg", "seed-facility-room.jpg"],
             [
                 "seed-facility-lab.jpg",
