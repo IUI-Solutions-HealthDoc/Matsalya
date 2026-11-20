@@ -31,10 +31,6 @@ export function ReviewsSection({
           <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             {title}
           </h2>
-          <p className="mt-3 text-sm text-mutedInk">
-            Reviews from patients, checked by our team before they&rsquo;re
-            published.
-          </p>
 
           <div className="mt-8">
             {reviews.length > 0 ? (
