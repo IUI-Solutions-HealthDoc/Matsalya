@@ -54,7 +54,7 @@ export function LegalArticle({ page }: { page: PageData }) {
   return (
     <article className="min-h-screen pb-16 md:pb-24">
       <JsonLd graph={[breadcrumbList(crumbs)]} />
-      <LegalHeader title={page.title} summary={page.meta_description} updated={lastUpdated} version={page.version} />
+      <LegalHeader title={page.title} summary={page.meta_description} updated={lastUpdated} />
 
       <div
         className={cn(
