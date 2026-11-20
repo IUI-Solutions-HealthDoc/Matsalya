@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   { title: "We listen", detail: "to your story and look at past reports" },
   { title: "Only needed tests", detail: "nothing extra, nothing rushed" },
-  { title: "Your plan, in writing", detail: "options, chances and costs" },
+  { title: "Your plan, in writing", detail: "options and next steps, in plain words" },
   { title: "You decide", detail: "with our honest advice beside you" },
 ];
 

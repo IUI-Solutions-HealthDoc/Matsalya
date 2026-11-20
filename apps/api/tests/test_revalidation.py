@@ -16,7 +16,7 @@ from app.services import revalidation as rv
 
 
 def test_treatment_tags_include_old_slug_after_rename():
-    assert rv.treatment_tags("ivf") == ["treatments", "treatment:ivf", "home"]
+    assert rv.treatment_tags("ivf") == ["treatments", "treatment:ivf", "home", "stories"]
     assert rv.treatment_tags("ivf", old_slug="in-vitro")[-1] == "treatment:in-vitro"
     assert rv.treatment_tags("ivf", old_slug="ivf") == rv.treatment_tags("ivf")  # not renamed
 

@@ -8,6 +8,8 @@ import pytest
 from PIL import Image
 
 from app import seed
+from app.models.page import Page
+from app.models.page_version import PageVersion
 from app.schemas.treatment import TreatmentDetail
 from app.services.media import media_service, validate_file_magic_bytes
 
@@ -85,6 +87,19 @@ def test_seed_treatments_load_into_public_detail_schema():
         assert detail.who_its_for, spec["slug"]
 
 
+def _assert_text_block(block: dict) -> None:
+    """A paragraph or heading of text runs, as RichTextRenderer reads it. The only marks are
+    phone or email links (the legal pages' contact details)."""
+    assert block["type"] in {"paragraph", "heading"}
+    runs = block["content"]
+    assert all(run["type"] == "text" and run["text"] for run in runs)
+    assert "".join(run["text"] for run in runs).strip()
+    for run in runs:
+        for mark in run.get("marks", []):
+            assert mark["type"] == "link"
+            assert mark["attrs"]["href"].startswith(("tel:", "mailto:"))
+
+
 def test_seed_rich_text_uses_tiptap_doc_format():
     # RichTextRenderer only shows text for TipTap docs: paragraph -> content -> text node
     bodies = [p["body"] for p in seed.SEED_PAGES]
@@ -94,11 +109,43 @@ def test_seed_rich_text_uses_tiptap_doc_format():
     for body in bodies:
         assert body["type"] == "doc"
         assert body["content"]
-        for paragraph in body["content"]:
-            assert paragraph["type"] == "paragraph"
-            (text_node,) = paragraph["content"]
-            assert text_node["type"] == "text"
-            assert text_node["text"].strip()
+        for block in body["content"]:
+            if block["type"] == "bulletList":
+                for item in block["content"]:
+                    assert item["type"] == "listItem"
+                    for inner in item["content"]:
+                        _assert_text_block(inner)
+            else:
+                _assert_text_block(block)
+            if block["type"] == "heading":
+                assert block["attrs"] == {"level": 2}
+
+
+def test_only_legal_pages_use_headings_and_lists():
+    # Other pages show their body as plain paragraphs, e.g. the About page intro
+    for page in seed.SEED_PAGES:
+        types = {block["type"] for block in page["body"]["content"]}
+        if not page.get("is_legal"):
+            assert types == {"paragraph"}, page["slug"]
+
+
+def test_seed_legal_pages_are_split_into_titled_sections():
+    # The legal layout numbers each Heading 2 and lists them under "On this page"
+    for page in (p for p in seed.SEED_PAGES if p.get("is_legal")):
+        headings = [b for b in page["body"]["content"] if b["type"] == "heading"]
+        titles = [h["content"][0]["text"] for h in headings]
+
+        assert len(titles) >= 3, page["slug"]
+        assert len(titles) == len(set(titles)), page["slug"]  # each section has its own link
+        assert page["meta_description"].strip()  # the line under the title
+
+
+def test_text_before_the_first_heading_is_privacy_policy_summary():
+    # The privacy policy opens with its "In short" list; the terms go straight into sections
+    pages = {p["slug"]: p["body"]["content"] for p in seed.SEED_PAGES}
+
+    assert pages["privacy-policy"][0]["type"] == "bulletList"
+    assert pages["terms"][0]["type"] == "heading"
 
 
 def test_seed_enquiries_are_fictional_and_valid():
@@ -244,6 +291,125 @@ async def test_seeders_add_nothing_when_rows_already_exist():
 
     assert added == 0
     db.add.assert_not_called()
+
+
+def _legal_spec(slug: str) -> dict:
+    return next(p for p in seed.SEED_PAGES if p["slug"] == slug)
+
+
+def _old_seeded_page(slug: str, **overrides) -> Page:
+    spec = _legal_spec(slug)
+    fields = {
+        "id": uuid.uuid4(),
+        "slug": slug,
+        "title": "Old title",
+        "body": spec["old_bodies"][0],
+        "is_legal": True,
+        "version": 1,
+        "lock_version": 4,
+        "pending_changes": None,
+        "status": "published",
+        "meta_title": "Old meta title",
+        "meta_description": "Old summary",
+    }
+    fields.update(overrides)
+    return Page(**fields)
+
+
+class _FakeDb:
+    """Records added rows, so version lookups see what the seed saved (as a flush would)."""
+
+    def __init__(self, page: Page):
+        self.page = page
+        self.added: list = []
+        self.flush = AsyncMock()
+
+    def add(self, row) -> None:
+        self.added.append(row)
+
+    async def get_by(self, db, model, **filters):
+        if model is Page:
+            return self.page
+        if model is PageVersion:
+            rows = [r for r in self.added if isinstance(r, PageVersion)]
+            return next((r for r in rows if r.version == filters["version"]), None)
+        return MagicMock()
+
+    async def scalar(self, stmt):  # snapshot_legal_version: "is this version saved yet?"
+        return "saved" if any(isinstance(r, PageVersion) for r in self.added) else None
+
+    def versions(self) -> list[tuple[int, dict]]:
+        return [(r.version, r.body) for r in self.added if isinstance(r, PageVersion)]
+
+
+@pytest.mark.parametrize("slug", ["privacy-policy", "terms"])
+def test_old_seeded_legal_text_is_listed_and_differs_from_the_new_text(slug):
+    spec = _legal_spec(slug)
+
+    assert spec["old_bodies"]
+    assert spec["body"] not in spec["old_bodies"]
+
+
+@pytest.mark.asyncio
+async def test_old_seeded_terms_are_replaced_as_a_new_version_keeping_the_old_one():
+    page = _old_seeded_page("terms")
+    old_body = page.body
+    fake = _FakeDb(page)
+    spec = _legal_spec("terms")
+
+    with patch.object(seed, "_get_by", side_effect=fake.get_by):
+        added = await seed._upgrade_old_seed_text(fake, page, spec)
+
+    assert added == 1
+    assert (page.title, page.body) == (spec["title"], spec["body"])
+    assert (page.meta_title, page.meta_description) == (
+        spec["meta_title"],
+        spec["meta_description"],
+    )
+    # The old text is kept as version 1 and the new text becomes version 2
+    assert fake.versions() == [(1, old_body), (2, spec["body"])]
+    assert page.version == 2
+    assert page.lock_version == 5  # an editor open on the old text must reload
+    assert page.published_at is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"body": {"type": "doc", "content": []}},  # an admin rewrote the text
+        {"pending_changes": {"title": "Draft"}},  # an admin has edits waiting to publish
+    ],
+)
+async def test_legal_text_an_admin_touched_is_left_alone(overrides):
+    page = _old_seeded_page("terms", **overrides)
+    before = (page.title, page.body, page.version, page.lock_version)
+    fake = _FakeDb(page)
+
+    with patch.object(seed, "_get_by", side_effect=fake.get_by):
+        added = await seed._upgrade_old_seed_text(fake, page, _legal_spec("terms"))
+
+    assert added == 0
+    assert (page.title, page.body, page.version, page.lock_version) == before
+    assert fake.added == []
+
+
+@pytest.mark.asyncio
+async def test_old_privacy_policy_keeps_version_1_for_consent_records():
+    # Enquiries record consent to version 1 (CONSENT_POLICY_VERSION): it must stay the old text
+    page = _old_seeded_page("privacy-policy")
+    old_body = page.body
+    fake = _FakeDb(page)
+    only_privacy = [_legal_spec("privacy-policy")]
+
+    with (
+        patch.object(seed, "SEED_PAGES", only_privacy),
+        patch.object(seed, "_get_by", side_effect=fake.get_by),
+    ):
+        await seed.seed_pages(fake, images={})
+
+    assert fake.versions() == [(1, old_body), (2, only_privacy[0]["body"])]
+    assert page.version == 2
 
 
 def _filenames_result(filenames: list[str]) -> MagicMock:

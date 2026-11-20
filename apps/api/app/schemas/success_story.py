@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.common import PaginatedDataEnvelope
 from app.schemas.media import MediaRead
 from app.schemas.treatment import TreatmentImage
 
@@ -33,6 +34,14 @@ class StoryListItem(BaseModel):
     featured_media: TreatmentImage | None = None
     is_featured: bool
     published_at: datetime | None = None
+    treatment: StoryTreatmentLink | None = None  # null when the treatment isn't live
+    excerpt: str | None = None  # the story's opening words, set by the endpoint
+
+
+class StoryList(PaginatedDataEnvelope[StoryListItem]):
+    """GET /stories: one page of cards, plus the treatments visitors can filter by."""
+
+    treatments: list[StoryTreatmentLink]
 
 
 class StoryDetail(StoryListItem):
@@ -40,7 +49,6 @@ class StoryDetail(StoryListItem):
 
     content: dict[str, Any] | None = None  # Tiptap rich text JSON
     video_url: str | None = None
-    treatment: StoryTreatmentLink | None = None
     updated_at: datetime
 
 

@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
@@ -10,17 +10,20 @@ from sqlalchemy.orm import selectinload
 from app.core.auth import require_admin
 from app.core.database import get_db
 from app.models.success_story import SuccessStory
-from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
+from app.models.treatment import Treatment
+from app.schemas.common import DataEnvelope, PaginationMeta
 from app.schemas.success_story import (
     StoryAdmin,
     StoryAdminListItem,
     StoryCreate,
     StoryDetail,
+    StoryList,
     StoryListItem,
     StoryPublish,
+    StoryTreatmentLink,
     StoryUpdate,
 )
-from app.services import publishing, revalidation
+from app.services import publishing, revalidation, rich_text
 from app.services import stories as story_service
 from app.services.video import video_available
 
@@ -49,6 +52,10 @@ async def _was_removed(db: AsyncSession, slug: str) -> bool:
     return await db.scalar(stmt.limit(1)) is not None
 
 
+# Treatments whose pages are live: only these are shown or linked from a story
+LIVE_TREATMENT = (Treatment.status == "published", Treatment.deleted_at.is_(None))
+
+
 def _public_stories() -> Select[tuple[SuccessStory]]:
     """Public stories with image and treatment preloaded."""
     return (
@@ -61,21 +68,44 @@ def _public_stories() -> Select[tuple[SuccessStory]]:
     )
 
 
+PublicStory = TypeVar("PublicStory", bound=StoryListItem)
+
+
+def _public_view(schema: type[PublicStory], story: SuccessStory) -> PublicStory:
+    """The story as the public sees it: a treatment that isn't live is left out (its page
+    would be a 404), and the excerpt is taken from the story text."""
+    view = schema.model_validate(story)
+    treatment = story.treatment
+    if treatment is not None and (treatment.status != "published" or treatment.deleted_at):
+        view.treatment = None
+    view.excerpt = rich_text.excerpt(story.content)
+    return view
+
+
 @router.get(
     "",
-    response_model=PaginatedDataEnvelope[StoryListItem],
+    response_model=StoryList,
     summary="List published success stories (Public)",
     description="Live, consent-verified stories for /success-stories, featured first, then "
-    "newest. The homepage shows the first 3 (page_size=3).",
+    "newest. The homepage shows the first 3 (page_size=3). treatment=<slug> lists only that "
+    "treatment's stories. `treatments` lists every live treatment that has a story, for the "
+    "filter.",
 )
 async def list_stories(
     db: DB,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 9,
+    treatment: Annotated[str | None, Query(max_length=255)] = None,
 ):
-    total = await db.scalar(select(func.count()).select_from(SuccessStory).where(*PUBLIC))
+    shown = list(PUBLIC)
+    if treatment:
+        live = select(Treatment.id).where(
+            Treatment.slug == treatment.strip().lower(), *LIVE_TREATMENT
+        )
+        shown.append(SuccessStory.treatment_id.in_(live))
     stmt = (
         _public_stories()
+        .where(*shown)
         .order_by(
             SuccessStory.is_featured.desc(),
             SuccessStory.published_at.desc().nulls_last(),
@@ -85,9 +115,14 @@ async def list_stories(
         .limit(page_size)
     )
     stories = (await db.execute(stmt)).scalars().all()
+    total = await db.scalar(select(func.count()).select_from(SuccessStory).where(*shown))
+    with_stories = select(SuccessStory.treatment_id).where(*PUBLIC)
+    filters = select(Treatment).where(*LIVE_TREATMENT, Treatment.id.in_(with_stories))
+    treatments = (await db.execute(filters.order_by(Treatment.order, Treatment.title))).scalars()
     return {
-        "data": [StoryListItem.model_validate(s) for s in stories],
+        "data": [_public_view(StoryListItem, s) for s in stories],
         "meta": PaginationMeta(page=page, page_size=page_size, total=total or 0),
+        "treatments": [StoryTreatmentLink.model_validate(t) for t in treatments.all()],
     }
 
 
@@ -143,10 +178,7 @@ async def get_story(slug: str, db: DB):
         if await _was_removed(db, slug):
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="Story removed")
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Story not found")
-    detail = StoryDetail.model_validate(story)
-    treatment = story.treatment
-    if treatment is not None and (treatment.status != "published" or treatment.deleted_at):
-        detail.treatment = None  # its page would be a 404, so don't link to it
+    detail = _public_view(StoryDetail, story)
     return {"data": await _without_removed_video(detail)}
 
 

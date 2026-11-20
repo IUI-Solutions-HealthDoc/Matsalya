@@ -1,6 +1,7 @@
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { JsonLd } from "@/components/common/json-ld";
 import { AboutCareCircle } from "@/components/pages/about/about-care-circle";
+import { AboutFacilityStrip } from "@/components/pages/about/about-facility-strip";
 import { AboutHero } from "@/components/pages/about/about-hero";
 import { AboutSteps } from "@/components/pages/about/about-steps";
 import { AboutValues } from "@/components/pages/about/about-values";
@@ -35,15 +36,12 @@ export function AboutContent({ page, settings, reviews, facilityPhotos }: AboutC
       <AboutValues />
       <AboutCareCircle />
       <AboutSteps />
-      <AboutVerify
-        photos={facilityPhotos.slice(0, 3)}
-        artRegistrationNo={settings.art_registration_no}
-        accreditations={settings.accreditations}
-      />
-      <ReviewsSection reviews={reviews} eyebrow="Families we've cared for" title="One step at a time" />
+      <AboutFacilityStrip photos={facilityPhotos.slice(0, 3)} />
+      <ReviewsSection reviews={reviews} title="Patient reviews" description="Families we have cared for" />
+      <AboutVerify artRegistrationNo={settings.art_registration_no} accreditations={settings.accreditations} />
       <ConsultationCta
-        title="Talk to our team"
-        description="Send us a request and our team will call you back to answer your questions."
+        title="Start your own journey"
+        description="Our team will call you to talk through your options, in confidence."
       />
     </>
   );

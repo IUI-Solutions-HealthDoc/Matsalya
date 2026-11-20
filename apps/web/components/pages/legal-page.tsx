@@ -1,10 +1,15 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { JsonLd } from "@/components/common/json-ld";
-import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
+import { LegalBody } from "@/components/pages/legal/legal-body";
+import { LegalHeader } from "@/components/pages/legal/legal-header";
+import { LegalToc } from "@/components/pages/legal/legal-toc";
 import { loadOrDefer } from "@/lib/cache";
 import { breadcrumbList, type Crumb } from "@/lib/json-ld";
+import { splitLegalDoc } from "@/lib/legal";
 import { getPage, type PageData } from "@/lib/pages";
+import { cn } from "@/lib/utils";
 
 /** SEO title and description for a legal page. */
 export async function legalPageMetadata(slug: string): Promise<Metadata> {
@@ -25,7 +30,17 @@ export async function LegalPage({ slug }: { slug: string }) {
   return <LegalArticle page={page} />;
 }
 
-/** A legal page's content. Used by the live page and its admin preview. */
+// Each legal page links to the other at the end
+const SEE_ALSO: Record<string, { href: string; label: string }> = {
+  "privacy-policy": { href: "/terms", label: "Terms of Service" },
+  terms: { href: "/privacy-policy", label: "Privacy Policy" },
+};
+
+/**
+ * A legal page's content. Used by the live page and its admin preview. The admin writes it in
+ * Admin → Pages: each Heading 2 starts a numbered section (listed under "On this page"), text before
+ * the first heading shows in the "In short" box, and the SEO description is the line under the title.
+ */
 export function LegalArticle({ page }: { page: PageData }) {
   const crumbs: Crumb[] = [[page.title, `/${page.slug}`]];
   const lastUpdated = new Date(page.published_at || page.updated_at).toLocaleDateString("en-IN", {
@@ -33,20 +48,39 @@ export function LegalArticle({ page }: { page: PageData }) {
     month: "long",
     year: "numeric",
   });
+  const parts = splitLegalDoc(page.body);
+  const seeAlso = SEE_ALSO[page.slug];
 
   return (
-    <article className="pt-24 pb-12 md:pt-32 md:pb-20 min-h-screen">
+    <article className="min-h-screen pb-16 md:pb-24">
       <JsonLd graph={[breadcrumbList(crumbs)]} />
-      <div className="container mx-auto max-w-[840px] px-6">
+      <LegalHeader title={page.title} summary={page.meta_description} updated={lastUpdated} />
 
-        <header className="mb-8 border-b border-line pb-6">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">{page.title}</h1>
-          <p className="mt-3 text-xs text-mutedInk">
-            Version {page.version} · Last updated {lastUpdated}
-          </p>
-        </header>
-
-        <RichTextRenderer content={page.body} />
+      <div
+        className={cn(
+          "container mx-auto px-6",
+          parts.sections.length > 0
+            ? "grid max-w-[1040px] grid-cols-1 gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16"
+            : "max-w-[720px]"
+        )}
+      >
+        {parts.sections.length > 0 && (
+          <div>
+            <LegalToc sections={parts.sections.map(({ id, title }) => ({ id, title }))} />
+          </div>
+        )}
+        <div className="min-w-0 max-w-[680px]">
+          <LegalBody {...parts} />
+          {seeAlso && (
+            <p className="mt-12 border-t border-line pt-6 text-sm text-mutedInk">
+              Also see our{" "}
+              <Link href={seeAlso.href} className="font-semibold text-rose hover:underline">
+                {seeAlso.label}
+              </Link>
+              .
+            </p>
+          )}
+        </div>
       </div>
     </article>
   );

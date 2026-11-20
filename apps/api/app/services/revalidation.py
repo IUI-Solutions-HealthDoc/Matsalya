@@ -30,8 +30,15 @@ def _old_slug(prefix: str, slug: str, old_slug: str | None) -> list[str]:
 
 
 def treatment_tags(slug: str, old_slug: str | None = None) -> list[str]:
-    # treatment:{slug} also covers the FAQ list on that treatment's page
-    return ["treatments", f"treatment:{slug}", "home", *_old_slug("treatment", slug, old_slug)]
+    # treatment:{slug} also covers the FAQ list on that treatment's page; "stories" because
+    # story cards and the stories filter show the treatment's name
+    return [
+        "treatments",
+        f"treatment:{slug}",
+        "home",
+        "stories",
+        *_old_slug("treatment", slug, old_slug),
+    ]
 
 
 def faq_tags(treatment_slugs: Iterable[str | None] = ()) -> list[str]:
