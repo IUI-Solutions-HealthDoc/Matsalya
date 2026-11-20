@@ -74,7 +74,7 @@ async function PageContent({ page }: { page: PageData }) {
     case "facility":
       return <FacilityContent page={page} />;
     case "second-opinion":
-      return <SecondOpinionContent page={page} />;
+      return <SecondOpinionContent />;
     default:
       notFound();
   }

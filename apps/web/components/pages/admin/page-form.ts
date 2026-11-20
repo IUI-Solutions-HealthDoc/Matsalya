@@ -7,6 +7,9 @@ export const GALLERY_PAGES = ["about", "facility"];
 export const MAX_GALLERY_PHOTOS = 50;
 // Same as the API's PAGES_WITH_SECTIONS: pages with "How it works" steps
 export const STEP_PAGES = ["second-opinion"];
+// Pages whose text is written in the website code: the admin edits only their search engine details.
+// (Second Opinion's questions are edited in Admin → FAQs; its stored steps are kept but no longer shown.)
+export const SEO_ONLY_PAGES = ["second-opinion"];
 export const MAX_STEPS = 6;
 
 export interface Step {
@@ -76,11 +79,18 @@ export interface PageKind {
   isLegal: boolean;
   hasGallery: boolean;
   hasSteps: boolean;
+  seoOnly: boolean;
 }
 
 export function pageKind(page: PageAdmin | null): PageKind {
   const slug = page?.slug ?? "";
-  return { isLegal: page?.is_legal ?? false, hasGallery: GALLERY_PAGES.includes(slug), hasSteps: STEP_PAGES.includes(slug) };
+  const seoOnly = SEO_ONLY_PAGES.includes(slug);
+  return {
+    isLegal: page?.is_legal ?? false,
+    hasGallery: GALLERY_PAGES.includes(slug),
+    hasSteps: STEP_PAGES.includes(slug) && !seoOnly,
+    seoOnly,
+  };
 }
 
 /** The fields as the API expects them. Legal review, gallery and steps fields only where allowed. */
