@@ -53,7 +53,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
         page && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="min-w-0 space-y-6">
-              <PageFields values={values} errors={errors} setField={setField} />
+              <PageFields values={values} errors={errors} setField={setField} seoOnly={pageKind(page).seoOnly} />
               {pageKind(page).hasGallery && (
                 <PageGalleryCard
                   photos={values.gallery}

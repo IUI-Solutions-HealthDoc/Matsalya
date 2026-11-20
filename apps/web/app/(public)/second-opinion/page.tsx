@@ -20,5 +20,5 @@ export default async function SecondOpinionPage() {
   const page = await loadOrDefer(getPage(SLUG));
   if (!page) notFound(); // not published yet
 
-  return <SecondOpinionContent page={page} />;
+  return <SecondOpinionContent />;
 }

@@ -82,7 +82,8 @@ export function FaqAdminRow({ row, index, groupSize, drag, ...actions }: FaqAdmi
         <p className="font-semibold text-foreground">{faq.question}</p>
         <p className="mt-0.5 line-clamp-1 text-muted-foreground">{faq.answer}</p>
       </td>
-      <td className="px-4 py-3">{row.order}</td>
+      {/* Its place in this group, from 1 (the stored order can have gaps after deletes; the website sorts by it) */}
+      <td className="px-4 py-3">{index + 1}</td>
       <td className="px-4 py-3">
         <BlogStatusBadge status={faq.status} />
       </td>
