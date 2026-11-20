@@ -126,7 +126,7 @@ async def update_page(db: AsyncSession, page: Page, page_in: PageUpdate) -> None
     await db.refresh(page)
 
 
-async def _snapshot_legal_version(db: AsyncSession, page: Page) -> None:
+async def snapshot_legal_version(db: AsyncSession, page: Page) -> None:
     """Saves the text being published as the next PageVersion.
 
     The page's current version number is reused only if it has no snapshot yet (a legal page
@@ -157,7 +157,7 @@ async def publish_page(db: AsyncSession, page: Page, lock_version: int) -> None:
     if gallery is not None:
         await page_gallery.replace_rows(db, page, gallery)
     if page.is_legal:
-        await _snapshot_legal_version(db, page)
+        await snapshot_legal_version(db, page)
 
     page.pending_changes = None
     page.status = "published"

@@ -32,6 +32,7 @@ from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 from app.models.user import User
 from app.services.media import media_service
+from app.services.pages import snapshot_legal_version
 
 
 def _body(*paragraphs: str) -> dict[str, Any]:
@@ -41,6 +42,42 @@ def _body(*paragraphs: str) -> dict[str, Any]:
         "content": [
             {"type": "paragraph", "content": [{"type": "text", "text": p}]} for p in paragraphs
         ],
+    }
+
+
+def _h2(text: str) -> dict[str, Any]:
+    """A Heading 2. On legal pages each one starts a numbered section."""
+    return {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": text}]}
+
+
+def _ul(*items: str) -> dict[str, Any]:
+    """A bullet list, one item per string."""
+    return {
+        "type": "bulletList",
+        "content": [{"type": "listItem", "content": _body(item)["content"]} for item in items],
+    }
+
+
+def _link(text: str, href: str) -> dict[str, Any]:
+    """A linked run of text, for _p."""
+    return {"type": "text", "text": text, "marks": [{"type": "link", "attrs": {"href": href}}]}
+
+
+def _p(*parts: str | dict[str, Any]) -> dict[str, Any]:
+    """A paragraph mixing plain text (strings) and _link runs."""
+    runs = [{"type": "text", "text": p} if isinstance(p, str) else p for p in parts]
+    return {"type": "paragraph", "content": runs}
+
+
+SEED_PHONE = ("+91 98765 43210", "tel:+919876543210")
+SEED_EMAIL = ("care@matsalyaivf.com", "mailto:care@matsalyaivf.com")
+
+
+def _doc(*blocks: str | dict[str, Any]) -> dict[str, Any]:
+    """A TipTap document from paragraphs (plain strings) and _h2 / _ul blocks."""
+    return {
+        "type": "doc",
+        "content": [_body(b)["content"][0] if isinstance(b, str) else b for b in blocks],
     }
 
 
@@ -188,25 +225,112 @@ SEED_PAGES: list[dict[str, Any]] = [
     {
         "slug": "privacy-policy",
         "title": "Privacy Policy",
-        "body": _body(
-            "We collect your name, phone number, email and message only to respond to your "
-            "consultation request.",
-            "We do not sell your data. You can ask us to delete your details at any time.",
+        # Text before the first heading is the "In short" box; each heading is a numbered section
+        "body": _doc(
+            _ul(
+                "We ask only for your name, phone number and email.",
+                "Please do not share medical history in the form.",
+                "We use your details only to contact you about your request.",
+                "We never sell your information.",
+            ),
+            _h2("What we collect"),
+            "When you use Book Your Consultation we collect your name, phone number and email "
+            "address. You may also give a preferred language and a short message. We also note "
+            "which page you used the form on.",
+            "We do not ask for medical history, reports or any files through this website.",
+            _h2("Please do not share medical history"),
+            "The message box is for short notes only, such as a good time to call. Please do "
+            "not write medical history, test results or treatment details in the form. We will "
+            "talk about those privately when we call you.",
+            _h2("How we use it"),
+            _ul(
+                "To email you a confirmation that your request has reached us",
+                "To call you and arrange a consultation",
+                "To understand which pages help people reach us, in aggregate",
+            ),
+            "We do not use your details for anything else, and we never sell them.",
+            _h2("Who can see it"),
+            "Your request is visible only to our authorised team members who handle enquiries. "
+            "Our website and email providers process it on our behalf and are bound to keep it "
+            "confidential.",
+            _h2("How long we keep it"),
+            "We keep your request only for as long as it is needed to respond to you. After that "
+            "it is anonymised, so it can no longer be linked to you.",
+            _h2("Cookies and analytics"),
+            "We use a small number of cookies to keep the site working and to count visits and "
+            "phone-button taps. These do not identify you personally.",
+            _h2("Your choices"),
+            _p(
+                "You can ask us at any time to see, correct or delete the details you gave us. "
+                "Call us or write to ",
+                _link(*SEED_EMAIL),
+                " and we will help.",
+            ),
+            _h2("Contact us"),
+            _p(
+                "If you have a question about this policy, call ",
+                _link(*SEED_PHONE),
+                " during OPD hours, Monday to Saturday, 9 am to 6 pm.",
+            ),
         ),
+        # Text earlier seeds wrote: a database still holding it gets the text above
+        "old_bodies": [
+            _body(
+                "We collect your name, phone number, email and message only to respond to your "
+                "consultation request.",
+                "We do not sell your data. You can ask us to delete your details at any time.",
+            )
+        ],
         "is_legal": True,
         "meta_title": "Privacy Policy | Matsalya",
-        "meta_description": "How Matsalya collects, uses and protects your personal data.",
+        "meta_description": "How we handle the details you share with us, in plain words.",
     },
     {
         "slug": "terms",
-        "title": "Terms of Use",
-        "body": _body(
-            "Information on this website is for general guidance and is not a substitute for a "
-            "consultation.",
+        "title": "Terms of Service",
+        "body": _doc(
+            _h2("About this website"),
+            "This website gives general information about Matsalya IVF Hospital and its "
+            "services. It does not replace a consultation with a qualified medical professional.",
+            _h2("No promised results"),
+            "Treatment outcomes vary from person to person. Nothing on this website is a promise "
+            "of a particular result, and information here is not personal medical advice.",
+            _h2("Requests, not bookings"),
+            "Submitting Book Your Consultation sends us a request. A consultation is confirmed "
+            "only after our team has called you and agreed a time with you.",
+            _h2("Stories shared with consent"),
+            "Patient stories are shared with the written consent of the people involved. If a "
+            "family wishes to withdraw their story, they can call us and we will remove it.",
+            _h2("Using this website"),
+            _ul(
+                "Please give accurate details when you contact us",
+                "Please do not misuse the site or try to disrupt it",
+                "Content on this site belongs to Matsalya and may not be copied for commercial use",
+            ),
+            _h2("Links to other sites"),
+            "We may link to other websites for your convenience. We are not responsible for "
+            "their content or their privacy practices.",
+            _h2("Changes to these terms"),
+            "We may update these terms from time to time. The date at the top of this page shows "
+            "when they were last changed.",
+            _h2("Contact us"),
+            _p(
+                "Questions about these terms? Call ",
+                _link(*SEED_PHONE),
+                " or write to ",
+                _link(*SEED_EMAIL),
+                ".",
+            ),
         ),
+        "old_bodies": [
+            _body(
+                "Information on this website is for general guidance and is not a substitute for "
+                "a consultation.",
+            )
+        ],
         "is_legal": True,
-        "meta_title": "Terms of Use | Matsalya",
-        "meta_description": "Terms that apply when you use the Matsalya website.",
+        "meta_title": "Terms of Service | Matsalya",
+        "meta_description": "The simple ground rules for using this website.",
     },
 ]
 
@@ -528,6 +652,11 @@ async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
         page = await _get_by(db, Page, slug=spec["slug"])
         if page is not None and spec.get("old_galleries"):
             await _clear_old_seed_gallery(db, page, spec["old_galleries"])
+        if page is not None and spec["slug"] == "privacy-policy":
+            # Before any upgrade below, so version 1 keeps the text visitors first agreed to
+            added += await _seed_privacy_version(db, page)
+        if page is not None and spec.get("old_bodies"):
+            added += await _upgrade_old_seed_text(db, page, spec)
         if page is None:
             page = Page(
                 slug=spec["slug"],
@@ -544,8 +673,8 @@ async def seed_pages(db: AsyncSession, images: dict[str, Media]) -> int:
             await db.flush()
             added += 1
 
-        if spec["slug"] == "privacy-policy":
-            added += await _seed_privacy_version(db, page)
+            if spec["slug"] == "privacy-policy":
+                added += await _seed_privacy_version(db, page)
         for order, filename in enumerate(spec.get("gallery", [])):
             caption = IMAGE_CAPTIONS.get(filename)
             added += await _seed_gallery_image(db, page, images[filename], order, caption)
@@ -568,6 +697,35 @@ async def _clear_old_seed_gallery(
         await db.execute(
             delete(MediaAttachment).where(MediaAttachment.entity_type == "page", *gallery)
         )
+        await db.flush()
+
+
+async def _upgrade_old_seed_text(db: AsyncSession, page: Page, spec: dict[str, Any]) -> int:
+    """Swaps text an earlier seed wrote (one of the spec's "old_bodies") for the current text, so
+    databases seeded before it get it too. A page an admin has edited, or has unpublished edits
+    waiting on, is left alone. A legal page gets the next numbered version, as when an admin
+    publishes, so the text visitors agreed to before is kept."""
+    if page.pending_changes or page.body not in spec["old_bodies"]:
+        return 0
+    if page.is_legal:
+        await _keep_current_version(db, page)
+    page.title = spec["title"]
+    page.body = spec["body"]
+    page.meta_title = spec["meta_title"]
+    page.meta_description = spec["meta_description"]
+    if page.is_legal:
+        await snapshot_legal_version(db, page)
+    page.published_at = datetime.now(UTC)  # the "Updated" date on the page
+    page.lock_version += 1  # an editor open on the old text must reload before saving
+    return 1
+
+
+async def _keep_current_version(db: AsyncSession, page: Page) -> None:
+    """Saves the live text as its version if it was never saved (seeded legal pages weren't), so
+    replacing it adds a new version instead of overwriting the only record of it."""
+    await db.flush()  # the session doesn't autoflush: make earlier snapshots visible to the query
+    if not await _get_by(db, PageVersion, page_id=page.id, version=page.version):
+        db.add(PageVersion(page_id=page.id, version=page.version, title=page.title, body=page.body))
         await db.flush()
 
 

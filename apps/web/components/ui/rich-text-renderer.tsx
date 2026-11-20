@@ -179,11 +179,14 @@ function RenderTextNode({ node }: { node: any }) {
       } else if (mark.type === "italic") {
         element = <em className="italic">{element}</em>;
       } else if (mark.type === "link") {
+        // Phone and email links open the dialler or mail app, not a new tab
+        const href: string | undefined = mark.attrs?.href;
+        const external = !/^(tel|mailto):/i.test(href ?? "");
         element = (
           <a
-            href={mark.attrs?.href}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={href}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener noreferrer" : undefined}
             className="text-rose underline hover:text-rose-hover font-medium transition-colors"
           >
             {element}
