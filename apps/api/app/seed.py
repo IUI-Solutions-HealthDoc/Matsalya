@@ -78,6 +78,7 @@ SEED_IMAGES: list[dict[str, Any]] = [
     {"filename": "seed-story-1.jpg", "alt_text": "A newborn's tiny feet wrapped in a soft towel"},
     {"filename": "seed-story-2.jpg", "alt_text": "A baby sleeping peacefully"},
     {"filename": "seed-story-3.jpg", "alt_text": "A smiling baby with bright blue eyes"},
+    {"filename": "seed-story-4.jpg", "alt_text": "A happy father carrying his two young children"},
     {
         "filename": "seed-facility-lab.jpg",
         "alt_text": "Samples being prepared in our embryology lab",
@@ -349,6 +350,24 @@ SEED_STORIES: list[dict[str, Any]] = [
         ),
         "treatment_slug": "egg-freezing",
         "image": "seed-story-3.jpg",
+        "is_featured": True,
+    },
+    {
+        "slug": "after-three-years-of-waiting",
+        "title": "After three years of waiting",
+        "patient_names": None,
+        "content": _body(
+            "For three years, every month brought the same hope and the same disappointment. "
+            "We had tried everything we were told to try, and we were starting to lose heart.",
+            "At our first visit to Matsalya, our specialist sat with us for almost an hour. She "
+            "explained our test results in plain words and gave us an honest picture of our "
+            "chances. For the first time, we had a plan.",
+            "The team stayed with us through every scan and every phone call. Today we are "
+            "parents, and we still can't quite believe it. To anyone still waiting: please don't "
+            "give up.",
+        ),
+        "treatment_slug": "ivf",
+        "image": "seed-story-4.jpg",
         "is_featured": True,
     },
 ]
