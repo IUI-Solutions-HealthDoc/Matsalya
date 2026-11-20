@@ -88,7 +88,7 @@ export function FAQChat() {
                   }`}
                 >
                   <span className="block text-xs font-bold text-sky-ink mb-1.5 uppercase tracking-wider">
-                    Clinical Care Team:
+                    Matsalya care team:
                   </span>
                   <p>{faq.answer}</p>
                 </div>
