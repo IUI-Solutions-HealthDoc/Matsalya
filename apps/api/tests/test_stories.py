@@ -82,13 +82,16 @@ def make_media() -> Media:
 def mock_db():
     db = AsyncMock()
     db.rows = []
+    db.treatments = []  # the list's filter: live treatments that have stories
     db.redirect_to = None  # the new slug of a renamed story (a SlugRedirect row)
     db.removed_id = None  # the id of a deleted story that had this slug
 
     def execute(stmt):
         result = MagicMock()
-        result.scalars.return_value.all.side_effect = lambda: db.rows  # list endpoint
-        if stmt.column_descriptions[0]["entity"] is SlugRedirect:
+        entity = stmt.column_descriptions[0]["entity"]
+        rows = db.treatments if entity is Treatment else db.rows
+        result.scalars.return_value.all.side_effect = lambda: rows  # list endpoint
+        if entity is SlugRedirect:
             row = SlugRedirect(new_slug=db.redirect_to) if db.redirect_to else None
             result.scalar_one_or_none.return_value = row
         else:
@@ -158,12 +161,16 @@ def test_list_response_shape(mock_db):
 
     empty = client.get(LIST_URL)
     assert empty.status_code == 200
-    assert empty.json() == {"data": [], "meta": {"page": 1, "page_size": 9, "total": 0}}
+    assert empty.json() == {
+        "data": [],
+        "meta": {"page": 1, "page_size": 9, "total": 0},
+        "treatments": [],
+    }
 
     mock_db.rows = [make_story(slug="a", is_featured=True), make_story(slug="b")]
     body = client.get(LIST_URL).json()
 
-    assert set(body) == {"data", "meta"}
+    assert set(body) == {"data", "meta", "treatments"}
     assert [s["slug"] for s in body["data"]] == ["a", "b"]
     assert body["data"][0]["is_featured"] is True
     assert body["meta"]["total"] == 2
@@ -180,7 +187,7 @@ def test_list_page_and_page_size(mock_db):
     client = TestClient(app)
 
     response = client.get(f"{LIST_URL}?page=3&page_size=3")  # e.g. the homepage asks for 3
-    stmt = mock_db.execute.call_args.args[0]
+    stmt = mock_db.execute.call_args_list[0].args[0]
 
     assert response.json()["meta"] == {"page": 3, "page_size": 3, "total": 0}
     assert stmt._limit_clause.value == 3
@@ -221,6 +228,88 @@ def test_list_image_exposes_only_public_fields(mock_db):
         "width": 1200,
         "height": 800,
     }
+
+
+def make_treatment(**overrides) -> Treatment:
+    fields = {"id": uuid.uuid4(), "slug": "ivf", "title": "IVF", "order": 1, "status": "published"}
+    fields.update(overrides)
+    return Treatment(**fields)
+
+
+def paragraphs(*texts: str) -> dict:
+    return {
+        "type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": t}]} for t in texts],
+    }
+
+
+def test_list_card_shows_its_treatment_and_opening_words(mock_db):
+    mock_db.rows = [
+        make_story(treatment=make_treatment(), content=paragraphs("We waited.", "Then hope."))
+    ]
+
+    item = TestClient(app).get(LIST_URL).json()["data"][0]
+
+    assert item["treatment"] == {"slug": "ivf", "title": "IVF"}
+    assert item["excerpt"] == "We waited. Then hope."
+
+
+@pytest.mark.parametrize(
+    "status, deleted_at",
+    [("draft", None), ("published", datetime(2026, 1, 1, tzinfo=UTC))],
+)
+def test_list_card_hides_a_treatment_that_is_not_live(mock_db, status, deleted_at):
+    mock_db.rows = [make_story(treatment=make_treatment(status=status, deleted_at=deleted_at))]
+
+    item = TestClient(app).get(LIST_URL).json()["data"][0]
+
+    assert item["treatment"] is None
+
+
+def test_list_card_without_story_text_has_no_excerpt(mock_db):
+    mock_db.rows = [make_story(content=None)]
+
+    assert TestClient(app).get(LIST_URL).json()["data"][0]["excerpt"] is None
+
+
+def test_list_offers_live_treatments_with_stories_as_filters(mock_db):
+    mock_db.treatments = [make_treatment(), make_treatment(slug="icsi", title="ICSI")]
+
+    body = TestClient(app).get(LIST_URL).json()
+    filters = mock_db.execute.call_args_list[1].args[0]
+
+    assert body["treatments"] == [
+        {"slug": "ivf", "title": "IVF"},
+        {"slug": "icsi", "title": "ICSI"},
+    ]
+    assert has_condition(filters, Treatment.status == "published")
+    assert has_condition(filters, Treatment.deleted_at.is_(None))
+    # only treatments that have a public story
+    assert "success_stories.consent_obtained IS true" in str(filters)
+    assert filters._order_by_clauses[0].compare(Treatment.__table__.c.order)
+
+
+def test_list_filters_by_live_treatment_in_both_page_and_count(mock_db):
+    TestClient(app).get(f"{LIST_URL}?treatment=IVF")
+    stmt = mock_db.execute.call_args_list[0].args[0]
+    count = mock_db.scalar.call_args.args[0]
+
+    for query in (stmt, count):
+        sql = str(query.compile(compile_kwargs={"literal_binds": True}))
+        assert "success_stories.treatment_id IN (SELECT treatments.id" in sql
+        assert "treatments.slug = 'ivf'" in sql  # normalised like story slugs
+        assert "treatments.status = 'published'" in sql
+        assert "treatments.deleted_at IS NULL" in sql
+
+
+def test_list_without_treatment_filter_lists_all_stories(mock_db):
+    stmt = sent_query(mock_db, LIST_URL)
+
+    assert "treatment_id IN" not in str(stmt)
+
+
+def test_list_rejects_overlong_treatment_filter(mock_db):
+    assert TestClient(app).get(f"{LIST_URL}?treatment={'a' * 256}").status_code == 422
 
 
 # ------------------------------------------------------------------------------

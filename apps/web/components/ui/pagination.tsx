@@ -6,13 +6,17 @@ import { cn } from "@/lib/utils";
 interface PaginationProps {
   page: number;
   totalPages: number;
-  /** The list's address, e.g. "/success-stories". Page 1 links here; later pages add ?page=N. */
+  /**
+   * The list's address, e.g. "/success-stories" or "/success-stories?treatment=ivf".
+   * Page 1 links here; later pages add page=N.
+   */
   basePath: string;
   className?: string;
 }
 
 function pageHref(basePath: string, page: number) {
-  return page <= 1 ? basePath : `${basePath}?page=${page}`;
+  if (page <= 1) return basePath;
+  return `${basePath}${basePath.includes("?") ? "&" : "?"}page=${page}`;
 }
 
 /** Previous / next links for a paged public list. Plain links, so search engines can follow them. */

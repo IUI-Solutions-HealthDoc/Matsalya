@@ -5,6 +5,7 @@ import { cachedFor } from "@/lib/cache";
 
 type StoryListItem = components["schemas"]["StoryListItem"];
 type StoryDetail = components["schemas"]["StoryDetail"];
+export type StoryTreatment = components["schemas"]["StoryTreatmentLink"];
 
 /** A live story, or { removed } for a story that was deleted. null means no such story. */
 export type StoryLookup = { story: StoryDetail } | { removed: true } | null;
@@ -13,12 +14,20 @@ export interface StoryPage {
   stories: StoryListItem[];
   page: number;
   totalPages: number;
+  /** Live treatments that have stories: the filter choices. */
+  treatments: StoryTreatment[];
 }
 
-/** One page of published stories, featured first. Throws if the API can't be reached. */
-export async function getStoryPage(page: number, pageSize = 9): Promise<StoryPage> {
+/**
+ * One page of published stories, featured first, optionally only one treatment's.
+ * Throws if the API can't be reached.
+ */
+export async function getStoryPage(
+  page: number,
+  { treatment, pageSize = 9 }: { treatment?: string; pageSize?: number } = {}
+): Promise<StoryPage> {
   const { data, response } = await client.GET("/api/v1/stories", {
-    params: { query: { page, page_size: pageSize } },
+    params: { query: { page, page_size: pageSize, treatment } },
     ...cachedFor(["stories"]),
   });
   if (!data) throw new Error(`Could not load stories (HTTP ${response.status})`);
@@ -26,7 +35,13 @@ export async function getStoryPage(page: number, pageSize = 9): Promise<StoryPag
     stories: data.data,
     page: data.meta.page,
     totalPages: Math.max(1, Math.ceil(data.meta.total / data.meta.page_size)),
+    treatments: data.treatments,
   };
+}
+
+/** The short name for a badge or filter: "IVF (In Vitro Fertilisation)" becomes "IVF". */
+export function shortTreatmentName(title: string): string {
+  return title.replace(/\s*\(.*\)\s*$/, "").trim() || title;
 }
 
 /**

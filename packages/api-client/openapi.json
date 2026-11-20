@@ -3777,7 +3777,7 @@
           "Success Stories"
         ],
         "summary": "List published success stories (Public)",
-        "description": "Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3).",
+        "description": "Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3). treatment=<slug> lists only that treatment's stories. `treatments` lists every live treatment that has a story, for the filter.",
         "operationId": "list_stories_api_v1_stories_get",
         "parameters": [
           {
@@ -3802,6 +3802,23 @@
               "default": 9,
               "title": "Page Size"
             }
+          },
+          {
+            "name": "treatment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Treatment"
+            }
           }
         ],
         "responses": {
@@ -3810,7 +3827,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedDataEnvelope_StoryListItem_"
+                  "$ref": "#/components/schemas/StoryList"
                 }
               }
             }
@@ -8108,26 +8125,6 @@
         ],
         "title": "PaginatedDataEnvelope[MediaRead]"
       },
-      "PaginatedDataEnvelope_StoryListItem_": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/StoryListItem"
-            },
-            "type": "array",
-            "title": "Data"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMeta"
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "meta"
-        ],
-        "title": "PaginatedDataEnvelope[StoryListItem]"
-      },
       "PaginationMeta": {
         "properties": {
           "page": {
@@ -9503,6 +9500,27 @@
             ],
             "title": "Published At"
           },
+          "treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTreatmentLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
           "content": {
             "anyOf": [
               {
@@ -9526,16 +9544,6 @@
             ],
             "title": "Video Url"
           },
-          "treatment": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/StoryTreatmentLink"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -9552,6 +9560,35 @@
         ],
         "title": "StoryDetail",
         "description": "The full /success-stories/[slug] page. Never includes pending_changes or lock_version."
+      },
+      "StoryList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StoryListItem"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          },
+          "treatments": {
+            "items": {
+              "$ref": "#/components/schemas/StoryTreatmentLink"
+            },
+            "type": "array",
+            "title": "Treatments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "treatments"
+        ],
+        "title": "StoryList",
+        "description": "GET /stories: one page of cards, plus the treatments visitors can filter by."
       },
       "StoryListItem": {
         "properties": {
@@ -9604,6 +9641,27 @@
               }
             ],
             "title": "Published At"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryTreatmentLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
           }
         },
         "type": "object",

@@ -812,7 +812,7 @@ export interface paths {
         };
         /**
          * List published success stories (Public)
-         * @description Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3).
+         * @description Live, consent-verified stories for /success-stories, featured first, then newest. The homepage shows the first 3 (page_size=3). treatment=<slug> lists only that treatment's stories. `treatments` lists every live treatment that has a story, for the filter.
          */
         get: operations["list_stories_api_v1_stories_get"];
         put?: never;
@@ -2168,12 +2168,6 @@ export interface components {
             data: components["schemas"]["MediaRead"][];
             meta: components["schemas"]["PaginationMeta"];
         };
-        /** PaginatedDataEnvelope[StoryListItem] */
-        PaginatedDataEnvelope_StoryListItem_: {
-            /** Data */
-            data: components["schemas"]["StoryListItem"][];
-            meta: components["schemas"]["PaginationMeta"];
-        };
         /** PaginationMeta */
         PaginationMeta: {
             /** Page */
@@ -2621,18 +2615,31 @@ export interface components {
             is_featured: boolean;
             /** Published At */
             published_at?: string | null;
+            treatment?: components["schemas"]["StoryTreatmentLink"] | null;
+            /** Excerpt */
+            excerpt?: string | null;
             /** Content */
             content?: {
                 [key: string]: unknown;
             } | null;
             /** Video Url */
             video_url?: string | null;
-            treatment?: components["schemas"]["StoryTreatmentLink"] | null;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * StoryList
+         * @description GET /stories: one page of cards, plus the treatments visitors can filter by.
+         */
+        StoryList: {
+            /** Data */
+            data: components["schemas"]["StoryListItem"][];
+            meta: components["schemas"]["PaginationMeta"];
+            /** Treatments */
+            treatments: components["schemas"]["StoryTreatmentLink"][];
         };
         /**
          * StoryListItem
@@ -2655,6 +2662,9 @@ export interface components {
             is_featured: boolean;
             /** Published At */
             published_at?: string | null;
+            treatment?: components["schemas"]["StoryTreatmentLink"] | null;
+            /** Excerpt */
+            excerpt?: string | null;
         };
         /**
          * StoryPublish
@@ -4900,6 +4910,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                treatment?: string | null;
             };
             header?: never;
             path?: never;
@@ -4913,7 +4924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedDataEnvelope_StoryListItem_"];
+                    "application/json": components["schemas"]["StoryList"];
                 };
             };
             /** @description Validation Error */
