@@ -8,8 +8,9 @@ const SHARE_REVIEW_HASH = "#share-review"; // e.g. /about#share-review opens the
 
 interface ReviewsSectionProps {
   reviews: ReviewItem[];
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
+  description?: string; // a short line under the title
   background?: string; // "bg-transparent" lets a page's own background show through
 }
 
@@ -21,16 +22,18 @@ export function ReviewsSection({
   reviews,
   eyebrow,
   title,
+  description,
   background = "bg-white",
 }: ReviewsSectionProps) {
   return (
     <>
       <section className={`overflow-hidden py-16 text-center sm:py-20 ${background}`}>
         <div className="container mx-auto max-w-[1120px] px-4 sm:px-6">
-          <span className="eyebrow mb-2 block">{eyebrow}</span>
+          {eyebrow && <span className="eyebrow mb-2 block">{eyebrow}</span>}
           <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             {title}
           </h2>
+          {description && <p className="mt-3 text-mutedInk">{description}</p>}
 
           <div className="mt-8">
             {reviews.length > 0 ? (
