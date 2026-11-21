@@ -515,4 +515,11 @@ def test_seed_gives_each_sample_treatment_its_group():
         t["slug"]: seed.SEED_TREATMENT_CATEGORIES.get(t["slug"]) for t in seed.SEED_TREATMENTS
     }
 
-    assert groups == {"ivf": "advanced", "iui": "women", "icsi": "men", "egg-freezing": "women"}
+    assert groups == {
+        "ivf": "advanced",
+        "iui": "women",
+        "icsi": "men",
+        "egg-freezing": "women",
+        "fertility-evaluation": "advanced",
+        "counselling": "advanced",
+    }

@@ -356,6 +356,8 @@ SEED_TREATMENT_CATEGORIES = {
     "egg-freezing": "women",
     "icsi": "men",
     "ivf": "advanced",
+    "fertility-evaluation": "advanced",
+    "counselling": "advanced",
 }
 
 SEED_TREATMENTS: list[dict[str, Any]] = [
@@ -457,6 +459,127 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
             {"title": "Vitrification", "description": "Eggs are rapidly frozen and stored."},
         ],
         "body": _body("Frozen eggs can be stored for several years."),
+    },
+    {
+        "slug": "fertility-evaluation",
+        "title": "Fertility Evaluation",
+        "short_description": "A complete check of both partners' fertility, so you understand "
+        "where you stand before deciding on any treatment.",
+        "image": "seed-about-checkup.jpg",
+        "who_its_for": [
+            {
+                "title": "Trying for a year or more",
+                "text": "Or six months or more if you are over 35.",
+            },
+            {
+                "title": "Irregular or painful periods",
+                "text": "Cycles that are hard to predict, or very painful, can affect fertility.",
+            },
+            {
+                "title": "Planning ahead",
+                "text": "Couples who want to understand their fertility before trying.",
+            },
+            {
+                "title": "A known health condition",
+                "text": "Such as PCOS, endometriosis or thyroid problems.",
+            },
+        ],
+        "process_steps": [
+            {
+                "title": "Consultation",
+                "description": "We listen to your history, look at any past reports and explain "
+                "which tests you need.",
+                "duration": "About 1 hour",
+            },
+            {
+                "title": "Tests for her",
+                "description": "A blood test for egg reserve (AMH), hormone tests and a pelvic "
+                "ultrasound scan, usually early in the cycle.",
+                "duration": "Day 2–5 of the cycle",
+            },
+            {
+                "title": "Tests for him",
+                "description": "A semen analysis to check sperm count, movement and shape.",
+                "duration": "One visit",
+            },
+            {
+                "title": "Further checks, if needed",
+                "description": "For example a test to check that the fallopian tubes are open.",
+                "duration": "As advised",
+            },
+            {
+                "title": "Results and your plan",
+                "description": "Your doctor explains every result in plain words and talks you "
+                "through the next steps.",
+                "duration": "About 1–2 weeks overall",
+            },
+        ],
+        "body": _body(
+            "A fertility evaluation is the first step for many couples. It brings together a few "
+            "simple tests for both partners, so that our doctors can understand what may be "
+            "making it harder to conceive.",
+            "For women, the tests look at your egg reserve, your hormones and the health of your "
+            "uterus and ovaries. For men, a semen analysis checks the number, movement and shape "
+            "of the sperm.",
+            "Once your results are ready, your doctor explains them in plain words and talks you "
+            "through your options. Often the answer is a simple change or a gentle first "
+            "treatment; sometimes more support is needed. Either way, you leave with a clear "
+            "picture and a plan you understand.",
+        ),
+    },
+    {
+        "slug": "counselling",
+        "title": "Fertility Counselling",
+        "short_description": "Private, caring support for you and your partner through every "
+        "stage of fertility treatment.",
+        "image": "seed-facility-room.jpg",
+        "who_its_for": [
+            {
+                "title": "Starting treatment",
+                "text": "Understanding what lies ahead and what to expect.",
+            },
+            {
+                "title": "Making a difficult decision",
+                "text": "Such as using donor eggs or sperm, or when to stop treatment.",
+            },
+            {
+                "title": "Feeling anxious or low",
+                "text": "When the wait and the uncertainty feel heavy.",
+            },
+            {
+                "title": "Couples under strain",
+                "text": "Space to talk together about how treatment is affecting you both.",
+            },
+        ],
+        "process_steps": [
+            {
+                "title": "First conversation",
+                "description": "A relaxed talk about what you would like help with.",
+                "duration": "About 45 minutes",
+            },
+            {
+                "title": "Sessions at your pace",
+                "description": "Private one-to-one or couple sessions, as often as you need.",
+                "duration": "As you need",
+            },
+            {
+                "title": "Support throughout",
+                "description": "We stay with you before, during and after treatment, whatever "
+                "the outcome.",
+                "duration": "Throughout treatment",
+            },
+        ],
+        "body": _body(
+            "Fertility treatment can bring hope, worry and difficult decisions, often all at "
+            "once. Our counsellors are here to support you and your partner, whatever stage you "
+            "are at.",
+            "You can talk about how you are feeling, the choices in front of you, or the strain "
+            "treatment can put on a relationship. Sessions are private and confidential, and "
+            "nothing you share is passed on without your consent.",
+            "Counselling is open to anyone being treated with us, whether you are just starting, "
+            "between cycles or coming to terms with a result. You can come alone or together, as "
+            "often as you need.",
+        ),
     },
 ]
 for _order, _treatment in enumerate(SEED_TREATMENTS, start=1):
