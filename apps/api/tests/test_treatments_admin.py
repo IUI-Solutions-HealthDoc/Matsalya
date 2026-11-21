@@ -1,12 +1,16 @@
 """Tests for the treatment admin: create and edit, drafts of edits to live treatments (mocked DB)."""
 
+import importlib.util
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
 
+from app import seed
 from app.core.database import get_db
 from app.main import app
 from app.models.treatment import Treatment
@@ -24,6 +28,7 @@ def make_treatment(**overrides) -> Treatment:
         "slug": "ivf",
         "title": "IVF",
         "short_description": "In vitro fertilisation",
+        "category": "advanced",
         "who_its_for": [{"title": "Blocked tubes", "text": "When tubes are blocked."}],
         "process_steps": [STEP],
         "body": {"type": "doc", "content": []},
@@ -165,11 +170,16 @@ def test_editing_a_live_treatment_keeps_the_live_page(mock_db, refreshed):
 
 
 def test_admin_list_shows_unpublished_changes(mock_db):
-    mock_db.rows = [make_treatment(pending_changes={"title": "IVF Treatment"})]
+    mock_db.rows = [
+        make_treatment(
+            category="women", pending_changes={"title": "IVF Treatment", "category": "advanced"}
+        )
+    ]
 
     (row,) = call("get", "/admin").json()["data"]
 
     assert row["title"] == "IVF Treatment" and row["has_pending_changes"]
+    assert row["category"] == "advanced"  # the Group column shows the group being edited
 
 
 def test_stale_lock_version_is_409_and_saves_nothing(mock_db):
@@ -294,6 +304,7 @@ def publish(treatment):
         ({"short_description": "  "}, "a short description"),
         ({"body": {"type": "doc", "content": []}}, "the overview text"),
         ({"process_steps": []}, "at least one process step"),
+        ({"category": None}, "a group"),  # no tab on the Treatments page to show it under
     ],
 )
 def test_publish_refuses_until_required_content_is_there(mock_db, refreshed, missing, message):
@@ -400,3 +411,108 @@ def test_reorder_needs_every_treatment_exactly_once(mock_db, ids):
 
     assert response.status_code == 422
     mock_db.commit.assert_not_awaited()
+
+
+# ------------------------------------------------------------------------------
+# Category: the treatments hub groups treatments as For women / For men / Advanced
+# ------------------------------------------------------------------------------
+
+
+def test_category_matches_the_migration(monkeypatch):
+    path = Path(__file__).parents[1] / "migrations/versions/e5b2f8a1c3d7_add_treatment_category.py"
+    spec = importlib.util.spec_from_file_location("m", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    fake_op = MagicMock()
+    monkeypatch.setattr(migration, "op", fake_op)
+
+    migration.upgrade()
+    table, column = fake_op.add_column.call_args.args
+    name, _, rule = fake_op.create_check_constraint.call_args.args
+    model_rule = next(
+        c for c in Treatment.__table__.constraints if c.name == "ck_treatments_category"
+    )
+    column_type = str(column.type.compile(dialect=postgresql.dialect()))
+    model_type = str(Treatment.__table__.c.category.type.compile(dialect=postgresql.dialect()))
+
+    assert (table, column.name, column.nullable, column_type) == (
+        "treatments",
+        "category",
+        True,
+        model_type,
+    )
+    assert (name, rule) == ("ck_treatments_category", str(model_rule.sqltext))
+    # The four sample treatments get their group; nothing else is touched
+    updates = [
+        str(c.args[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+        for c in fake_op.execute.call_args_list
+    ]
+    assert sorted(updates) == sorted(
+        f"UPDATE treatments SET category='{group}' WHERE treatments.slug = '{slug}'"
+        for slug, group in {
+            "iui": "women",
+            "egg-freezing": "women",
+            "icsi": "men",
+            "ivf": "advanced",
+        }.items()
+    )
+
+
+def test_create_saves_the_category(mock_db):
+    response = call("post", "", {"title": "Semen analysis", "category": "men"})
+
+    assert response.status_code == 201
+    assert mock_db.add.call_args.args[0].category == "men"
+    assert response.json()["data"]["category"] == "men"
+
+
+def test_category_can_be_changed_and_cleared(mock_db):
+    treatment = mock_db.treatment = make_treatment(status="draft", category="women")
+
+    assert (
+        call("patch", f"/{treatment.id}", {"lock_version": 3, "category": "advanced"}).status_code
+        == 200
+    )
+    assert treatment.category == "advanced"
+    assert (
+        call("patch", f"/{treatment.id}", {"lock_version": 4, "category": None}).status_code == 200
+    )
+    assert treatment.category is None  # shows under "Other treatments"
+
+
+def test_changing_a_live_treatments_category_waits_for_publish(mock_db):
+    treatment = mock_db.treatment = make_treatment(category="women")
+
+    data = call("patch", f"/{treatment.id}", {"lock_version": 3, "category": "men"}).json()["data"]
+
+    assert treatment.category == "women"  # the website keeps the live group until publish
+    assert (treatment.pending_changes["category"], data["category"]) == ("men", "men")
+
+
+@pytest.mark.parametrize("value", ["kids", "Women", ""])
+def test_other_categories_are_refused(mock_db, value):
+    treatment = mock_db.treatment
+
+    assert call("post", "", {"title": "IVF", "category": value}).status_code == 422
+    assert (
+        call("patch", f"/{treatment.id}", {"lock_version": 3, "category": value}).status_code == 422
+    )
+    mock_db.add.assert_not_called()
+    mock_db.commit.assert_not_awaited()
+
+
+def test_public_list_includes_the_category(mock_db):
+    log_in(None)
+    mock_db.rows = [make_treatment(category="advanced")]
+
+    (item,) = call("get", "").json()["data"]
+
+    assert item["category"] == "advanced"
+
+
+def test_seed_gives_each_sample_treatment_its_group():
+    groups = {
+        t["slug"]: seed.SEED_TREATMENT_CATEGORIES.get(t["slug"]) for t in seed.SEED_TREATMENTS
+    }
+
+    assert groups == {"ivf": "advanced", "iui": "women", "icsi": "men", "egg-freezing": "women"}

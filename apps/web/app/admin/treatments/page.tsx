@@ -18,8 +18,9 @@ export default function AdminTreatmentsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Treatments</h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            Treatment pages on the website, in the order they appear. Edits to a live treatment stay a draft
-            until you publish them.
+            Treatment pages on the website, by group and in the order they appear there. To move a treatment
+            to another group, change its Group when editing it. Edits to a live treatment stay a draft until
+            you publish them.
           </p>
         </div>
         <Link href="/admin/treatments/new" className={cn(buttonVariants(), "gap-1.5 self-start px-4 sm:self-auto")}>
@@ -39,7 +40,7 @@ export default function AdminTreatmentsPage() {
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         <TreatmentAdminTable
-          treatments={list.treatments}
+          sections={list.sections}
           loading={list.loading}
           busy={list.busy}
           onMove={list.move}

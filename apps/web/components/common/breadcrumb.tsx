@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 /** Home › … › current page. Pass the same crumbs to breadcrumbList() for the JSON-LD. */
 export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-8 text-xs text-mutedInk">
+    <nav aria-label="Breadcrumb" className="mb-8 text-[13px] text-rose">
       <ol className="flex items-center gap-1.5">
         <li>
-          <Link href="/" className="hover:text-rose">
+          <Link href="/" className="font-medium underline-offset-4 hover:underline">
             Home
           </Link>
         </li>
@@ -19,13 +19,13 @@ export function Breadcrumb({ crumbs }: { crumbs: Crumb[] }) {
             <li
               key={path}
               aria-current={isCurrent ? "page" : undefined}
-              className={cn("flex items-center gap-1.5", isCurrent && "min-w-0 font-medium text-ink")}
+              className={cn("flex items-center gap-1.5", isCurrent && "min-w-0 font-semibold text-ink")}
             >
-              <ChevronRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-rose/40" aria-hidden="true" />
               {isCurrent ? (
                 <span className="truncate">{name}</span>
               ) : (
-                <Link href={path} className="hover:text-rose">
+                <Link href={path} className="font-medium underline-offset-4 hover:underline">
                   {name}
                 </Link>
               )}

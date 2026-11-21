@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Textarea } from "@/components/ui/textarea";
 import { RepeatableList } from "@/components/common/repeatable-list";
+import { TREATMENT_GROUPS } from "@/lib/treatment-groups";
 import type { TreatmentFormErrors, TreatmentFormValues } from "./treatment-form";
 
 interface TreatmentFieldsProps {
@@ -35,10 +36,32 @@ export function TreatmentFields({ values, errors, isLive, setField }: TreatmentF
         <Textarea id="t-short" rows={3} value={values.shortDescription} onChange={(e) => setField("shortDescription", e.target.value)} />
       </Field>
 
+      <Field
+        label="Group"
+        htmlFor="t-group"
+        hint="Choose where this treatment appears on the website. A group is needed before publishing."
+      >
+        <select
+          id="t-group"
+          value={values.category}
+          onChange={(e) => setField("category", e.target.value as TreatmentFormValues["category"])}
+          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-rose focus:ring-2 focus:ring-rose/20"
+        >
+          <option value="">No group yet</option>
+          {TREATMENT_GROUPS.map((g) => (
+            <option key={g.key} value={g.key}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+
       <div className="space-y-1.5">
         <p className="text-sm font-semibold text-foreground">Overview</p>
         <RichTextEditor value={values.body} onChange={(body) => setField("body", body)} placeholder="Explain the treatment in plain words..." />
-        <p className="text-xs text-muted-foreground">Needed before publishing. Drafts can be saved without it.</p>
+        <p className="text-xs text-muted-foreground">
+          The main text of the treatment page. Needed before publishing; drafts can be saved without it.
+        </p>
       </div>
 
       <RepeatableList

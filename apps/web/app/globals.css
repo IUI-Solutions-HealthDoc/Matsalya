@@ -118,8 +118,8 @@
    on every side; its fixed size keeps it still when FAQ answers open. */
 .faq-glow-layer {
   background:
-    radial-gradient(45% 60% at 12% 50%, rgb(217 233 244 / 0.75), transparent 72%),
-    radial-gradient(45% 60% at 88% 50%, rgb(246 220 230 / 0.75), transparent 72%);
+    radial-gradient(45% 60% at 12% 50%, rgb(217 233 244 / 0.45), transparent 72%),
+    radial-gradient(45% 60% at 88% 50%, rgb(246 220 230 / 0.45), transparent 72%);
 }
 
 /* Review spotlight movement. Change the speed here (one place for the slide, the grow/fade and

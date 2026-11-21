@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ConsultationCta } from "@/components/common/consultation-cta";
-import { TreatmentCard } from "@/components/treatments/treatment-card";
+import { TreatmentsBrowser } from "@/components/treatments/hub/treatments-browser";
 import { TreatmentsFallback } from "@/components/treatments/treatments-fallback";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,9 +30,13 @@ export default async function TreatmentsPage() {
       <Section tone="white" spacing="lg">
         <SectionHeader
           as="h1"
-          eyebrow="Evidence-Based Care"
-          title="Treatments & Clinical Solutions"
-          description="Each treatment explained: who it may help and what the process involves."
+          eyebrow="Our treatments"
+          title={
+            <>
+              Fertility treatments, <span className="text-rose">explained.</span>
+            </>
+          }
+          description="Choose who the treatment is for, then pick a treatment to learn more."
           action={
             <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
               Need a second opinion? →
@@ -42,13 +46,7 @@ export default async function TreatmentsPage() {
         {!treatments ? (
           <TreatmentsFallback />
         ) : treatments.length > 0 ? (
-          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {treatments.map((treatment, i) => (
-              <li key={treatment.id}>
-                <TreatmentCard treatment={treatment} tone={i % 2 ? "blue" : "pink"} />
-              </li>
-            ))}
-          </ul>
+          <TreatmentsBrowser treatments={treatments} />
         ) : (
           <EmptyState
             title="Treatment details are coming soon"

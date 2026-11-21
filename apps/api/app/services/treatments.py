@@ -50,6 +50,7 @@ def to_list_item(treatment: Treatment) -> TreatmentAdminListItem:
         title=values["title"],
         status=treatment.status,
         has_pending_changes=bool(treatment.pending_changes),
+        category=values["category"],
         order=treatment.order,
         updated_at=treatment.updated_at,
     )
@@ -165,6 +166,7 @@ def missing_for_publish(values: dict[str, Any]) -> list[str]:
         "a short description": (values["short_description"] or "").strip(),
         "the overview text": has_text(values["body"]),
         "at least one process step": values["process_steps"],
+        "a group": values["category"],  # its tab on the Treatments page
     }
     return [name for name, ok in checks.items() if not ok]
 

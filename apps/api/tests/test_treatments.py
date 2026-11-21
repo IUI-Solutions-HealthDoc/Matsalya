@@ -65,6 +65,7 @@ def test_detail_contains_all_expected_fields():
         "slug",
         "title",
         "short_description",
+        "category",
         "featured_media",
         "order",
         "who_its_for",

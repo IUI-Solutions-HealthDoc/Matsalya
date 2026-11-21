@@ -9905,6 +9905,17 @@
             "type": "boolean",
             "title": "Has Pending Changes"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "order": {
             "type": "integer",
             "title": "Order"
@@ -10049,6 +10060,17 @@
             "type": "boolean",
             "title": "Has Pending Changes"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "order": {
             "type": "integer",
             "title": "Order"
@@ -10105,6 +10127,22 @@
               }
             ],
             "title": "Short Description"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "women",
+                  "men",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "featured_media_id": {
             "anyOf": [
@@ -10205,6 +10243,17 @@
               }
             ],
             "title": "Short Description"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "featured_media": {
             "anyOf": [
@@ -10370,6 +10419,17 @@
             ],
             "title": "Short Description"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "featured_media": {
             "anyOf": [
               {
@@ -10479,6 +10539,22 @@
               }
             ],
             "title": "Short Description"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "women",
+                  "men",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "featured_media_id": {
             "anyOf": [
