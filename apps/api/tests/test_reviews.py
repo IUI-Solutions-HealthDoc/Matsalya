@@ -18,7 +18,8 @@ from app.api.v1 import reviews as reviews_api
 from app.core.database import get_db
 from app.main import app
 from app.models.review import Review
-from app.schemas.review import NO_NAME, display_name
+from app.schemas.person_name import NAME_ERROR
+from app.schemas.review import CONSENT_VERSION, NO_NAME, display_name
 from tests.helpers import has_condition, log_in, record_refreshes
 
 URL = "/api/v1/reviews"
@@ -43,6 +44,7 @@ def make_review(**overrides) -> Review:
         "on_homepage": True,
         "on_about": False,
         "consent_at": now,
+        "consent_version": CONSENT_VERSION,
         "published_at": now,
         "created_at": now,
         "updated_at": now,
@@ -98,18 +100,30 @@ def sql_type(col):
     return str(col.type.compile(dialect=postgresql.dialect()))
 
 
-def test_migration_matches_the_model(monkeypatch):
-    spec = importlib.util.spec_from_file_location(
-        "m", VERSIONS / "d7a3c9e2f415_create_reviews_table.py"
-    )
+def load_migration(filename, monkeypatch):
+    """A migration file with a fake `op`, to see what it would do to the database."""
+    spec = importlib.util.spec_from_file_location("m", VERSIONS / filename)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
     fake_op = MagicMock()
     monkeypatch.setattr(migration, "op", fake_op)
+    return migration, fake_op
 
-    migration.upgrade()
-    name, *items = fake_op.create_table.call_args.args
+
+CREATE_TABLE = "d7a3c9e2f415_create_reviews_table.py"
+ADD_CONSENT_VERSION = "f3a9d2c7b1e4_add_review_consent_version.py"
+
+
+def test_migrations_match_the_model(monkeypatch):
+    create, create_op = load_migration(CREATE_TABLE, monkeypatch)
+    add, add_op = load_migration(ADD_CONSENT_VERSION, monkeypatch)
+
+    create.upgrade()
+    add.upgrade()
+    name, *items = create_op.create_table.call_args.args
     columns = {i.name: i for i in items if isinstance(i, sa.Column)}
+    added = add_op.add_column.call_args.args[1]
+    columns[added.name] = added
     checks = {i.name: str(i.sqltext) for i in items if isinstance(i, sa.CheckConstraint)}
     model_checks = {
         c.name: str(c.sqltext) for c in TABLE.constraints if isinstance(c, sa.CheckConstraint)
@@ -125,6 +139,19 @@ def test_migration_matches_the_model(monkeypatch):
     assert "status IN ('pending', 'published')" in checks["ck_reviews_status"]
 
 
+def test_consent_version_migration_gives_old_reviews_version_1(monkeypatch):
+    migration, op = load_migration(ADD_CONSENT_VERSION, monkeypatch)
+
+    migration.upgrade()
+    table, column = op.add_column.call_args.args
+    assert (table, column.name, column.nullable) == ("reviews", "consent_version", False)
+    assert column.server_default.arg == "1"  # fills in the reviews saved before
+    op.alter_column.assert_called_once_with("reviews", "consent_version", server_default=None)
+
+    migration.downgrade()
+    op.drop_column.assert_called_once_with("reviews", "consent_version")
+
+
 # ------------------------------------------------------------------------------
 # 2-3. Sending a review: always pending, consent required, spam checks
 # ------------------------------------------------------------------------------
@@ -138,7 +165,23 @@ def test_sending_saves_a_pending_review(mock_db):
     assert (review.status, review.name) == ("pending", None)
     assert not review.on_homepage and not review.on_about  # on no page until the admin ticks it
     assert review.consent_at is not None
+    assert review.consent_version == CONSENT_VERSION  # which wording the patient agreed to
     mock_db.commit.assert_awaited_once()
+
+
+@pytest.mark.parametrize("name", ["Ravi 98765", "ravi@mail.com", "Dr. Mehta", " Anjali"])
+def test_sending_refuses_a_name_that_is_not_letters(mock_db, name):
+    response = TestClient(app).post(URL, json={**SEND, "name": name})
+
+    assert response.status_code == 422
+    assert NAME_ERROR in response.json()["detail"][0]["msg"]
+    assert saved_review(mock_db) is None
+
+
+def test_sending_keeps_a_couple_and_drops_a_trailing_space(mock_db):
+    TestClient(app).post(URL, json={**SEND, "name": "Anjali & Rohit Kapoor "})
+
+    assert saved_review(mock_db).name == "Anjali & Rohit Kapoor"
 
 
 @pytest.mark.parametrize(
@@ -228,6 +271,10 @@ def test_public_list_never_sends_the_full_name(mock_db):
         ("Ritu Mehra", "Ritu M."),
         ("Ritu", "Ritu"),
         ("Anjali & Rohit", "Anjali & Rohit"),
+        ("ravi shankar jai singh", "Ravi Shankar Jai S."),  # each word starts with a capital
+        ("anjali & rohit kapoor", "Anjali & Rohit K."),
+        ("riya McDonald singh", "Riya McDonald S."),  # only the first letter changes
+        ("ritu", "Ritu"),
         (None, "A Matsalya patient"),
         ("   ", "A Matsalya patient"),
     ],
@@ -296,6 +343,15 @@ def test_edit_changes_only_sent_fields_and_cannot_empty_the_text(mock_db):
     assert client.patch(f"{URL}/{review.id}", json={"body": ""}).status_code == 422
 
 
+def test_admin_may_write_the_name_freely(mock_db):
+    review = mock_db.review
+
+    response = TestClient(app).patch(f"{URL}/{review.id}", json={"name": "Dr. Anjali Kapoor"})
+
+    assert response.status_code == 200  # the letters-only rule is for the website form
+    assert review.name == "Dr. Anjali Kapoor"
+
+
 def test_delete(mock_db, refreshed):
     review = mock_db.review
 
@@ -338,6 +394,7 @@ async def test_seed_adds_sample_reviews_only_to_an_empty_table(existing, added):
     rows = [c.args[0] for c in db.add.call_args_list]
     assert len(rows) == added
     assert all(r.status == "published" and r.on_homepage and r.on_about for r in rows)
+    assert all(r.consent_version == CONSENT_VERSION for r in rows)
 
 
 # ------------------------------------------------------------------------------
@@ -382,6 +439,49 @@ def test_changes_that_fit_the_limit_still_work(mock_db, start, change, others):
 
     assert TestClient(app).patch(f"{URL}/{review.id}", json=change).status_code == 200
     mock_db.commit.assert_awaited_once()
+
+
+def page_locks(db) -> list[tuple[int, str]]:
+    """(position among the session calls, SQL) of each "wait in line" lock the endpoint took."""
+    statements = [
+        (
+            i,
+            str(
+                c.args[0].compile(
+                    dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+                )
+            ),
+        )
+        for i, c in enumerate(db.mock_calls)
+        if c[0] == "execute"
+    ]
+    return [(i, sql) for i, sql in statements if "pg_advisory_xact_lock" in sql]
+
+
+def first_count(db) -> int:
+    return next(i for i, c in enumerate(db.mock_calls) if c[0] == "scalar")
+
+
+@pytest.mark.parametrize(("field", "page"), [("on_homepage", "home"), ("on_about", "about")])
+def test_publishing_onto_a_page_waits_in_line_before_counting(mock_db, field, page):
+    pages = {"on_homepage": False, "on_about": False, field: True}
+    review = mock_db.review = make_review(status="pending", published_at=None, **pages)
+
+    TestClient(app).post(f"{URL}/{review.id}/publish")
+    locks = page_locks(mock_db)
+
+    # Two admins publishing at once can't both count "5 of 6": the second waits for the first
+    assert len(locks) == 1 and f"hashtext('reviews:{page}')" in locks[0][1]
+    assert locks[0][0] < first_count(mock_db)
+
+
+def test_editing_a_review_already_on_the_page_needs_no_lock(mock_db):
+    review = mock_db.review = make_review(on_homepage=True)
+
+    TestClient(app).patch(f"{URL}/{review.id}", json={"body": "Edited."})
+
+    assert page_locks(mock_db) == []
+    mock_db.scalar.assert_not_awaited()
 
 
 def test_pending_reviews_can_be_ticked_for_a_full_page(mock_db):

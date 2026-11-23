@@ -1,10 +1,11 @@
 "use client";
 
+import { FieldHint, fieldBorder } from "@/components/common/field-hint";
 import { HeartRating } from "@/components/common/heart-rating";
 import { MAX_REVIEW, useReviewForm } from "./use-review-form";
 
-const FIELD =
-  "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-rose focus:ring-2 focus:ring-blush-2";
+const BOX = "w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition";
+const FIELD = `${BOX} ${fieldBorder(null)}`;
 const LABEL = "text-sm font-semibold text-ink";
 const OPTIONAL = <span className="text-xs font-normal text-mutedInk">(optional)</span>;
 const REQUIRED = (
@@ -14,7 +15,7 @@ const REQUIRED = (
 );
 
 export function ReviewForm({ onSent }: { onSent: () => void }) {
-  const { fields, set, sending, sent, error, submit } = useReviewForm(onSent);
+  const { fields, set, nameError, leaveName, sending, sent, error, submit } = useReviewForm(onSent);
 
   if (sent) {
     return (
@@ -44,13 +45,19 @@ export function ReviewForm({ onSent }: { onSent: () => void }) {
         </label>
         <input
           id="review-name"
-          className={FIELD}
+          className={`${BOX} ${fieldBorder(nameError)}`}
           maxLength={120}
           autoComplete="name"
           value={fields.name}
           onChange={(e) => set.name(e.target.value)}
+          onBlur={leaveName}
+          aria-invalid={nameError !== null}
+          aria-describedby="review-name-hint"
         />
-        <p className="text-xs text-mutedInk">We show only your first name and the first letter of your surname.</p>
+        {/* The error replaces the hint once the visitor leaves the box, until the name is fixed */}
+        <FieldHint id="review-name-hint" error={nameError}>
+          We show only your first name and the first letter of your surname.
+        </FieldHint>
       </div>
 
       <div className="space-y-1">
@@ -87,6 +94,7 @@ export function ReviewForm({ onSent }: { onSent: () => void }) {
           onChange={(e) => set.consent(e.target.checked)}
           className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-rose"
         />
+        {/* Changing this wording? Add it as a new version in CONSENT_WORDING (apps/api/app/schemas/review.py) */}
         I agree that Matsalya may publish this review on its website.
       </label>
 

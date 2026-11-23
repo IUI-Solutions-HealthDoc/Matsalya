@@ -23,4 +23,6 @@ class Review(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     on_homepage: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     on_about: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Which consent wording was agreed to (CONSENT_WORDING in app/schemas/review.py)
+    consent_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

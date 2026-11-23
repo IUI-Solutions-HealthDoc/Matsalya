@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { FieldHint, fieldBorder } from "@/components/common/field-hint";
 import { EnquirySuccessView } from "./enquiry-success-view";
 import { ContactFields } from "./enquiry-contact-fields";
 import { useEnquiryForm } from "./use-enquiry-form";
@@ -77,12 +78,18 @@ export function EnquiryForm({
           autoComplete="name"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          onBlur={() => touch("name")}
+          aria-invalid={fieldErrors.name !== null}
+          aria-describedby="name-hint"
           className={cn(
-            "w-full rounded-xl border border-line bg-white text-sm text-ink outline-none transition focus:border-rose focus:ring-2 focus:ring-blush-2",
+            "w-full rounded-xl border bg-white text-sm text-ink outline-none transition",
+            fieldBorder(fieldErrors.name),
             compact ? "px-3 py-2 text-xs sm:text-sm" : "px-3.5 py-3"
           )}
           placeholder="e.g. Priya Sharma"
         />
+        {/* Shown once the visitor leaves the box; it goes away as soon as the name is fixed */}
+        <FieldHint id="name-hint" error={fieldErrors.name} />
       </div>
 
       <ContactFields
