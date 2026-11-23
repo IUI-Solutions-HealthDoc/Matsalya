@@ -14,7 +14,7 @@ const REQUIRED = (
 );
 
 export function ReviewForm({ onSent }: { onSent: () => void }) {
-  const { fields, set, sending, sent, error, submit } = useReviewForm(onSent);
+  const { fields, set, sending, sent, error, submit, turnstile } = useReviewForm(onSent);
 
   if (sent) {
     return (
@@ -96,12 +96,15 @@ export function ReviewForm({ onSent }: { onSent: () => void }) {
         </p>
       )}
 
+      {/* The human check: usually invisible; a tick box appears only if Cloudflare is unsure */}
+      {turnstile.widget}
+
       <button
         type="submit"
-        disabled={sending}
+        disabled={sending || !turnstile.ready}
         className="w-full rounded-full bg-rose px-6 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-colors hover:bg-rose-hover disabled:opacity-50"
       >
-        {sending ? "Sending..." : "Send my review"}
+        {!turnstile.ready ? "Checking..." : sending ? "Sending..." : "Send my review"}
       </button>
     </form>
   );

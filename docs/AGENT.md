@@ -50,6 +50,9 @@ Every AI agent and contributor must adhere to these six non-negotiable rules. An
    - Every uploaded image must have EXIF metadata completely stripped using Pillow before storage.
 5. **Sensitive Medical Data (DPDP Act Compliance):**
    - Visitor free-text messages are sensitive. Never print them in server logs or include them in clinic notification emails.
+6. **Bot Protection on Public Forms (Cloudflare Turnstile):**
+   - Every public form sends `turnstile_token` from the shared `useTurnstile` hook (`apps/web/components/common/use-turnstile.tsx`) and keeps its submit button disabled until `turnstile.ready`; the API verifies the token (`app/services/turnstile.py`).
+   - Real keys live only in Vercel (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) and Railway (`TURNSTILE_SECRET`, with `ENVIRONMENT=production`), never in Git.
 
 ### Rule 3: Transactional & Database Integrity
 1. **S3 & Database Synchronicity:**
