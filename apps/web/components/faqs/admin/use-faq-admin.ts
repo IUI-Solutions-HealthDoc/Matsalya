@@ -9,7 +9,20 @@ import { useFaqDelete } from "./use-faq-delete";
 import { useFaqReorder } from "./use-faq-reorder";
 
 export type StatusFilter = "all" | "published" | "draft";
-const PAGE_SIZE = 100; // the API's maximum; one page is plenty for FAQs
+const PAGE_SIZE = 100; // the API's maximum per request
+
+/** Every FAQ, asking for the next 100 until all are loaded: reordering needs every FAQ on a page. */
+async function loadAllFaqs() {
+  const faqs: FaqAdmin[] = [];
+  for (let page = 1; ; page++) {
+    const res = await client.GET("/api/v1/faqs/all", { params: { query: { page, page_size: PAGE_SIZE } } });
+    if (!res.data) return res; // the caller shows the error
+    faqs.push(...res.data.data);
+    if (faqs.length >= res.data.meta.total || res.data.data.length === 0) {
+      return { ...res, data: { ...res.data, data: faqs } };
+    }
+  }
+}
 
 // The API refreshes the public pages after each change (app/services/revalidation.py)
 export function useFaqAdmin() {
@@ -33,7 +46,7 @@ export function useFaqAdmin() {
     setLoading(true);
     try {
       const [faqRes, treatmentRes] = await Promise.all([
-        client.GET("/api/v1/faqs/all", { params: { query: { page_size: PAGE_SIZE } } }),
+        loadAllFaqs(),
         client.GET("/api/v1/treatments"),
       ]);
       setLoadError(faqRes.data ? null : apiErrorMessage(faqRes.error, "Could not load FAQs.", faqRes.response));
