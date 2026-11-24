@@ -31,6 +31,7 @@ from app.models.slug_redirect import SlugRedirect
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 from app.models.user import User
+from app.schemas.review import CONSENT_VERSION as REVIEW_CONSENT_VERSION
 from app.services.media import media_service
 from app.services.pages import snapshot_legal_version
 
@@ -1038,6 +1039,7 @@ async def seed_reviews(db: AsyncSession) -> int:
                 on_homepage=True,
                 on_about=True,
                 consent_at=now,
+                consent_version=REVIEW_CONSENT_VERSION,
                 published_at=now,
             )
         )

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useTurnstile } from "@/components/common/use-turnstile";
+import { isValidName, NAME_ERROR } from "@/lib/person-name";
 
 export const MAX_REVIEW = 600;
 
@@ -16,9 +17,13 @@ export function useReviewForm(onSent: () => void) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameLeft, setNameLeft] = useState(false); // the visitor left the name box at least once
+  // The name is optional, but part of it is shown on the website: letters only (and "&" for a couple)
+  const nameInvalid = name.trim() !== "" && !isValidName(name, { allowAnd: true });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (nameInvalid) return setNameLeft(true); // shows the message under the name box
     if (!body.trim()) return setError("Please write a few words about your experience.");
     if (!rating) return setError("Please choose a rating from 1 to 5 hearts.");
     if (!consent) return setError("Please tick the box so we may publish your review.");
@@ -57,6 +62,8 @@ export function useReviewForm(onSent: () => void) {
   return {
     fields: { name, body, rating, consent, honeypot },
     set: { name: setName, body: setBody, rating: setRating, consent: setConsent, honeypot: setHoneypot },
+    nameError: nameLeft && nameInvalid ? NAME_ERROR : null,
+    leaveName: () => setNameLeft(true),
     sending,
     sent,
     error,

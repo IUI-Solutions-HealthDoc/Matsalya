@@ -12,6 +12,7 @@ from app.models.base import utc_now
 from app.models.review import Review
 from app.schemas.common import DataEnvelope
 from app.schemas.review import (
+    CONSENT_VERSION,
     ReviewAdmin,
     ReviewCreate,
     ReviewItem,
@@ -45,6 +46,9 @@ async def _check_room(db: AsyncSession, review: Review, already_on: set[str]) ->
         if page in already_on or not getattr(review, column.key):
             continue
         with db.no_autoflush:  # count what's saved, without writing this unsaved change first
+            # Admins saving at the same moment wait in line here, so two can't both count 5 of 6
+            # and make it 7. Postgres lets go of this lock when the save commits or fails.
+            await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"reviews:{page}"))))
             others = await db.scalar(
                 select(func.count())
                 .select_from(Review)
@@ -88,7 +92,9 @@ async def create_review(review_in: ReviewCreate, request: Request, db: DB) -> No
             detail="Security check failed. Please refresh the page and try again.",
         )
     fields = review_in.model_dump(include={"name", "body", "rating"})
-    db.add(Review(**fields, status="pending", consent_at=utc_now()))
+    db.add(
+        Review(**fields, status="pending", consent_at=utc_now(), consent_version=CONSENT_VERSION)
+    )
     await db.commit()
 
 

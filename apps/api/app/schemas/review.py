@@ -2,9 +2,26 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, computed_field, field_validator
 
-Name = Annotated[str, Field(max_length=120)]
+from app.schemas.person_name import review_name
+
+# The consent wording patients tick in the review form (apps/web/components/reviews/review-form.tsx),
+# by version. Each review stores the version it was sent with, so we can show what was agreed to.
+# To change the wording: add a new version here (never edit an old one) and update the form.
+CONSENT_WORDING = {1: "I agree that Matsalya may publish this review on its website."}
+CONSENT_VERSION = max(CONSENT_WORDING)
+
+Name = Annotated[str, Field(max_length=120)]  # an admin may write it freely, e.g. add "Dr."
+
+
+def _check_sent_name(value):
+    # Checked before ReviewCreate trims spaces, so a space at the start is refused, not hidden
+    return review_name(value) if isinstance(value, str) else value
+
+
+# From the website: part of the name is shown publicly, so letters only (no phone number or email)
+SentName = Annotated[Name, BeforeValidator(_check_sent_name)]
 Body = Annotated[str, Field(min_length=1, max_length=600)]
 Rating = Annotated[int, Field(ge=1, le=5)]
 ReviewPage = Literal["home", "about"]
@@ -12,8 +29,9 @@ NO_NAME = "A Matsalya patient"
 
 
 def display_name(name: str | None) -> str:
-    """First name(s) and the surname's initial: "Anjali & Rohit Kapoor" -> "Anjali & Rohit K."."""
-    words = (name or "").split()
+    """First name(s) and the surname's initial, each word starting with a capital letter:
+    "anjali & rohit kapoor" -> "Anjali & Rohit K."."""
+    words = [w[0].upper() + w[1:] for w in (name or "").split()]  # only the first letter changes
     if not words:
         return NO_NAME
     if len(words) == 1 or words[-2] in {"&", "and"}:
@@ -26,7 +44,7 @@ class ReviewCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: Name | None = None
+    name: SentName | None = None
     body: Body
     rating: Rating  # required for new reviews; older ones without a rating stay as they are
     consent: Literal[True]  # "Matsalya may publish this review on its website"

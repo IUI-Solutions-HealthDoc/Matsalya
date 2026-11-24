@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTurnstile } from "@/components/common/use-turnstile";
+import { isValidName, NAME_ERROR } from "@/lib/person-name";
 
 interface UseEnquiryFormProps {
   source?: string;
@@ -22,6 +23,8 @@ const PHONE_ERROR = "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."
 const EMAIL_ERROR = "Enter a valid email address, e.g. name@gmail.com.";
 
 export type ContactField = "phone" | "email";
+type FormField = "name" | ContactField;
+const NAME_MISSING = "Please enter your name so our team knows who to call.";
 
 /** Live privacy policy version the visitor is agreeing to, or null if none is published. */
 async function fetchConsentVersion(): Promise<number | null> {
@@ -51,18 +54,20 @@ export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: Use
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [policyVersion, setPolicyVersion] = useState<number | null>(null);
-  const [touched, setTouched] = useState({ phone: false, email: false }); // left the box at least once
+  const [touched, setTouched] = useState({ name: false, phone: false, email: false }); // left the box at least once
 
   const invalid = {
+    name: !formData.name.trim() ? NAME_MISSING : isValidName(formData.name) ? null : NAME_ERROR,
     phone: MOBILE.test(formData.phone) ? null : PHONE_ERROR,
     email: EMAIL.test(formData.email.trim()) ? null : EMAIL_ERROR,
   };
   // Shown once the visitor leaves the box; a full 10-digit phone is checked straight away
   const fieldErrors = {
+    name: touched.name ? invalid.name : null,
     phone: touched.phone || formData.phone.length === 10 ? invalid.phone : null,
     email: touched.email ? invalid.email : null,
   };
-  const touch = (field: ContactField) => setTouched((prev) => ({ ...prev, [field]: true }));
+  const touch = (field: FormField) => setTouched((prev) => ({ ...prev, [field]: true }));
 
   // Load the version when the form opens, so consent is for the policy the visitor could read
   useEffect(() => {
@@ -78,13 +83,8 @@ export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: Use
       return;
     }
 
-    if (!formData.name.trim()) {
-      setErrorMessage("Please enter your name so our team knows who to call.");
-      return;
-    }
-
-    if (invalid.phone || invalid.email) {
-      setTouched({ phone: true, email: true }); // show the messages under the boxes
+    if (invalid.name || invalid.phone || invalid.email) {
+      setTouched({ name: true, phone: true, email: true }); // show the messages under the boxes
       return;
     }
 

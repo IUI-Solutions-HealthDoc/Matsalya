@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldHint as Hint, fieldBorder as boxState } from "@/components/common/field-hint";
 import { cn } from "@/lib/utils";
 import { toMobileDigits, type ContactField } from "./use-enquiry-form";
 
@@ -13,10 +14,6 @@ interface ContactFieldsProps {
 }
 
 const box = "rounded-xl border bg-white transition";
-const boxState = (error: string | null) =>
-  error
-    ? "border-destructive focus-within:ring-2 focus-within:ring-destructive/20"
-    : "border-line focus-within:border-rose focus-within:ring-2 focus-within:ring-blush-2";
 
 /** Phone (Indian mobile, +91 shown) and email, each with its own message once the visitor leaves the box. */
 export function ContactFields({
@@ -104,14 +101,5 @@ export function ContactFields({
         )}
       </div>
     </div>
-  );
-}
-
-/** A grey hint under the box, replaced by the error in red when there is one. */
-function Hint({ id, error, children }: { id: string; error: string | null; children: React.ReactNode }) {
-  return (
-    <p id={id} aria-live="polite" className={cn("text-xs", error ? "font-medium text-destructive" : "text-mutedInk")}>
-      {error ?? children}
-    </p>
   );
 }

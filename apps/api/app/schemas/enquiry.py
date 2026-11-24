@@ -1,14 +1,16 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.person_name import letters_only
 
 
 class EnquiryBase(BaseModel):
-    name: str = Field(min_length=1, max_length=255)
+    name: Annotated[str, Field(min_length=1, max_length=255), AfterValidator(letters_only)]
     phone: str = Field(max_length=50)  # an Indian mobile, saved as its 10 digits
     email: str = Field(max_length=255)  # required: the visitor's auto-reply goes here
     preferred_language: str = Field(default="English", max_length=50)
