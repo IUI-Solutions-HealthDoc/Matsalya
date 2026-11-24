@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useTurnstile } from "@/components/common/use-turnstile";
 
 export const MAX_REVIEW = 600;
 
-/** The "Share your experience" form: checks it, sends it, and remembers whether it was sent. */
+/** The "Share your experience" form: checks it, sends it with a human-check ticket, and remembers if it was sent. */
 export function useReviewForm(onSent: () => void) {
+  const turnstile = useTurnstile();
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [rating, setRating] = useState<number | null>(null);
@@ -26,13 +28,26 @@ export function useReviewForm(onSent: () => void) {
       const response = await fetch("/api/v1/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || null, body: body.trim(), rating, consent, honeypot }),
+        body: JSON.stringify({
+          name: name.trim() || null,
+          body: body.trim(),
+          rating,
+          consent,
+          honeypot,
+          turnstile_token: turnstile.token,
+        }),
       });
       if (response.status === 429) throw new Error("You've sent a few reviews already. Please try again later.");
+      if (response.status === 400) {
+        // The human check failed or expired (the API's message says to refresh)
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data?.detail || "Security check failed. Please refresh the page and try again.");
+      }
       if (!response.ok) throw new Error("Your review couldn't be sent. Please try again.");
       setSent(true);
       onSent();
     } catch (err) {
+      turnstile.reset(); // a ticket works once: get a fresh one for the next try
       setError(err instanceof TypeError ? "Could not reach our server. Please try again." : (err as Error).message);
     } finally {
       setSending(false);
@@ -46,5 +61,6 @@ export function useReviewForm(onSent: () => void) {
     sent,
     error,
     submit,
+    turnstile,
   };
 }
