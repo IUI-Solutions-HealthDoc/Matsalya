@@ -220,12 +220,20 @@ def test_public_treatment_filter_needs_a_live_treatment(mock_db):
     assert not has_condition(query, FAQPlacement.page == "faqs")
 
 
-def test_public_sorted_by_category_then_order_on_that_page(mock_db):
-    clauses = sent_query(mock_db)._order_by_clauses
+def test_public_faqs_page_sorted_by_category_then_order(mock_db):
+    clauses = sent_query(mock_db)._order_by_clauses  # the FAQs page has topic tabs
 
     assert len(clauses) == 2
     assert clauses[0].compare(COLS.category)
     assert clauses[1].compare(PLACEMENT.c.order)
+
+
+@pytest.mark.parametrize("query", ["treatment=ivf", "page=second-opinion"])
+def test_public_one_list_pages_follow_the_admins_order_only(mock_db, query):
+    clauses = sent_query(mock_db, f"{URL}?{query}")._order_by_clauses
+
+    # No topics on these pages: a "process" FAQ may come before a "general" one
+    assert len(clauses) == 1 and clauses[0].compare(PLACEMENT.c.order)
 
 
 def test_public_response_has_only_public_fields(mock_db):
@@ -475,7 +483,7 @@ def test_change_is_saved_even_if_the_website_cannot_be_reached(mock_db, monkeypa
 
 
 # ------------------------------------------------------------------------------
-# 5. POST /api/v1/faqs/reorder (one category on one page)
+# 5. POST /api/v1/faqs/reorder (one page; on the FAQs page, one category)
 # ------------------------------------------------------------------------------
 
 
@@ -543,7 +551,46 @@ def test_reorder_needs_every_faq_in_the_group(mock_db):
     response = reorder([faq.id for _, faq in mock_db.rows])
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "Send every FAQ in the group, in the new order"
+    assert response.json()["detail"] == "Send every FAQ on the page (or topic), in the new order"
+    mock_db.commit.assert_not_awaited()
+
+
+def group_size_query(mock_db):
+    """The count of FAQs the reorder must include (the last number asked for)."""
+    return mock_db.scalar.call_args.args[0]
+
+
+def test_faqs_page_reorders_one_topic_at_a_time(mock_db):
+    mock_db.rows = on_page(make_faq(), make_faq())  # both "process"
+    mock_db.number = 2
+
+    assert reorder([faq.id for _, faq in mock_db.rows]).status_code == 200
+    assert has_condition(group_size_query(mock_db), FAQ.category == "process")
+
+
+@pytest.mark.parametrize("page", [IVF, "second-opinion"])
+def test_one_list_pages_reorder_across_categories(mock_db, page):
+    general = make_faq(pages=(page,), category="general")
+    process = make_faq(pages=(page,), category="process")
+    mock_db.rows = on_page(general, process, page=page)
+    mock_db.number = 2  # every FAQ on the page, whatever its category
+    mock_db.slugs = ["ivf"]
+
+    response = reorder([process.id, general.id], page=page)
+
+    assert response.status_code == 200
+    assert (process.placements[0].order, general.placements[0].order) == (0, 1)
+    assert not has_condition(group_size_query(mock_db), FAQ.category == "general")
+    mock_db.commit.assert_awaited_once()
+
+
+def test_one_list_pages_still_need_every_faq(mock_db):
+    mock_db.rows = on_page(make_faq(pages=(IVF,)), page=IVF)
+    mock_db.number = 2  # another FAQ, in any category, is on the IVF page too
+
+    response = reorder([faq.id for _, faq in mock_db.rows], page=IVF)
+
+    assert response.status_code == 422
     mock_db.commit.assert_not_awaited()
 
 

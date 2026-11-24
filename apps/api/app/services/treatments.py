@@ -13,6 +13,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.base import utc_now
+from app.models.faq import FAQ
+from app.models.faq_placement import FAQPlacement
 from app.models.media import Media
 from app.models.treatment import Treatment
 from app.schemas.media import MediaRead
@@ -204,11 +206,33 @@ async def publish_treatment(
     return old_slug
 
 
+async def _take_off_faqs(db: AsyncSession, treatment_id: uuid.UUID) -> None:
+    """Removes a deleted treatment from its FAQs' pages, so they can still be edited.
+    An FAQ left on no page moves to the FAQs page as a draft: the admin still finds it, and
+    nothing goes public by itself."""
+    faqs = await db.scalars(
+        select(FAQ)
+        .join(FAQ.placements)
+        .where(FAQPlacement.treatment_id == treatment_id, FAQ.deleted_at.is_(None))
+    )
+    for faq in faqs.unique().all():
+        faq.placements = [p for p in faq.placements if p.treatment_id != treatment_id]
+        if not faq.placements:
+            end = await db.scalar(
+                select(func.coalesce(func.max(FAQPlacement.order) + 1, 0)).where(
+                    FAQPlacement.page == "faqs"
+                )
+            )
+            faq.placements.append(FAQPlacement.on("faqs", end))
+            faq.status = "draft"
+
+
 async def delete_treatment(db: AsyncSession, treatment: Treatment) -> bool:
     """Soft-deletes the treatment. Returns True if it was on the public site."""
     treatment.deleted_at = utc_now()
     # Let go of the image, so the media library can delete it (the link is ON DELETE RESTRICT)
     treatment.featured_media_id = None
     treatment.pending_changes = None
+    await _take_off_faqs(db, treatment.id)
     await db.commit()
     return treatment.status == "published"

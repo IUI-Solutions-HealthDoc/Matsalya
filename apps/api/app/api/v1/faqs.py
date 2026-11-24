@@ -28,6 +28,9 @@ router = APIRouter()
 DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_admin)]  # every admin route; the public GET "" stays open
 Page = uuid.UUID | str  # a treatment's id, or "faqs" / "second-opinion"
+# Only the FAQs page groups its questions by category (its topic tabs). Treatment pages and the
+# Second Opinion page show one list, so there the order ignores the category.
+TOPIC_PAGE = "faqs"
 
 
 def _on_page(page: Page):
@@ -107,11 +110,12 @@ async def list_faqs(
     treatment: Annotated[str | None, Query(description="Treatment slug")] = None,
     page: Annotated[StandalonePage, Query(description="Used without ?treatment")] = "faqs",
 ):
+    by_topic = not treatment and page == TOPIC_PAGE
     stmt = (
         select(FAQ, FAQPlacement.order)
         .join(FAQ.placements)
         .where(FAQ.status == "published", FAQ.deleted_at.is_(None))
-        .order_by(FAQ.category, FAQPlacement.order)
+        .order_by(*([FAQ.category] if by_topic else []), FAQPlacement.order)
     )
     if treatment:
         # Only a live treatment's page: a draft or deleted treatment shows none
@@ -201,38 +205,36 @@ async def create_faq(faq_in: FAQCreate, db: DB):
     "/reorder",
     dependencies=ADMIN,
     response_model=DataEnvelope[list[FAQAdmin]],
-    summary="Reorder one category of FAQs on one page (Admin)",
-    description="Send every FAQ of one category on one page, in the new order. "
-    "Their order on that page becomes 0, 1, 2, ...",
+    summary="Reorder the FAQs on one page (Admin)",
+    description="Send every FAQ on one page in the new order: on the FAQs page, every FAQ of one "
+    "category; on a treatment or the Second Opinion page, all of them. Their order on that page "
+    "becomes 0, 1, 2, ...",
 )
 async def reorder_faqs(body: FAQReorder, db: DB, background_tasks: BackgroundTasks):
     page = body.treatment_id or body.page
-    on_page = _on_page(page)
+    group = [_on_page(page), FAQ.deleted_at.is_(None)]
     found = await db.execute(
-        select(FAQPlacement, FAQ)
-        .join(FAQ)
-        .where(on_page, FAQ.id.in_(body.ids), FAQ.deleted_at.is_(None))
+        select(FAQPlacement, FAQ).join(FAQ).where(*group, FAQ.id.in_(body.ids))
     )
     by_id = {faq.id: (placement, faq) for placement, faq in found.all()}
     if len(by_id) != len(body.ids):  # unknown, deleted, or not on this page
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="FAQ not found")
 
-    categories = {faq.category for _, faq in by_id.values()}
-    if len(categories) != 1:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="All FAQs must have the same category",
-        )
+    if page == TOPIC_PAGE:  # each topic of the FAQs page has its own order
+        categories = {faq.category for _, faq in by_id.values()}
+        if len(categories) != 1:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="All FAQs must have the same category",
+            )
+        group.append(FAQ.category == categories.pop())
     group_size = await db.scalar(
-        select(func.count())
-        .select_from(FAQPlacement)
-        .join(FAQ)
-        .where(on_page, FAQ.category == categories.pop(), FAQ.deleted_at.is_(None))
+        select(func.count()).select_from(FAQPlacement).join(FAQ).where(*group)
     )
     if group_size != len(body.ids):  # a missing FAQ would end up sharing a position
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Send every FAQ in the group, in the new order",
+            detail="Send every FAQ on the page (or topic), in the new order",
         )
 
     ordered = [by_id[faq_id] for faq_id in body.ids]

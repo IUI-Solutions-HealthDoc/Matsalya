@@ -13,6 +13,8 @@ from sqlalchemy.dialects import postgresql
 from app import seed
 from app.core.database import get_db
 from app.main import app
+from app.models.faq import FAQ
+from app.models.faq_placement import FAQPlacement
 from app.models.treatment import Treatment
 from app.services import publishing, revalidation
 from tests.helpers import has_condition, log_in, record_refreshes
@@ -52,10 +54,12 @@ def fill_db_defaults(obj) -> None:
 @pytest.fixture
 def mock_db():
     """A fake session. Per test, set .treatment (one by id), .slug_owner (id already using a
-    slug, or None), .media (image found by id, or None), .number (next position) and .rows."""
+    slug, or None), .media (image found by id, or None), .number (next position), .rows and
+    .faqs (the FAQs shown on the treatment being deleted)."""
     db = AsyncMock()
     db.add = MagicMock()  # Session.add is not async
     db.treatment, db.slug_owner, db.media, db.number, db.rows = make_treatment(), None, None, 0, []
+    db.faqs = []
 
     def scalar(stmt):
         expr = stmt.column_descriptions[0]["expr"]
@@ -68,6 +72,7 @@ def mock_db():
     result.scalar_one_or_none.side_effect = lambda: db.rows[0] if db.rows else None
     db.execute.return_value = result
     db.scalar.side_effect = scalar
+    db.scalars.side_effect = lambda stmt: MagicMock(unique=lambda: MagicMock(all=lambda: db.faqs))
     db.get.side_effect = lambda model, id: db.media
     db.refresh.side_effect = fill_db_defaults
     app.dependency_overrides[get_db] = lambda: db
@@ -386,6 +391,38 @@ def test_delete_is_soft_and_releases_the_image(mock_db, refreshed, status, was_l
     assert treatment.featured_media_id is None and treatment.pending_changes is None
     mock_db.delete.assert_not_called()  # the row stays in the table
     assert refreshed == ([revalidation.treatment_tags("ivf")] if was_live else [])
+
+
+def faq_on(*pages, status="published") -> FAQ:
+    return FAQ(
+        id=uuid.uuid4(),
+        question="Is egg retrieval painful?",
+        answer="It is done under sedation.",
+        category="process",
+        status=status,
+        placements=[FAQPlacement.on(page, i) for i, page in enumerate(pages)],
+    )
+
+
+def test_delete_takes_the_treatment_off_its_faqs(mock_db):
+    treatment = mock_db.treatment
+    also_on_faqs_page = faq_on("faqs", treatment.id)
+    only_here = faq_on(treatment.id)
+    mock_db.faqs = [also_on_faqs_page, only_here]
+    mock_db.number = 7  # the next position on the FAQs page
+
+    assert call("delete", f"/{treatment.id}").status_code == 204
+    found = mock_db.scalars.call_args.args[0]
+
+    # Still on its other page, unchanged: it can be edited again
+    assert [p.key for p in also_on_faqs_page.placements] == ["faqs"]
+    assert also_on_faqs_page.status == "published"
+    # On no page any more: moved last onto the FAQs page, as a draft so nothing goes public
+    assert [(p.key, p.order) for p in only_here.placements] == [("faqs", 7)]
+    assert only_here.status == "draft"
+    assert has_condition(found, FAQPlacement.treatment_id == treatment.id)
+    assert has_condition(found, FAQ.deleted_at.is_(None))  # deleted FAQs are left alone
+    mock_db.commit.assert_awaited_once()  # saved together with the delete
 
 
 def test_reorder_sets_the_hub_order(mock_db, refreshed):

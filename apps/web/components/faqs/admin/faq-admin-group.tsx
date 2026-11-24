@@ -6,7 +6,7 @@ import type { FaqGroup } from "./types";
 
 const COLUMNS = 5;
 
-/** One group's rows under a "Shown on · category" heading. FAQs move only within their group. */
+/** One group's rows under a "Shown on" heading (plus "· category" on the FAQs page). FAQs move only within their group. */
 export function FaqAdminGroup({ group, ...actions }: { group: FaqGroup } & FaqRowActions) {
   // Each group tracks its own drag, so rows of other groups never accept the drop
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -36,7 +36,8 @@ export function FaqAdminGroup({ group, ...actions }: { group: FaqGroup } & FaqRo
     <tbody className="divide-y divide-border border-t border-border">
       <tr className="bg-muted/30">
         <th colSpan={COLUMNS} scope="colgroup" className="px-4 py-2 text-left font-semibold text-foreground">
-          {group.shownOn} <span className="font-normal text-muted-foreground">· {group.category}</span>
+          {group.shownOn}
+          {group.category && <span className="font-normal text-muted-foreground"> · {group.category}</span>}
         </th>
       </tr>
       {group.rows.map((row, index) => (

@@ -4,9 +4,9 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error";
-import { pageOf, reorderTarget, type FaqAdmin, type FaqRow } from "./types";
+import { byTopic, pageOf, reorderTarget, type FaqAdmin, type FaqRow } from "./types";
 
-/** Moves an FAQ within its group (one page, one category) and saves that page's new order. */
+/** Moves an FAQ within its group (one page; on the FAQs page, one category) and saves the new order. */
 export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction<FaqAdmin[]>>) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
@@ -15,7 +15,7 @@ export function useFaqReorder(faqs: FaqAdmin[], setFaqs: Dispatch<SetStateAction
   async function move(row: FaqRow, toIndex: number) {
     const { page } = row;
     const group = faqs
-      .filter((f) => f.category === row.faq.category)
+      .filter((f) => !byTopic(page) || f.category === row.faq.category)
       .flatMap((f) => f.placements.filter((p) => pageOf(p) === page).map((p) => ({ id: f.id, order: p.order })))
       .sort((a, b) => a.order - b.order);
     const ids = group.map((f) => f.id);
