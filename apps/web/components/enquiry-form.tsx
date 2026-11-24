@@ -32,6 +32,7 @@ export function EnquiryForm({
     fieldErrors,
     touch,
     handleSubmit,
+    turnstile,
   } = useEnquiryForm({ source, treatmentId, onSent });
 
   if (submitted) {
@@ -186,15 +187,18 @@ export function EnquiryForm({
         </div>
       )}
 
+      {/* The human check: usually invisible; a tick box appears only if Cloudflare is unsure */}
+      {turnstile.widget}
+
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !turnstile.ready}
         className={cn(
           "w-full rounded-full bg-rose font-semibold text-white shadow-sm hover:bg-rose-hover transition-colors disabled:opacity-50 tracking-wide cursor-pointer",
           compact ? "py-2.5 px-4 text-xs sm:text-sm" : "py-3.5 px-6 text-sm"
         )}
       >
-        {loading ? "Submitting Request..." : "Book Your Consultation"}
+        {!turnstile.ready ? "Checking..." : loading ? "Submitting Request..." : "Book Your Consultation"}
       </button>
     </form>
   );

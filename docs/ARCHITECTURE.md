@@ -389,7 +389,7 @@ RateLimitBucket                     # Unlogged / simple table for shared rate li
 | Success Story | Title · Story text · Optional treatment link · Consent note (internal) |
 | Blog post | Title · Excerpt · Content · Cover image · Author (default "Clinic medical team") |
 | About / Facility | Narrative sections + gallery (MediaAttachment) |
-| Second Opinion | Title · Text · "Is this for you?" (in code) · How it works steps (Page sections, admin-editable) · Questions (FAQs placed on the page) · Case review form |
+| Second Opinion | Title · Text · "Is this for you?" · How it works steps (all in code, not admin-editable) · Questions (FAQs placed on the page, admin-editable) · Case review form. In the admin the page is SEO-only (`SEO_ONLY_PAGES`); its stored `sections.steps` are no longer shown |
 | Home | Hero · Journey chooser · Verified stats · Featured treatments · Stories · Book Your Consultation CTA |
 
 ### 7.3 Translation readiness

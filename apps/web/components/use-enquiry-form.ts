@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTurnstile } from "@/components/common/use-turnstile";
 import { isValidName, NAME_ERROR } from "@/lib/person-name";
 
 interface UseEnquiryFormProps {
@@ -38,6 +39,7 @@ async function fetchConsentVersion(): Promise<number | null> {
 }
 
 export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: UseEnquiryFormProps) {
+  const turnstile = useTurnstile(); // the human check: its ticket is sent with the request
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -114,6 +116,7 @@ export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: Use
           treatment_id: treatmentId || null,
           consent_given_at: new Date().toISOString(),
           consent_policy_version: consentVersion,
+          turnstile_token: turnstile.token,
         }),
       });
 
@@ -136,6 +139,7 @@ export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: Use
       setSubmitted(true);
       onSent?.();
     } catch (err: unknown) {
+      turnstile.reset(); // a ticket works once: get a fresh one for the next try
       setErrorMessage(
         err instanceof Error
           ? err.message
@@ -155,6 +159,7 @@ export function useEnquiryForm({ source = "homepage", treatmentId, onSent }: Use
     fieldErrors,
     touch,
     handleSubmit,
+    turnstile,
   };
 }
 
