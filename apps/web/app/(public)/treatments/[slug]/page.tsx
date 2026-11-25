@@ -28,7 +28,8 @@ export async function generateMetadata({ params }: TreatmentPageProps): Promise<
 
 export default async function TreatmentPage({ params }: TreatmentPageProps) {
   const { slug } = await params;
-  const [treatment, faqs] = await Promise.all([getTreatment(slug), getTreatmentFaqs(slug)]);
+  // If only the FAQs can't load, the treatment still shows (without them) instead of an error page
+  const [treatment, faqs] = await Promise.all([getTreatment(slug), getTreatmentFaqs(slug).catch(() => [])]);
   if (treatment === "removed") redirect("/treatments"); // 307: send visitors to the other treatments
   if (!treatment) notFound();
   // An old address: the API followed its redirect, so send the visitor to the current one (308)

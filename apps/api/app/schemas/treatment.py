@@ -43,7 +43,7 @@ class TreatmentListItem(BaseModel):
     slug: str
     title: str
     short_description: str | None = None
-    category: str | None = None  # women | men | advanced; empty shows under "Other"
+    category: str | None = None  # women | men | advanced: its tab on the Treatments page
     featured_media: TreatmentImage | None = None
     order: int
     updated_at: datetime  # the sitemap's lastModified
@@ -102,7 +102,7 @@ class TreatmentAdminListItem(BaseModel):
     title: str
     status: str  # draft | published
     has_pending_changes: bool  # a live treatment with edits not yet published
-    category: str | None = None  # women | men | advanced; empty = "Other treatments"
+    category: str | None = None  # women | men | advanced; empty = no group yet (can't be published)
     order: int
     updated_at: datetime
 

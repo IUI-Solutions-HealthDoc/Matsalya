@@ -109,19 +109,23 @@ export function useReviewAdmin() {
   async function remove() {
     if (!deleting) return;
     setBusyId(deleting.id);
-    const { error, response } = await client.DELETE("/api/v1/reviews/{review_id}", path(deleting));
-    setBusyId(null);
-    if (!response.ok) {
-      toast({ title: "Could not delete", description: apiErrorMessage(error, "Please try again.", response), variant: "destructive" });
-      return;
+    try {
+      const { error, response } = await client.DELETE("/api/v1/reviews/{review_id}", path(deleting));
+      if (!response.ok) throw new Error(apiErrorMessage(error, "Please try again.", response));
+      setReviews((prev) => prev.filter((r) => r.id !== deleting.id));
+      setDeleting(null);
+      toast({
+        title: "Review deleted",
+        description: deleting.status === "published" ? "It's removed from the website." : "It won't be published.",
+        variant: "success",
+      });
+    } catch (e) {
+      // e.g. no connection: say so, and turn the buttons back on
+      const message = e instanceof TypeError ? "Could not reach the server. Please try again." : (e as Error).message;
+      toast({ title: "Could not delete", description: message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
     }
-    setReviews((prev) => prev.filter((r) => r.id !== deleting.id));
-    setDeleting(null);
-    toast({
-      title: "Review deleted",
-      description: deleting.status === "published" ? "It's removed from the website." : "It won't be published.",
-      variant: "success",
-    });
   }
 
   const count = (status: ReviewTab) => reviews.filter((r) => r.status === status).length;

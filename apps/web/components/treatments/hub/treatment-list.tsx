@@ -20,6 +20,13 @@ export function TreatmentList({ heading, blue, treatments, active, onChange }: T
   const hidden = treatments.length - SHOW;
   const shown = open ? treatments : treatments.slice(0, SHOW);
 
+  function toggle() {
+    // "Show fewer" would hide the chosen treatment: choose the first instead, so the list
+    // always highlights the treatment in the panel (and keyboard users can reach it)
+    if (open && active >= SHOW) onChange(0);
+    setOpen(!open);
+  }
+
   // Up/down arrow keys move through the shown treatments
   function onKey(e: KeyboardEvent, i: number) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -77,7 +84,7 @@ export function TreatmentList({ heading, blue, treatments, active, onChange }: T
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={toggle}
           className={cn(
             "mt-2.5 inline-flex min-h-10 items-center rounded-full border-[1.5px] bg-white px-4 text-sm font-semibold transition-colors",
             blue ? "border-sky-2 text-sky-ink hover:bg-sky" : "border-blush-2 text-rose hover:bg-blush"
