@@ -566,8 +566,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reorder one category of FAQs on one page (Admin)
-         * @description Send every FAQ of one category on one page, in the new order. Their order on that page becomes 0, 1, 2, ...
+         * Reorder the FAQs on one page (Admin)
+         * @description Send every FAQ on one page in the new order: on the FAQs page, every FAQ of one category; on a treatment or the Second Opinion page, all of them. Their order on that page becomes 0, 1, 2, ...
          */
         post: operations["reorder_faqs_api_v1_faqs_reorder_post"];
         delete?: never;

@@ -10,6 +10,8 @@ export const NAMED_PAGES: Page[] = ["faqs", "second-opinion"];
 const NAMED_LABELS: Record<string, string> = { faqs: "FAQs page", "second-opinion": "Second Opinion page" };
 
 export const isTreatmentPage = (page: Page) => !NAMED_PAGES.includes(page);
+/** Only the FAQs page groups questions by category (its topic tabs); other pages show one list. */
+export const byTopic = (page: Page) => page === "faqs";
 export const pageOf = (p: Placement): Page => p.treatment_id ?? p.page;
 
 /** The API fields for these ticked pages (create and edit). */
@@ -51,28 +53,29 @@ export interface FaqRow {
   order: number;
 }
 
-/** FAQs can only be reordered within a group: one page and one category. */
+/** FAQs can only be reordered within a group: one page (and on the FAQs page, one category). */
 export interface FaqGroup {
   key: string;
   page: Page;
   shownOn: string;
-  category: string;
+  category: string | null; // null: the whole page is one list
   rows: FaqRow[]; // in their saved order
 }
 
-/** Table groups: the FAQs and Second Opinion pages first, then treatments A–Z, then categories in the website's order. */
+/** Table groups: the FAQs page by topic, then the Second Opinion page, then treatments A–Z. */
 export function groupForTable(faqs: FaqAdmin[], treatments: TreatmentOption[]): FaqGroup[] {
   const groups = new Map<string, FaqGroup>();
   for (const faq of faqs) {
     for (const placement of faq.placements) {
       const page = pageOf(placement);
       const { order } = placement;
-      const key = `${page}:${faq.category}`;
+      const category = byTopic(page) ? faq.category : null;
+      const key = `${page}:${category ?? ""}`;
       const group = groups.get(key) ?? {
         key,
         page,
         shownOn: shownOnLabel(page, treatments),
-        category: faq.category,
+        category,
         rows: [],
       };
       group.rows.push({ faq, page, order });
@@ -86,6 +89,6 @@ export function groupForTable(faqs: FaqAdmin[], treatments: TreatmentOption[]): 
     (a, b) =>
       rank(a.page) - rank(b.page) ||
       a.shownOn.localeCompare(b.shownOn) ||
-      categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category)
+      categoryOrder.indexOf(a.category ?? "") - categoryOrder.indexOf(b.category ?? "")
   );
 }
