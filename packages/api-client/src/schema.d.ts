@@ -1472,6 +1472,16 @@ export interface components {
             call_clicks_14d_count: number | null;
             /** Drafts And Pending Count */
             drafts_and_pending_count: number | null;
+            /** Blog Drafts Count */
+            blog_drafts_count?: number | null;
+            /** Treatment Drafts Count */
+            treatment_drafts_count?: number | null;
+            /** Story Drafts Count */
+            story_drafts_count?: number | null;
+            /** Page Drafts Count */
+            page_drafts_count?: number | null;
+            /** Stat Drafts Count */
+            stat_drafts_count?: number | null;
         };
         /** DashboardSummaryData */
         DashboardSummaryData: {

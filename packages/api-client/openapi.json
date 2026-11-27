@@ -6425,6 +6425,61 @@
               }
             ],
             "title": "Drafts And Pending Count"
+          },
+          "blog_drafts_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blog Drafts Count"
+          },
+          "treatment_drafts_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Treatment Drafts Count"
+          },
+          "story_drafts_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Story Drafts Count"
+          },
+          "page_drafts_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Drafts Count"
+          },
+          "stat_drafts_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stat Drafts Count"
           }
         },
         "type": "object",

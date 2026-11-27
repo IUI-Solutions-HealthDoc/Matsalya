@@ -63,7 +63,7 @@ class PublishableMixin:
     )  # draft | published
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pending_changes: Mapped[dict[str, Any] | None] = mapped_column(
-        JSONB, nullable=True, default=None
+        JSONB(none_as_null=True), nullable=True, default=None
     )
     lock_version: Mapped[int] = mapped_column(
         Integer, default=1, nullable=False

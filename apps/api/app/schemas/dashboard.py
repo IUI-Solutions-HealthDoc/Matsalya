@@ -11,6 +11,11 @@ class DashboardKPIs(BaseModel):
     unnotified_enquiries_count: int | None
     call_clicks_14d_count: int | None
     drafts_and_pending_count: int | None
+    blog_drafts_count: int | None = None
+    treatment_drafts_count: int | None = None
+    story_drafts_count: int | None = None
+    page_drafts_count: int | None = None
+    stat_drafts_count: int | None = None
 
 
 class DashboardEnquiryItem(BaseModel):

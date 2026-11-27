@@ -4,6 +4,11 @@ export interface DashboardKPIs {
   unnotified_enquiries_count: number | null;
   call_clicks_14d_count: number | null;
   drafts_and_pending_count: number | null;
+  blog_drafts_count?: number | null;
+  treatment_drafts_count?: number | null;
+  story_drafts_count?: number | null;
+  page_drafts_count?: number | null;
+  stat_drafts_count?: number | null;
 }
 
 export interface DashboardEnquiryItem {

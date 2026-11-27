@@ -74,13 +74,14 @@ def test_get_dashboard_summary_success():
     # 1. new_enquiries_count -> 3
     # 2. unnotified_enquiries_count -> 1
     # 3. call_clicks_14d_count -> 12
-    # 4. blog_drafts -> 2
-    # 5. treatment_drafts -> 1
-    # 6. failed_emails -> 1
-    # 7. unpublished_blog_drafts -> 2
-    # 8. blog_pending_edits -> 0
-    # 9. missing_alt_images -> 3
-    mock_db.scalar = AsyncMock(side_effect=[3, 1, 12, 2, 1, 1, 2, 0, 3])
+    # 4-5. blog_drafts (2), blog_pending_edits (0)
+    # 6-7. treatment_drafts (1), treatment_pending_edits (0)
+    # 8-9. story_drafts (0), story_pending_edits (0)
+    # 10-11. page_drafts (0), page_pending_edits (1)
+    # 12-13. stat_drafts (2), stat_pending_edits (0)
+    # 14. failed_emails -> 1
+    # 15. missing_alt_images -> 3
+    mock_db.scalar = AsyncMock(side_effect=[3, 1, 12, 2, 0, 1, 0, 0, 0, 0, 1, 2, 0, 1, 3])
 
     # execute calls:
     # 1. recent_enquiries_stmt
@@ -108,7 +109,14 @@ def test_get_dashboard_summary_success():
         assert data["kpis"]["new_enquiries_count"] == 3
         assert data["kpis"]["unnotified_enquiries_count"] == 1
         assert data["kpis"]["call_clicks_14d_count"] == 12
-        assert data["kpis"]["drafts_and_pending_count"] == 3  # 2 blog + 1 treatment
+        assert (
+            data["kpis"]["drafts_and_pending_count"] == 6
+        )  # 2 blog + 1 treatment + 1 page + 2 stat
+        assert data["kpis"]["blog_drafts_count"] == 2
+        assert data["kpis"]["treatment_drafts_count"] == 1
+        assert data["kpis"]["story_drafts_count"] == 0
+        assert data["kpis"]["page_drafts_count"] == 1
+        assert data["kpis"]["stat_drafts_count"] == 2
 
         assert len(data["recent_enquiries"]) == 1
         assert data["recent_enquiries"][0]["name"] == "Ananya Roy"
