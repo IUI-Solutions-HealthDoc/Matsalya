@@ -127,15 +127,3 @@ def test_dashboard_summary_needs_login():
     client = TestClient(app)
     response = client.get("/api/v1/dashboard/summary")
     assert response.status_code == 401
-
-
-def test_dashboard_summary_rejects_non_admin():
-    from tests.helpers import log_in
-
-    log_in("editor")
-    try:
-        client = TestClient(app)
-        response = client.get("/api/v1/dashboard/summary")
-        assert response.status_code == 403
-    finally:
-        log_in(None)

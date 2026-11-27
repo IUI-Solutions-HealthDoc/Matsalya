@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.permissions import permissions_for
 from app.core.security import decode_access_token
 from app.models.user import User
 
@@ -82,16 +83,20 @@ async def get_current_user(
     return user
 
 
-async def require_admin(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
+def require_permission(permission: str):
+    """A dependency that lets through only users whose role holds `permission` (else 403).
+
+    The role is read from the database on every request (get_current_user), never from
+    the login token, so a role change applies from the person's next request.
     """
-    Ensure the authenticated user holds the admin role.
-    Raises HTTP 403 Forbidden otherwise.
-    """
-    if current_user.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin privileges required",
-        )
-    return current_user
+
+    async def check(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+        if permission not in permissions_for(current_user.role):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You don't have access to this",
+            )
+        return current_user
+
+    check.permission = permission  # lets the route safety-net test see which key a route needs
+    return check

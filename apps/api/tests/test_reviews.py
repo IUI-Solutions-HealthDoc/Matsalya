@@ -297,8 +297,8 @@ ADMIN_ROUTES = [
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
-@pytest.mark.parametrize(("role", "expected"), [(None, 401), ("editor", 403)])
-def test_admin_routes_need_an_admin(mock_db, method, path, role, expected):
+@pytest.mark.parametrize(("role", "expected"), [(None, 401), ("enquiry_handler", 403)])
+def test_admin_routes_need_access(mock_db, method, path, role, expected):
     log_in(role)
 
     response = TestClient(app).request(

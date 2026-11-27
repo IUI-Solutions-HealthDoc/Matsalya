@@ -9,6 +9,7 @@ from sqlalchemy import CursorResult, and_, delete, func, or_, select, update
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.core.permissions import ROLE_PERMISSIONS
 from app.core.security import get_password_hash
 from app.models.base import utc_now
 from app.models.enquiry import Enquiry
@@ -17,9 +18,12 @@ from app.models.user import User
 
 
 async def create_admin(
-    email: str | None = None, password: str | None = None, name: str | None = None
+    email: str | None = None,
+    password: str | None = None,
+    name: str | None = None,
+    role: str = "admin",
 ) -> None:
-    """Create an administrator account with role='admin'."""
+    """Create a staff account; role='admin' unless another role is given."""
     if not email:
         email = input("Admin email: ").strip()
     if not email:
@@ -48,12 +52,12 @@ async def create_admin(
             email=normalized_email,
             hashed_password=hashed,
             full_name=name.strip() if name else "Hospital Administrator",
-            role="admin",
+            role=role,
             is_active=True,
         )
         db.add(new_admin)
         await db.commit()
-        print(f"Admin user '{normalized_email}' successfully created.")
+        print(f"User '{normalized_email}' ({role}) successfully created.")
 
 
 async def reset_password(email: str | None = None, new_password: str | None = None) -> None:
@@ -162,6 +166,9 @@ def main():
     create_parser.add_argument("--email", required=False, help="Administrator email address")
     create_parser.add_argument("--password", required=False, help="Administrator password")
     create_parser.add_argument("--name", required=False, help="Administrator full name")
+    create_parser.add_argument(
+        "--role", choices=sorted(ROLE_PERMISSIONS), default="admin", help="Role (default: admin)"
+    )
 
     # reset-password
     reset_parser = subparsers.add_parser("reset-password", help="Reset an administrator password")
@@ -200,7 +207,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "create-admin":
-        asyncio.run(create_admin(args.email, args.password, args.name))
+        asyncio.run(create_admin(args.email, args.password, args.name, args.role))
     elif args.command == "reset-password":
         asyncio.run(reset_password(args.email, args.new_password))
     elif args.command == "retry-notifications":

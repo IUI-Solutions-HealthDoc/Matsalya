@@ -80,17 +80,25 @@ export default function AdminDashboardPage() {
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (Enquiries & Call Clicks) */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-          <EnquiriesFollowUpCard
-            enquiries={data.recent_enquiries}
-            onRefresh={refetch}
-          />
-          <CallClicksChart days={data.call_clicks_chart} />
-        </div>
+        {/* Left Column (Enquiries & Call Clicks): only for roles that see enquiries */}
+        {data.recent_enquiries && data.call_clicks_chart && (
+          <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+            <EnquiriesFollowUpCard
+              enquiries={data.recent_enquiries}
+              onRefresh={refetch}
+            />
+            <CallClicksChart days={data.call_clicks_chart} />
+          </div>
+        )}
 
         {/* Right Column (Needs Attention & Quick Actions) */}
-        <div className="lg:col-span-5 xl:col-span-4 space-y-6">
+        <div
+          className={
+            data.recent_enquiries
+              ? "lg:col-span-5 xl:col-span-4 space-y-6"
+              : "lg:col-span-12 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start"
+          }
+        >
           <NeedsAttentionCard items={data.needs_attention} />
           <QuickActionsCard />
         </div>

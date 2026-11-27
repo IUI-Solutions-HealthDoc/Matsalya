@@ -4,35 +4,41 @@ import React from "react";
 import Link from "next/link";
 import { Plus, Inbox, Upload, Settings, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/use-auth";
+import { PERMISSIONS } from "@/lib/permissions";
 
 export function QuickActionsCard() {
+  const { can } = useAuth();
   const actions = [
     {
       title: "Write a blog post",
       desc: "Draft clinical advice or patient education",
       icon: Plus,
       href: "/admin/blog",
+      permission: PERMISSIONS.content,
     },
     {
       title: "Review enquiries",
       desc: "Manage patient consultation requests",
       icon: Inbox,
       href: "/admin/enquiries",
+      permission: PERMISSIONS.enquiries,
     },
     {
       title: "Upload media",
       desc: "Add clinic imagery or compliance docs",
       icon: Upload,
       href: "/admin/media",
+      permission: PERMISSIONS.media,
     },
     {
       title: "Hospital settings",
       desc: "Contact, OPD timings, accreditations",
       icon: Settings,
       href: "/admin/settings",
+      permission: PERMISSIONS.settings,
     },
-  ];
+  ].filter((action) => can(action.permission));
 
   return (
     <Card className="p-6 bg-white border shadow-xs">

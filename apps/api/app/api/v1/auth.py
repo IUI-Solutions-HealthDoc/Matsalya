@@ -118,7 +118,6 @@ async def login(
         subject=str(user.id),
         claims={
             "email": user.email,
-            "role": user.role,
             "full_name": user.full_name,
             "tv": getattr(user, "token_version", 1),
         },
@@ -214,7 +213,6 @@ async def refresh_session(
                         subject=str(user.id),
                         claims={
                             "email": user.email,
-                            "role": user.role,
                             "full_name": user.full_name,
                             "tv": getattr(user, "token_version", 1),
                         },
@@ -333,7 +331,6 @@ async def refresh_session(
         subject=str(user.id),
         claims={
             "email": user.email,
-            "role": user.role,
             "full_name": user.full_name,
             "tv": getattr(user, "token_version", 1),
         },
@@ -455,7 +452,6 @@ async def change_password(
         subject=str(current_user.id),
         claims={
             "email": current_user.email,
-            "role": current_user.role,
             "full_name": current_user.full_name,
             "tv": current_user.token_version,
         },

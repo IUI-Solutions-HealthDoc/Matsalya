@@ -303,7 +303,7 @@ def test_admin_settings_routes_need_login(method, path):
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_SETTINGS_ROUTES)
-def test_admin_settings_routes_reject_non_admins(method, path):
+def test_admin_settings_routes_reject_editors(method, path):
     log_in("editor")
     res = TestClient(app).request(method, path, json={})
     assert res.status_code == 403

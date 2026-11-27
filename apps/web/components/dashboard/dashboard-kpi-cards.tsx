@@ -11,6 +11,9 @@ interface DashboardKpiCardsProps {
 }
 
 export function DashboardKpiCards({ kpis }: DashboardKpiCardsProps) {
+  const newCount = kpis.new_enquiries_count ?? 0;
+  const unnotified = kpis.unnotified_enquiries_count ?? 0;
+  const drafts = kpis.drafts_and_pending_count ?? 0;
   const cards = [
     {
       title: "New enquiries",
@@ -18,8 +21,8 @@ export function DashboardKpiCards({ kpis }: DashboardKpiCardsProps) {
       sub: "waiting for a call back",
       icon: Inbox,
       href: "/admin/enquiries?status=new",
-      isHot: kpis.new_enquiries_count > 0,
-      badgeText: kpis.new_enquiries_count > 0 ? "Action needed" : "All clear",
+      isHot: newCount > 0,
+      badgeText: newCount > 0 ? "Action needed" : "All clear",
     },
     {
       title: "Not notified",
@@ -27,8 +30,8 @@ export function DashboardKpiCards({ kpis }: DashboardKpiCardsProps) {
       sub: "clinic email failed or pending",
       icon: Mail,
       href: "/admin/enquiries",
-      isWarning: kpis.unnotified_enquiries_count > 0,
-      badgeText: kpis.unnotified_enquiries_count > 0 ? "Alert" : "Normal",
+      isWarning: unnotified > 0,
+      badgeText: unnotified > 0 ? "Alert" : "Normal",
     },
     {
       title: "Call clicks, 14 days",
@@ -44,9 +47,9 @@ export function DashboardKpiCards({ kpis }: DashboardKpiCardsProps) {
       sub: "articles & edits waiting",
       icon: FileEdit,
       href: "/admin/blog",
-      badgeText: kpis.drafts_and_pending_count > 0 ? "Pending" : "Up to date",
+      badgeText: drafts > 0 ? "Pending" : "Up to date",
     },
-  ];
+  ].filter((card) => card.value !== null); // null = not this person's area
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

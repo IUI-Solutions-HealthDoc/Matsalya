@@ -1,4 +1,6 @@
 import type { Config } from "tailwindcss";
+// An import, not require(): Node 22.18+ and 24 load this .ts file as an ES module, where require doesn't exist
+import animate from "tailwindcss-animate";
 
 const config: Config = {
   darkMode: ["class"],
@@ -86,7 +88,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [animate],
 };
 
 export default config;

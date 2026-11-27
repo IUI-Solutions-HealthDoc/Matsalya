@@ -640,8 +640,8 @@ def test_admin_routes_need_login(mock_db, method, path):
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
-def test_admin_routes_reject_non_admins(mock_db, method, path):
-    log_in("editor")
+def test_admin_routes_reject_roles_without_content_access(mock_db, method, path):
+    log_in("enquiry_handler")
 
     response = call(method, path)
 

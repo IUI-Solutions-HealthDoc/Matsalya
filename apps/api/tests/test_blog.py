@@ -521,8 +521,8 @@ def test_admin_blog_routes_need_login(method, path):
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_BLOG_ROUTES)
-def test_admin_blog_routes_reject_non_admins(method, path):
-    log_in("editor")
+def test_admin_blog_routes_reject_roles_without_content_access(method, path):
+    log_in("enquiry_handler")
     url = path.replace("{id}", str(uuid.uuid4()))
     res = TestClient(app).request(method, url, json={})
     assert res.status_code == 403
