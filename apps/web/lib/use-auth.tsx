@@ -4,12 +4,15 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { useRouter } from "next/navigation";
 import { client } from "@/lib/api";
 import type { components } from "@packages/api-client";
+import type { Permission } from "@/lib/permissions";
 
 export type User = components["schemas"]["UserRead"];
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  /** Whether the logged-in person's role holds this key (for hiding menus and buttons). */
+  can: (permission: Permission) => boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   refresh: () => Promise<boolean>;
@@ -108,8 +111,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return false;
   }, []);
 
+  const can = useCallback(
+    (permission: Permission) => user?.permissions.includes(permission) ?? false,
+    [user]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
+    <AuthContext.Provider value={{ user, loading, can, login, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

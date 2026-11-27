@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { KeyRound, LogOut, MoreVertical, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { User } from "@/lib/use-auth";
+import { roleLabel } from "@/lib/permissions";
 
 interface AdminUserMenuProps {
   user: User | null;
@@ -38,7 +39,7 @@ export function AdminUserMenu({
 
   const displayName = user?.full_name || user?.email || "Hospital Admin";
   const userInitial = (displayName[0] || "A").toUpperCase();
-  const roleDisplay = user?.role ? user.role.toUpperCase() : "ADMIN";
+  const roleDisplay = roleLabel(user?.role);
 
   return (
     <div ref={menuRef} className={cn("relative w-full", className)}>

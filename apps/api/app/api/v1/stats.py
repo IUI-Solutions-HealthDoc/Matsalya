@@ -6,7 +6,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.site_stat import SiteStat
@@ -23,7 +24,9 @@ from app.services import revalidation
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]  # every admin route; the public GET "" stays open
+ADMIN = [
+    Depends(require_permission(permissions.CONTENT))
+]  # every admin route; the public GET "" stays open
 LIVE = SiteStat.deleted_at.is_(None)
 
 

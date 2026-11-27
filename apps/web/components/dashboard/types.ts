@@ -1,8 +1,9 @@
+/** A count is null when the viewer's role can't see that area (e.g. an editor and enquiries). */
 export interface DashboardKPIs {
-  new_enquiries_count: number;
-  unnotified_enquiries_count: number;
-  call_clicks_14d_count: number;
-  drafts_and_pending_count: number;
+  new_enquiries_count: number | null;
+  unnotified_enquiries_count: number | null;
+  call_clicks_14d_count: number | null;
+  drafts_and_pending_count: number | null;
 }
 
 export interface DashboardEnquiryItem {
@@ -34,8 +35,8 @@ export interface NeedsAttentionItem {
 
 export interface DashboardSummaryData {
   kpis: DashboardKPIs;
-  recent_enquiries: DashboardEnquiryItem[];
-  call_clicks_chart: CallClickDay[];
+  recent_enquiries: DashboardEnquiryItem[] | null; // null without enquiry access
+  call_clicks_chart: CallClickDay[] | null; // null without enquiry access
   needs_attention: NeedsAttentionItem[];
 }
 

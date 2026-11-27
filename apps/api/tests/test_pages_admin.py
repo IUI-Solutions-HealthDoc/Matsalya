@@ -110,8 +110,8 @@ def test_admin_routes_reject_anonymous_requests(method, url):
 
 
 @pytest.mark.parametrize(("method", "url"), ADMIN_ROUTES)
-def test_admin_routes_reject_non_admin_users(method, url):
-    editor = User(id=uuid.uuid4(), email="e@matsalya.com", role="editor", is_active=True)
+def test_admin_routes_reject_roles_without_content_access(method, url):
+    editor = User(id=uuid.uuid4(), email="e@matsalya.com", role="enquiry_handler", is_active=True)
     app.dependency_overrides[get_db] = lambda: AsyncMock()
     app.dependency_overrides[get_current_user] = lambda: editor
     try:

@@ -7,7 +7,8 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.treatment import Treatment
 from app.schemas.common import DataEnvelope
@@ -27,7 +28,9 @@ from app.services import treatments as treatment_service
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]  # every admin route; the public list and detail stay open
+ADMIN = [
+    Depends(require_permission(permissions.CONTENT))
+]  # every admin route; the public list and detail stay open
 
 
 def _published_treatments() -> Select[tuple[Treatment]]:

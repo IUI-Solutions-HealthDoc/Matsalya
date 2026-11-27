@@ -5,7 +5,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.page import Page
 from app.schemas.common import DataEnvelope
@@ -24,7 +25,7 @@ from app.services import revalidation
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]
+ADMIN = [Depends(require_permission(permissions.CONTENT))]
 
 
 async def _gallery(db: AsyncSession, page_id: uuid.UUID) -> list[GalleryImage]:

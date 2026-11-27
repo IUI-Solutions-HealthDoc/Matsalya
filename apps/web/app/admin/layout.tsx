@@ -4,48 +4,21 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import React, { useState, useEffect } from "react";
-import {
-  LayoutDashboard,
-  Inbox,
-  Stethoscope,
-  HeartHandshake,
-  MessageSquareQuote,
-  BookOpen,
-  HelpCircle,
-  FileText,
-  Image as ImageIcon,
-  BarChart3,
-  Settings,
-  Menu,
-  X,
-  ExternalLink,
-  LogOut,
-  User as UserIcon,
-} from "lucide-react";
+import { Menu, X, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AuthProvider, useAuth } from "@/lib/use-auth";
 import { AdminUserMenu } from "@/components/layout/admin-user-menu";
+import { ADMIN_NAV, isUnder } from "@/components/layout/admin-nav";
+import { AdminPageGuard } from "@/components/layout/admin-page-guard";
 import { ChangePasswordModal } from "@/components/auth/change-password-modal";
-
-const navigationItems = [
-  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { name: "Inquiries", href: "/admin/enquiries", icon: Inbox },
-  { name: "Treatments", href: "/admin/treatments", icon: Stethoscope },
-  { name: "Patient Stories", href: "/admin/stories", icon: HeartHandshake },
-  { name: "Reviews", href: "/admin/reviews", icon: MessageSquareQuote },
-  { name: "Blog Posts", href: "/admin/blog", icon: BookOpen },
-  { name: "FAQs", href: "/admin/faqs", icon: HelpCircle },
-  { name: "Static Pages", href: "/admin/pages", icon: FileText },
-  { name: "Media Library", href: "/admin/media", icon: ImageIcon },
-  { name: "Site Stats", href: "/admin/stats", icon: BarChart3 },
-  { name: "Site Settings", href: "/admin/settings", icon: Settings },
-];
 
 function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, logout, can } = useAuth();
+  // Only the parts this person's role may use
+  const navigationItems = ADMIN_NAV.filter((item) => !item.permission || can(item.permission));
 
   // Close mobile drawer whenever route changes
   useEffect(() => {
@@ -61,8 +34,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
     <nav className="space-y-1">
       {navigationItems.map((item) => {
         const Icon = item.icon;
-        const isActive =
-          pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
+        const isActive = isUnder(item, pathname);
         return (
           <Link
             key={item.href}
@@ -213,7 +185,9 @@ function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area: Standardized spacing & fluid responsive bounds */}
       <main className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8 [scrollbar-width:thin]">
-        <div className="w-full max-w-7xl">{children}</div>
+        <div className="w-full max-w-7xl">
+          <AdminPageGuard>{children}</AdminPageGuard>
+        </div>
       </main>
 
       {/* Standalone Change Password Modal accessible anywhere from admin */}

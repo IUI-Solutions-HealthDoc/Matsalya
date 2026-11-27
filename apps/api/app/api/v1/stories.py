@@ -7,7 +7,8 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
@@ -30,7 +31,7 @@ from app.services.video import video_available
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]
+ADMIN = [Depends(require_permission(permissions.CONTENT))]
 
 
 # Live stories the patient consented to

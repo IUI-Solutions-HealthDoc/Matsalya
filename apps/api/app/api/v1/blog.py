@@ -8,7 +8,8 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
@@ -20,7 +21,7 @@ from app.services import publishing, revalidation
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]
+ADMIN = [Depends(require_permission(permissions.CONTENT))]
 
 
 def slugify(text: str) -> str:

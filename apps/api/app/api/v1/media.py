@@ -4,15 +4,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
 from app.schemas.media import MediaAttachmentCreate, MediaAttachmentRead, MediaRead
 from app.services.media import media_service
 
-# Every media route is admin-only: public pages get image URLs inside their own responses
-router = APIRouter(dependencies=[Depends(require_admin)])
+# Every media route needs the media permission: public pages get image URLs inside their own responses
+can_manage_media = require_permission(permissions.MEDIA)
+router = APIRouter(dependencies=[Depends(can_manage_media)])
 
 
 @router.post(
@@ -25,7 +27,7 @@ router = APIRouter(dependencies=[Depends(require_admin)])
 async def upload_media(
     file: Annotated[UploadFile, File(description="The media file to upload")],
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[User, Depends(require_admin)],
+    admin: Annotated[User, Depends(can_manage_media)],
     alt_text: Annotated[
         str | None, Form(description="Required description for image accessibility")
     ] = None,

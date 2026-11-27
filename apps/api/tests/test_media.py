@@ -263,9 +263,9 @@ def test_api_media_routes_reject_anonymous_requests(method, url):
 
 
 @pytest.mark.parametrize(("method", "url"), MEDIA_ROUTES)
-def test_api_media_routes_reject_non_admin_users(method, url):
+def test_api_media_routes_reject_roles_without_media_access(method, url):
     app.dependency_overrides[get_db] = lambda: AsyncMock()
-    app.dependency_overrides[get_current_user] = lambda: make_user(role="editor")
+    app.dependency_overrides[get_current_user] = lambda: make_user(role="enquiry_handler")
     try:
         response = TestClient(app).request(method, url)
     finally:

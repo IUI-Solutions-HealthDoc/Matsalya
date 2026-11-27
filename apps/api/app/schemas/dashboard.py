@@ -5,10 +5,12 @@ from pydantic import BaseModel, ConfigDict
 
 
 class DashboardKPIs(BaseModel):
-    new_enquiries_count: int
-    unnotified_enquiries_count: int
-    call_clicks_14d_count: int
-    drafts_and_pending_count: int
+    """A count is null when the viewer's role can't see that area (e.g. an editor and enquiries)."""
+
+    new_enquiries_count: int | None
+    unnotified_enquiries_count: int | None
+    call_clicks_14d_count: int | None
+    drafts_and_pending_count: int | None
 
 
 class DashboardEnquiryItem(BaseModel):
@@ -42,6 +44,6 @@ class NeedsAttentionItem(BaseModel):
 
 class DashboardSummaryData(BaseModel):
     kpis: DashboardKPIs
-    recent_enquiries: list[DashboardEnquiryItem]
-    call_clicks_chart: list[CallClickDay]
-    needs_attention: list[NeedsAttentionItem]
+    recent_enquiries: list[DashboardEnquiryItem] | None  # null without enquiry access
+    call_clicks_chart: list[CallClickDay] | None  # null without enquiry access
+    needs_attention: list[NeedsAttentionItem]  # only items the viewer can act on

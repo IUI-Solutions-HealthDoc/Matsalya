@@ -6,7 +6,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
@@ -25,7 +26,7 @@ from app.services.turnstile import verify_turnstile_token
 
 router = APIRouter()
 
-ADMIN = [Depends(require_admin)]
+ADMIN = [Depends(require_permission(permissions.ENQUIRIES))]
 
 
 @router.post(
@@ -230,7 +231,7 @@ async def update_enquiry(
 @router.post(
     "/{enquiry_id}/anonymize",
     response_model=DataEnvelope[EnquiryRead],
-    dependencies=ADMIN,
+    dependencies=[Depends(require_permission(permissions.ENQUIRIES_ERASE))],
     summary="Anonymize patient data (DPDP Act compliance)",
     description="Redacts sensitive personal information (name, phone, email, message, notes) while keeping aggregate metrics.",
 )

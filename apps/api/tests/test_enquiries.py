@@ -489,7 +489,7 @@ def test_admin_enquiries_routes_need_login(method, path):
 
 
 @pytest.mark.parametrize(("method", "path"), ADMIN_ENQUIRIES_ROUTES)
-def test_admin_enquiries_routes_reject_non_admins(method, path):
+def test_admin_enquiries_routes_reject_editors(method, path):
     log_in("editor")
     url = path.replace("{id}", str(uuid.uuid4()))
     res = TestClient(app).request(method, url, json={})

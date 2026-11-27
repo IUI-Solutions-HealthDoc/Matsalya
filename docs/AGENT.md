@@ -53,6 +53,10 @@ Every AI agent and contributor must adhere to these six non-negotiable rules. An
 6. **Bot Protection on Public Forms (Cloudflare Turnstile):**
    - Every public form sends `turnstile_token` from the shared `useTurnstile` hook (`apps/web/components/common/use-turnstile.tsx`) and keeps its submit button disabled until `turnstile.ready`; the API verifies the token (`app/services/turnstile.py`).
    - Real keys live only in Vercel (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) and Railway (`TURNSTILE_SECRET`, with `ENVIRONMENT=production`), never in Git.
+7. **Admin Access by Role:**
+   - Every admin route asks for one permission key with `require_permission(permissions.X)` (`app/core/auth.py`). Public routes stay open and are listed in `OPEN_ROUTES` in `tests/test_permissions.py`, which fails on any route with neither.
+   - Roles (`admin`, `editor`, `enquiry_handler`) are only the key sets in `ROLE_PERMISSIONS` (`app/core/permissions.py`, mirrored in `apps/web/lib/permissions.ts`). The role is read from the database on every request, never from the login token.
+   - The admin panel hides menus, pages and buttons a role can't use (`useAuth().can(...)`), but the API is the real guard.
 
 ### Rule 3: Transactional & Database Integrity
 1. **S3 & Database Synchronicity:**

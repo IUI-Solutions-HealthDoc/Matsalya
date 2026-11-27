@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.media import Media
@@ -16,7 +17,7 @@ from app.services import revalidation
 
 router = APIRouter()
 
-ADMIN = [Depends(require_admin)]
+ADMIN = [Depends(require_permission(permissions.SETTINGS))]
 
 
 async def get_or_create_settings(db: AsyncSession) -> SiteSettings:

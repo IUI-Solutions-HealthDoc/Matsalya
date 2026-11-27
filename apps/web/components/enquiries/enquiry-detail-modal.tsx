@@ -7,6 +7,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EnquiryStatusBadge } from "./enquiry-status-badge";
 import { EnquiryContactCards } from "./enquiry-contact-cards";
 import { useEnquiryActions } from "./use-enquiry-actions";
+import { useAuth } from "@/lib/use-auth";
+import { PERMISSIONS } from "@/lib/permissions";
 import type { EnquiryItem } from "./types";
 import { FileEdit, ShieldAlert, Lock, ChevronDown } from "lucide-react";
 
@@ -37,6 +39,7 @@ export function EnquiryDetailModal({
     handleSave,
     handleAnonymize,
   } = useEnquiryActions({ enquiry, onClose, onUpdated });
+  const { can } = useAuth();
 
   if (!enquiry) return null;
 
@@ -125,16 +128,18 @@ export function EnquiryDetailModal({
             </div>
 
             <div className="flex items-center justify-end gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-xs text-destructive border-destructive/20 hover:bg-destructive/10 rounded-xl"
-                onClick={() => setShowAnonymizeDialog(true)}
-              >
-                <ShieldAlert className="h-3.5 w-3.5 mr-1" />
-                Anonymize Patient
-              </Button>
+              {can(PERMISSIONS.enquiriesErase) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-xs text-destructive border-destructive/20 hover:bg-destructive/10 rounded-xl"
+                  onClick={() => setShowAnonymizeDialog(true)}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 mr-1" />
+                  Anonymize Patient
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="primary"

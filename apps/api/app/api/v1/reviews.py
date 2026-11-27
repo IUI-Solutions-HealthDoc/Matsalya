@@ -5,7 +5,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
@@ -26,7 +27,9 @@ from app.services.turnstile import verify_turnstile_token
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]  # every admin route; sending and the public list stay open
+ADMIN = [
+    Depends(require_permission(permissions.REVIEWS))
+]  # every admin route; sending and the public list stay open
 PAGE_LIMITS = {"home": 6, "about": 10}  # the most published reviews each page may have
 ON_PAGE = {"home": Review.on_homepage, "about": Review.on_about}
 PAGE_NAMES = {"home": "Homepage", "about": "About page"}

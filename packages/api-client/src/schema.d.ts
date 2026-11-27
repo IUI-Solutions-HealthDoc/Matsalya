@@ -371,7 +371,7 @@ export interface paths {
         };
         /**
          * Get admin dashboard summary metrics
-         * @description Aggregates enquiry statistics, call clicks, drafts, and actionable alerts for the admin dashboard.
+         * @description Aggregates enquiry statistics, call clicks, drafts, and actionable alerts. Open to all staff; each part is only filled in for roles that can see that area.
          */
         get: operations["get_dashboard_summary_api_v1_dashboard_summary_get"];
         put?: never;
@@ -1381,24 +1381,27 @@ export interface components {
             /** Notification Status */
             notification_status: string;
         };
-        /** DashboardKPIs */
+        /**
+         * DashboardKPIs
+         * @description A count is null when the viewer's role can't see that area (e.g. an editor and enquiries).
+         */
         DashboardKPIs: {
             /** New Enquiries Count */
-            new_enquiries_count: number;
+            new_enquiries_count: number | null;
             /** Unnotified Enquiries Count */
-            unnotified_enquiries_count: number;
+            unnotified_enquiries_count: number | null;
             /** Call Clicks 14D Count */
-            call_clicks_14d_count: number;
+            call_clicks_14d_count: number | null;
             /** Drafts And Pending Count */
-            drafts_and_pending_count: number;
+            drafts_and_pending_count: number | null;
         };
         /** DashboardSummaryData */
         DashboardSummaryData: {
             kpis: components["schemas"]["DashboardKPIs"];
             /** Recent Enquiries */
-            recent_enquiries: components["schemas"]["DashboardEnquiryItem"][];
+            recent_enquiries: components["schemas"]["DashboardEnquiryItem"][] | null;
             /** Call Clicks Chart */
-            call_clicks_chart: components["schemas"]["CallClickDay"][];
+            call_clicks_chart: components["schemas"]["CallClickDay"][] | null;
             /** Needs Attention */
             needs_attention: components["schemas"]["NeedsAttentionItem"][];
         };
@@ -2991,10 +2994,7 @@ export interface components {
             email: string;
             /** Full Name */
             full_name?: string | null;
-            /**
-             * Role
-             * @default admin
-             */
+            /** Role */
             role: string;
             /**
              * Is Active
@@ -3008,6 +3008,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Permissions
+             * @description The role's keys, so the admin panel can hide what this person can't use.
+             */
+            readonly permissions: string[];
         };
         /** ValidationError */
         ValidationError: {

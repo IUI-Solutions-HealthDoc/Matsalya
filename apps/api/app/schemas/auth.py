@@ -1,7 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+
+from app.core.permissions import permissions_for
 
 
 class LoginRequest(BaseModel):
@@ -17,12 +19,18 @@ class UserRead(BaseModel):
     id: UUID
     email: EmailStr
     full_name: str | None = None
-    role: str = "admin"
+    role: str
     is_active: bool = True
     last_login_at: datetime | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def permissions(self) -> list[str]:
+        """The role's keys, so the admin panel can hide what this person can't use."""
+        return sorted(permissions_for(self.role))
 
 
 class TokenResponse(BaseModel):

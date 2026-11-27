@@ -1659,7 +1659,7 @@
           "Dashboard"
         ],
         "summary": "Get admin dashboard summary metrics",
-        "description": "Aggregates enquiry statistics, call clicks, drafts, and actionable alerts for the admin dashboard.",
+        "description": "Aggregates enquiry statistics, call clicks, drafts, and actionable alerts. Open to all staff; each part is only filled in for roles that can see that area.",
         "operationId": "get_dashboard_summary_api_v1_dashboard_summary_get",
         "parameters": [
           {
@@ -6007,19 +6007,47 @@
       "DashboardKPIs": {
         "properties": {
           "new_enquiries_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "New Enquiries Count"
           },
           "unnotified_enquiries_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Unnotified Enquiries Count"
           },
           "call_clicks_14d_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Call Clicks 14D Count"
           },
           "drafts_and_pending_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Drafts And Pending Count"
           }
         },
@@ -6030,7 +6058,8 @@
           "call_clicks_14d_count",
           "drafts_and_pending_count"
         ],
-        "title": "DashboardKPIs"
+        "title": "DashboardKPIs",
+        "description": "A count is null when the viewer's role can't see that area (e.g. an editor and enquiries)."
       },
       "DashboardSummaryData": {
         "properties": {
@@ -6038,17 +6067,31 @@
             "$ref": "#/components/schemas/DashboardKPIs"
           },
           "recent_enquiries": {
-            "items": {
-              "$ref": "#/components/schemas/DashboardEnquiryItem"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DashboardEnquiryItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Recent Enquiries"
           },
           "call_clicks_chart": {
-            "items": {
-              "$ref": "#/components/schemas/CallClickDay"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CallClickDay"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Call Clicks Chart"
           },
           "needs_attention": {
@@ -10667,8 +10710,7 @@
           },
           "role": {
             "type": "string",
-            "title": "Role",
-            "default": "admin"
+            "title": "Role"
           },
           "is_active": {
             "type": "boolean",
@@ -10691,13 +10733,24 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "The role's keys, so the admin panel can hide what this person can't use.",
+            "readOnly": true
           }
         },
         "type": "object",
         "required": [
           "id",
           "email",
-          "created_at"
+          "role",
+          "created_at",
+          "permissions"
         ],
         "title": "UserRead",
         "description": "Publicly safe user representation."

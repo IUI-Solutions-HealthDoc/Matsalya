@@ -6,7 +6,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import require_admin
+from app.core import permissions
+from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
@@ -26,7 +27,9 @@ from app.services import revalidation
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
-ADMIN = [Depends(require_admin)]  # every admin route; the public GET "" stays open
+ADMIN = [
+    Depends(require_permission(permissions.CONTENT))
+]  # every admin route; the public GET "" stays open
 Page = uuid.UUID | str  # a treatment's id, or "faqs" / "second-opinion"
 # Only the FAQs page groups its questions by category (its topic tabs). Treatment pages and the
 # Second Opinion page show one list, so there the order ignores the category.
