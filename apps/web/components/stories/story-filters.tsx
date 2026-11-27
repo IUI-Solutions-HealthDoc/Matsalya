@@ -16,8 +16,8 @@ const chipOff = "border-line bg-white text-ink hover:border-rose hover:text-rose
  * "All" plus one chip per treatment that has stories. Plain links (?treatment=ivf), so each
  * filter has its own address and works with paging and without JavaScript.
  */
-export function StoryFilters({ treatments, active }: StoryFiltersProps) {
-  if (treatments.length < 2) return null; // nothing to choose between
+export function StoryFilters({ treatments = [], active }: StoryFiltersProps) {
+  if (!treatments || treatments.length < 2) return null; // nothing to choose between
 
   const options = [
     { slug: undefined, label: "All" },

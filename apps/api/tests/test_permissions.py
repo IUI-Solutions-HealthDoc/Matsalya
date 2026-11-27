@@ -192,8 +192,8 @@ def _dashboard(role: str, scalars: list[int], executes: list) -> dict:
 
 
 def test_dashboard_for_an_editor_has_no_enquiries_or_call_clicks():
-    # blog drafts, treatment drafts, unpublished blog, blog pending edits, images missing alt
-    data = _dashboard("editor", [2, 1, 2, 0, 3], [])
+    # blog (2,0), treatment (1,0), story (0,0), page (0,0), stat (0,0), images missing alt (3)
+    data = _dashboard("editor", [2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3], [])
     kpis = data["kpis"]
     assert kpis["new_enquiries_count"] is None
     assert kpis["unnotified_enquiries_count"] is None
@@ -219,7 +219,7 @@ def test_dashboard_for_an_enquiry_handler_has_no_content_to_dos():
 def test_dashboard_for_an_admin_has_everything():
     no_rows = MagicMock()
     no_rows.scalars.return_value.all.return_value = []
-    data = _dashboard("admin", [3, 1, 12, 2, 1, 1, 2, 0, 3], [no_rows, no_rows])
+    data = _dashboard("admin", [3, 1, 12, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3], [no_rows, no_rows])
     assert None not in data["kpis"].values()
     assert data["recent_enquiries"] == [] and len(data["call_clicks_chart"]) == 14
     assert {i["category"] for i in data["needs_attention"]} == {

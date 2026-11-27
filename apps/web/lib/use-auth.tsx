@@ -112,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const can = useCallback(
-    (permission: Permission) => user?.permissions.includes(permission) ?? false,
+    (permission: Permission) => Boolean(user?.permissions?.includes(permission)),
     [user]
   );
 

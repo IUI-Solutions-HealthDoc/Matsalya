@@ -1,9 +1,10 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import case, desc, func, or_, select
+from sqlalchemy import and_, case, desc, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import permissions
@@ -14,6 +15,9 @@ from app.models.blog_post import BlogPost
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.media import Media
+from app.models.page import Page
+from app.models.site_stat import SiteStat
+from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 from app.models.user import User
 from app.schemas.common import DataEnvelope
@@ -26,6 +30,51 @@ from app.schemas.dashboard import (
 )
 
 router = APIRouter()
+
+
+@dataclass(frozen=True)
+class _ContentArea:
+    kpi_field: str
+    model: Any
+    singular: str
+    plural: str
+    review_label: str
+    url: str
+
+
+_CONTENT_AREAS = (
+    _ContentArea(
+        "blog_drafts_count", BlogPost, "blog post", "blog posts", "Review Blog", "/admin/blog"
+    ),
+    _ContentArea(
+        "treatment_drafts_count",
+        Treatment,
+        "treatment",
+        "treatments",
+        "Review Treatments",
+        "/admin/treatments",
+    ),
+    _ContentArea(
+        "story_drafts_count",
+        SuccessStory,
+        "patient story",
+        "patient stories",
+        "Review Stories",
+        "/admin/stories",
+    ),
+    _ContentArea("page_drafts_count", Page, "page", "pages", "Review Pages", "/admin/pages"),
+    _ContentArea(
+        "stat_drafts_count", SiteStat, "site stat", "site stats", "Review Stats", "/admin/stats"
+    ),
+)
+
+
+def _has_real_pending_changes(model: Any):
+    # Guard against JSONB 'null' left by earlier writes without none_as_null=True
+    return and_(
+        model.pending_changes.is_not(None),
+        model.pending_changes != text("'null'::jsonb"),
+    )
 
 
 async def _count(db: AsyncSession, stmt) -> int:
@@ -76,29 +125,65 @@ async def get_dashboard_summary(
             ),
         )
 
+    content_counts: dict[str, int] = {}
+    content_alerts: list[NeedsAttentionItem] = []
     drafts_and_pending_count = None
     if sees_content:
-        blog_drafts = await _count(
-            db,
-            select(func.count(BlogPost.id)).where(
-                or_(BlogPost.status == "draft", BlogPost.pending_changes.is_not(None)),
-                BlogPost.deleted_at.is_(None),
-            ),
-        )
-        treatment_drafts = await _count(
-            db,
-            select(func.count(Treatment.id)).where(
-                or_(Treatment.status == "draft", Treatment.pending_changes.is_not(None)),
-                Treatment.deleted_at.is_(None),
-            ),
-        )
-        drafts_and_pending_count = blog_drafts + treatment_drafts
+        total_waiting = 0
+        for area in _CONTENT_AREAS:
+            drafts = await _count(
+                db,
+                select(func.count(area.model.id)).where(
+                    area.model.status == "draft",
+                    area.model.deleted_at.is_(None),
+                ),
+            )
+            pending_edits = await _count(
+                db,
+                select(func.count(area.model.id)).where(
+                    area.model.status == "published",
+                    _has_real_pending_changes(area.model),
+                    area.model.deleted_at.is_(None),
+                ),
+            )
+            area_total = drafts + pending_edits
+            content_counts[area.kpi_field] = area_total
+            total_waiting += area_total
+
+            if drafts > 0:
+                noun = area.singular if drafts == 1 else area.plural
+                content_alerts.append(
+                    NeedsAttentionItem(
+                        category="draft_pending",
+                        title=f"{drafts} {noun} draft{'s' if drafts > 1 else ''} not live",
+                        description=f"Draft {area.plural} awaiting review and publication.",
+                        action_label=area.review_label,
+                        action_url=area.url,
+                        severity="warning",
+                        count=drafts,
+                    )
+                )
+            if pending_edits > 0:
+                noun = area.singular if pending_edits == 1 else area.plural
+                content_alerts.append(
+                    NeedsAttentionItem(
+                        category="draft_pending",
+                        title=f"{pending_edits} published {noun} with pending edits",
+                        description=f"Live {area.plural} have saved edits that need to be published.",
+                        action_label="Publish Changes",
+                        action_url=area.url,
+                        severity="warning",
+                        count=pending_edits,
+                    )
+                )
+        drafts_and_pending_count = total_waiting
 
     kpis = DashboardKPIs(
         new_enquiries_count=new_enquiries_count,
         unnotified_enquiries_count=unnotified_enquiries_count,
         call_clicks_14d_count=call_clicks_14d_count,
         drafts_and_pending_count=drafts_and_pending_count,
+        **content_counts,
     )
 
     # 2. Recent enquiries to follow up, and 3. call button clicks over 14 days
@@ -161,46 +246,7 @@ async def get_dashboard_summary(
             )
 
     if sees_content:
-        unpublished_blog_drafts = await _count(
-            db,
-            select(func.count(BlogPost.id)).where(
-                BlogPost.status == "draft",
-                BlogPost.deleted_at.is_(None),
-            ),
-        )
-        if unpublished_blog_drafts > 0:
-            needs_attention.append(
-                NeedsAttentionItem(
-                    category="draft_pending",
-                    title=f"{unpublished_blog_drafts} blog post draft{'s' if unpublished_blog_drafts > 1 else ''} not live",
-                    description="Draft articles awaiting review and publication.",
-                    action_label="Review Blog",
-                    action_url="/admin/blog",
-                    severity="warning",
-                    count=unpublished_blog_drafts,
-                )
-            )
-
-        blog_pending_edits = await _count(
-            db,
-            select(func.count(BlogPost.id)).where(
-                BlogPost.status == "published",
-                BlogPost.pending_changes.is_not(None),
-                BlogPost.deleted_at.is_(None),
-            ),
-        )
-        if blog_pending_edits > 0:
-            needs_attention.append(
-                NeedsAttentionItem(
-                    category="draft_pending",
-                    title=f"{blog_pending_edits} published post{'s' if blog_pending_edits > 1 else ''} with pending edits",
-                    description="Live articles have saved drafts that need to be published.",
-                    action_label="Publish Changes",
-                    action_url="/admin/blog",
-                    severity="warning",
-                    count=blog_pending_edits,
-                )
-            )
+        needs_attention.extend(content_alerts)
 
     if sees_media:
         missing_alt_images = await _count(
