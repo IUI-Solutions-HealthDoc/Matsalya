@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   BarChart3,
   Settings,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type Permission } from "@/lib/permissions";
@@ -34,6 +35,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { name: "Media Library", href: "/admin/media", icon: ImageIcon, permission: PERMISSIONS.media },
   { name: "Site Stats", href: "/admin/stats", icon: BarChart3, permission: PERMISSIONS.content },
   { name: "Site Settings", href: "/admin/settings", icon: Settings, permission: PERMISSIONS.settings },
+  { name: "Users", href: "/admin/users", icon: Users, permission: PERMISSIONS.users },
 ];
 
 /** Whether `pathname` is this item's page or one below it (e.g. /admin/blog/new). */

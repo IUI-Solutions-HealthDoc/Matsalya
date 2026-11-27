@@ -57,6 +57,8 @@ Every AI agent and contributor must adhere to these six non-negotiable rules. An
    - Every admin route asks for one permission key with `require_permission(permissions.X)` (`app/core/auth.py`). Public routes stay open and are listed in `OPEN_ROUTES` in `tests/test_permissions.py`, which fails on any route with neither.
    - Roles (`admin`, `editor`, `enquiry_handler`) are only the key sets in `ROLE_PERMISSIONS` (`app/core/permissions.py`, mirrored in `apps/web/lib/permissions.ts`). The role is read from the database on every request, never from the login token.
    - The admin panel hides menus, pages and buttons a role can't use (`useAuth().can(...)`), but the API is the real guard.
+   - Staff users are never deleted, only deactivated. A role change, deactivation or password reset logs them out everywhere (`end_all_sessions`); the last active Admin is protected.
+   - While `must_change_password` is on (a temporary password from an Admin), only `/auth/me`, `/auth/change-password` and logout work. New staff routes use `require_permission` or `get_ready_user`, never `get_current_user` alone.
 
 ### Rule 3: Transactional & Database Integrity
 1. **S3 & Database Synchronicity:**

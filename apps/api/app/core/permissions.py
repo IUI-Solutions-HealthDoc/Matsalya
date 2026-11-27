@@ -1,8 +1,7 @@
 """Who can do what in the admin panel.
 
 Each admin route asks for one permission key; a role is just the set of keys it holds.
-Access is changed here, in code. (Custom roles, built in the admin panel, would later
-replace this mapping with a database table; the routes would stay as they are.)
+Access is changed here, in code.
 """
 
 CONTENT = "content.manage"  # treatments, stories, blog, pages, FAQs, stats

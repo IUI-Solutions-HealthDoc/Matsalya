@@ -28,6 +28,7 @@ from app.schemas.auth import (
     UserRead,
 )
 from app.schemas.common import DataEnvelope
+from app.services.sessions import end_all_sessions
 
 router = APIRouter()
 
@@ -416,17 +417,11 @@ async def change_password(
         )
 
     current_user.hashed_password = get_password_hash(payload.new_password)
-    current_user.token_version = getattr(current_user, "token_version", 1) + 1
-
-    # Invalidate all existing refresh tokens for other sessions
-    now = utc_now()
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == current_user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
+    current_user.must_change_password = False  # a temporary password is now replaced
+    await end_all_sessions(db, current_user)
 
     # Issue a fresh active refresh token and access token for the current session
+    now = utc_now()
     new_raw_token = generate_refresh_token()
     new_token_hashed = hash_token(new_raw_token)
 

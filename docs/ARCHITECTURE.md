@@ -15,7 +15,7 @@
 | **Packages & pricing** | Removed completely. No Package model, no Cost page, no FinancePartner / Insurance-EMI pages, no price fields, no `price_seen` validation. |
 | **Doctors** | Removed and moved to future work. No Doctor model, no `/doctors` pages, no doctor names, no `related_doctors`, no `reviewed_by_doctor_id`. |
 | **Review** | No clinical reviewer fields. The admin is solely responsible for checking and publishing all content. Legal reviewer name + date on Privacy and Terms is optional. |
-| **Roles** | Three fixed roles: **admin**, **editor** and **enquiry handler** (§10). One role per person; several people can share a role. Access changes only in code. Temporary passwords, "log out everywhere" and the Users module are planned next; custom roles, a "waiting for review" step and the audit log are future work. |
+| **Roles** | Three fixed roles: **admin**, **editor** and **enquiry handler** (§10). One role per person; several people can share a role. Access changes only in code. Admins manage staff on the Users page (see Auth below). A "My account" page is planned next; a "waiting for review" step and the audit log are future work. |
 | **Book Your Consultation** | Simplified form on `/contact`, titled "Book Your Consultation". Email is required. Visitor submits → email to the visitor (request received, the hospital will call) + notification email to the clinic → hospital staff call the person. Nothing is booked or confirmed by the form. Only website enquiries are stored; phone calls are handled manually. No callback scheduling, no status workflow beyond basic (new / contacted / closed / spam), no package linkage. |
 | **Publishing** | Admin edits, saves as draft, previews, publishes and deletes. FAQ: edit, publish, delete only. No submit / review queue / approve step, no archive, no scheduled publishing. Deleted pages redirect to their list page (HTTP 307). |
 | **WhatsApp** | Removed; moved to future work. Only the Call button remains. |
@@ -433,6 +433,8 @@ Phase 1 English-only. Use `next-intl` for UI strings from day one. Keep slugs lo
 - Session limits: 30 min idle, 8 h maximum (using `session_started_at` carried on rotation).
 - First admin: `python -m app.cli create-admin` (`--role editor` or `--role enquiry_handler` for other staff). Password reset: `python -m app.cli reset-password`.
 - The login token carries only the user id and token version; the role is read from the database on every request, so a role change applies at once.
+- Users page (`/admin/users`, `users.manage`): an Admin adds staff (the system makes a random temporary password, shown once, only its hash saved), edits name, email and role, deactivates or reactivates (no delete, so history stays), resets a password and logs someone out everywhere. A role change, deactivation or reset also logs them out everywhere (`end_all_sessions`: token version up, refresh tokens revoked). Emails are saved lowercase and unique in any case (409). Nobody can change their own role or deactivate themselves, and the last active Admin can't be demoted or deactivated (advisory lock, 409).
+- Temporary password: `must_change_password` is set when an Admin adds a user or resets their password. Until they change it, only `/auth/me`, `/auth/change-password` and logout work (`get_ready_user`, 403 otherwise), and the admin panel shows only a "Set your own password" screen.
 - CSRF on state-changing admin requests.
 - Single-flight lock on frontend refresh.
 - Cookie rules:
@@ -551,7 +553,7 @@ Each admin route asks for one key (`require_permission`); a role is the set of k
 | `enquiries.handle` | List, open, update status and notes | Yes | — | Yes |
 | `enquiries.erase` | Anonymise an enquiry (removes the patient's details for good) | Yes | — | — |
 | `settings.manage` | Site settings | Yes | — | — |
-| `users.manage` | Users module (planned) | Yes | — | — |
+| `users.manage` | Users page: add, edit, deactivate, reset password, log out everywhere | Yes | — | — |
 
 - The dashboard is open to all staff, but each part is filled in only for the matching key: enquiries and call clicks need `enquiries.handle`; drafts need `content.manage`; images missing alt text need `media.manage`. An editor never receives patient details.
 - The admin panel hides menu items, pages ("Unauthorized access") and buttons a role can't use; the API is the real guard.
@@ -646,9 +648,8 @@ SENTRY_DSN=
 
 ## 14. Future Extensions (out of scope for v1)
 
-- Multi-user extras (planned next): Users admin module, temporary passwords with forced change on first login, "log out everywhere", a "My account" page
+- "My account" page (planned next): edit your own name, see your last login, log yourself out everywhere
 - "Waiting for review": non-admin saves wait as drafts for an admin to publish or discard (editors would then lose publish)
-- Custom roles built in the admin panel (would replace `ROLE_PERMISSIONS` with a table)
 - Audit log
 - Patient portal / slot booking
 - Doctor profiles (if the clinic later decides to list them)

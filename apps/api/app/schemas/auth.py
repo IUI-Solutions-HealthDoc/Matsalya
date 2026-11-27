@@ -21,6 +21,7 @@ class UserRead(BaseModel):
     full_name: str | None = None
     role: str
     is_active: bool = True
+    must_change_password: bool = False
     last_login_at: datetime | None = None
     created_at: datetime
 
