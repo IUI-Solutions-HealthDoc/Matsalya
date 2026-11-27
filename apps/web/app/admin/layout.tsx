@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import React, { useState, useEffect } from "react";
 import { Menu, X, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { roleLabel } from "@/lib/permissions";
 import { AuthProvider, useAuth } from "@/lib/use-auth";
 import { AdminUserMenu } from "@/components/layout/admin-user-menu";
 import { ADMIN_NAV, isUnder } from "@/components/layout/admin-nav";
@@ -20,6 +21,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
   const { user, logout, can } = useAuth();
   // Only the parts this person's role may use
   const navigationItems = ADMIN_NAV.filter((item) => !item.permission || can(item.permission));
+  const panelTitle = `Matsalya ${roleLabel(user?.role)}`.trim(); // e.g. "Matsalya Editor"
 
   // Close mobile drawer whenever route changes
   useEffect(() => {
@@ -76,7 +78,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
             className="h-7 w-7 object-contain shrink-0"
           />
           <div>
-            <h2 className="text-sm font-bold text-primary leading-none">Matsalya Admin</h2>
+            <h2 className="text-sm font-bold text-primary leading-none">{panelTitle}</h2>
             <p className="text-[10px] text-muted-foreground mt-0.5">Hospital Management</p>
           </div>
         </div>
@@ -117,7 +119,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
                 className="h-8 w-8 object-contain shrink-0"
               />
               <div>
-                <h2 className="text-base font-bold text-primary leading-tight">Matsalya Admin</h2>
+                <h2 className="text-base font-bold text-primary leading-tight">{panelTitle}</h2>
                 <p className="text-[11px] text-muted-foreground">Hospital Management</p>
               </div>
             </div>
@@ -162,7 +164,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
               className="h-9 w-9 object-contain shrink-0"
             />
             <div>
-              <h2 className="text-base font-bold text-primary leading-tight">Matsalya Admin</h2>
+              <h2 className="text-base font-bold text-primary leading-tight">{panelTitle}</h2>
               <p className="text-[11px] text-muted-foreground">Hospital Management</p>
             </div>
           </div>
