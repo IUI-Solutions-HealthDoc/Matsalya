@@ -11,6 +11,7 @@ import { AdminUserMenu } from "@/components/layout/admin-user-menu";
 import { ADMIN_NAV, isUnder } from "@/components/layout/admin-nav";
 import { AdminPageGuard } from "@/components/layout/admin-page-guard";
 import { ChangePasswordModal } from "@/components/auth/change-password-modal";
+import { SetOwnPasswordScreen } from "@/components/auth/set-own-password-screen";
 
 function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -29,6 +30,8 @@ function AdminShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/admin/login") {
     return <>{children}</>;
   }
+  // A temporary password from an Admin must be replaced before anything else
+  if (user?.must_change_password) return <SetOwnPasswordScreen />;
 
   const renderNavLinks = () => (
     <nav className="space-y-1">

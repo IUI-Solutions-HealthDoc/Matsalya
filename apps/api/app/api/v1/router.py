@@ -20,6 +20,7 @@ from app.api.v1.stories import router as stories_router
 
 # Person B Routers (Treatments, FAQs, Site Stats)
 from app.api.v1.treatments import router as treatments_router
+from app.api.v1.users import router as users_router
 
 api_v1_router = APIRouter()
 
@@ -35,6 +36,7 @@ api_v1_router.include_router(blog_router, prefix="/blog", tags=["Blog"])
 api_v1_router.include_router(settings_router, prefix="/settings", tags=["Settings"])
 api_v1_router.include_router(events_router, prefix="/events", tags=["Conversion Events"])
 api_v1_router.include_router(dashboard_router, prefix="/dashboard", tags=["Dashboard"])
+api_v1_router.include_router(users_router, prefix="/users", tags=["Users"])
 
 # ------------------------------------------------------------------------------
 # Person B: Treatments, FAQs, Site Stats

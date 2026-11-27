@@ -20,6 +20,9 @@ const ROLE_LABELS: Record<string, string> = {
   enquiry_handler: "Enquiry handler",
 };
 
+/** The roles a user can be given (ROLE_PERMISSIONS in the API), for the Users page. */
+export const ROLES = Object.keys(ROLE_LABELS);
+
 /** "enquiry_handler" → "Enquiry handler"; an unknown role is shown as stored. */
 export function roleLabel(role: string | null | undefined): string {
   return role ? (ROLE_LABELS[role] ?? role) : "";

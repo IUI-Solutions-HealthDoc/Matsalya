@@ -93,6 +93,7 @@ def _user(role: str) -> User:
         role=role,
         is_active=True,
         token_version=1,
+        must_change_password=False,
         created_at=now,
         updated_at=now,
     )

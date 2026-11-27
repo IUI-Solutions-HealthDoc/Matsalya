@@ -30,6 +30,7 @@ def make_test_user(**kwargs) -> User:
         "role": "admin",
         "is_active": True,
         "token_version": 1,
+        "must_change_password": False,
         "last_login_at": None,
         "created_at": now,
         "updated_at": now,

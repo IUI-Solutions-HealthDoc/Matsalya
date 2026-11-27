@@ -12,6 +12,7 @@ interface ChangePasswordFormProps {
   onCancel?: () => void;
   submitButtonText?: string;
   showCancelButton?: boolean;
+  currentLabel?: string;
 }
 
 export function ChangePasswordForm({
@@ -19,6 +20,7 @@ export function ChangePasswordForm({
   onCancel,
   submitButtonText = "Update Password",
   showCancelButton = false,
+  currentLabel = "Current Password",
 }: ChangePasswordFormProps) {
   const { toast } = useToast();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -128,8 +130,8 @@ export function ChangePasswordForm({
       <form onSubmit={handleSubmit} className="space-y-4 max-w-xl">
         <PasswordField
           id="form-current-password"
-          label="Current Password"
-          placeholder="Enter current password"
+          label={currentLabel}
+          placeholder={`Enter ${currentLabel.toLowerCase()}`}
           value={currentPassword}
           onChange={setCurrentPassword}
           showPassword={showCurrent}

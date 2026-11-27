@@ -70,7 +70,7 @@ function LoginForm() {
           </div>
           <CardTitle className="text-2xl font-bold text-ink">Matsalya Hospital CMS</CardTitle>
           <CardDescription className="text-xs text-mutedInk">
-            Secure administrative portal. Please sign in with your hospital staff credentials.
+            Secure staff portal. Please sign in with your hospital staff credentials.
           </CardDescription>
         </CardHeader>
 

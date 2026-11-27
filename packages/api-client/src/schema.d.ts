@@ -382,6 +382,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List staff users (Admin) */
+        get: operations["list_users_api_v1_users_get"];
+        put?: never;
+        /**
+         * Add a staff user (Admin)
+         * @description Returns a temporary password once; they must change it when they first log in.
+         */
+        post: operations["create_user_api_v1_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, deactivate or reactivate a staff user (Admin)
+         * @description A role change or deactivation logs them out everywhere at once.
+         */
+        patch: operations["update_user_api_v1_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a staff user a new temporary password (Admin)
+         * @description Logs them out everywhere; they must change it when they next log in.
+         */
+        post: operations["reset_password_api_v1_users__user_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/logout-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log a staff user out on every device (Admin) */
+        post: operations["log_out_everywhere_api_v1_users__user_id__logout_everywhere_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/treatments": {
         parameters: {
             query?: never;
@@ -1485,6 +1563,10 @@ export interface components {
         DataEnvelope_UserRead_: {
             data: components["schemas"]["UserRead"];
         };
+        /** DataEnvelope[UserWithPassword] */
+        DataEnvelope_UserWithPassword_: {
+            data: components["schemas"]["UserWithPassword"];
+        };
         /** DataEnvelope[list[FAQAdmin]] */
         DataEnvelope_list_FAQAdmin__: {
             /** Data */
@@ -1539,6 +1621,11 @@ export interface components {
         DataEnvelope_list_TreatmentListItem__: {
             /** Data */
             data: components["schemas"]["TreatmentListItem"][];
+        };
+        /** DataEnvelope[list[UserRead]] */
+        DataEnvelope_list_UserRead__: {
+            /** Data */
+            data: components["schemas"]["UserRead"][];
         };
         /** EnquiryCreate */
         EnquiryCreate: {
@@ -2978,6 +3065,21 @@ export interface components {
             meta_description?: string | null;
         };
         /**
+         * UserCreate
+         * @description A new staff member; the system makes their temporary password.
+         */
+        UserCreate: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            /** Role */
+            role: string;
+        };
+        /**
          * UserRead
          * @description Publicly safe user representation.
          */
@@ -3001,6 +3103,11 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
             /** Last Login At */
             last_login_at?: string | null;
             /**
@@ -3013,6 +3120,30 @@ export interface components {
              * @description The role's keys, so the admin panel can hide what this person can't use.
              */
             readonly permissions: string[];
+        };
+        /**
+         * UserUpdate
+         * @description Change any of these; leave out what stays the same.
+         */
+        UserUpdate: {
+            /** Email */
+            email?: string | null;
+            /** Full Name */
+            full_name?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /**
+         * UserWithPassword
+         * @description Sent once, after adding a user or resetting their password, so the Admin can pass it on.
+         *     Only its hash is saved; it is never shown again.
+         */
+        UserWithPassword: {
+            user: components["schemas"]["UserRead"];
+            /** Temporary Password */
+            temporary_password: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3879,6 +4010,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataEnvelope_DashboardSummaryData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_users_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_list_UserRead__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_api_v1_users_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_UserWithPassword_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_v1_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_UserRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_users__user_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_UserWithPassword_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_out_everywhere_api_v1_users__user_id__logout_everywhere_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataEnvelope_UserRead_"];
                 };
             };
             /** @description Validation Error */

@@ -83,6 +83,17 @@ async def get_current_user(
     return user
 
 
+async def get_ready_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    """The logged-in user, refused (403) while they still have a temporary password.
+    Only /auth/me, /auth/change-password and logging out work until they choose their own."""
+    if current_user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please change your temporary password first",
+        )
+    return current_user
+
+
 def require_permission(permission: str):
     """A dependency that lets through only users whose role holds `permission` (else 403).
 
@@ -90,7 +101,7 @@ def require_permission(permission: str):
     the login token, so a role change applies from the person's next request.
     """
 
-    async def check(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    async def check(current_user: Annotated[User, Depends(get_ready_user)]) -> User:
         if permission not in permissions_for(current_user.role):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

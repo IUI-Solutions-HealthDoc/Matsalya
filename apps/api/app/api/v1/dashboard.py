@@ -7,7 +7,7 @@ from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import permissions
-from app.core.auth import get_current_user
+from app.core.auth import get_ready_user
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
@@ -43,7 +43,7 @@ async def _count(db: AsyncSession, stmt) -> int:
 )
 async def get_dashboard_summary(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_ready_user)],
 ):
     can = permissions.permissions_for(current_user.role)
     # Enquiries hold patient details; call clicks are patients getting in touch, so they go together
