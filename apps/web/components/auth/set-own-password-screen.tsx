@@ -4,6 +4,7 @@ import Image from "next/image";
 import { KeyRound } from "lucide-react";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { Button } from "@/components/ui/button";
+import { roleLabel } from "@/lib/permissions";
 import { useAuth } from "@/lib/use-auth";
 
 /**
@@ -27,7 +28,7 @@ export function SetOwnPasswordScreen() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          You logged in with a temporary password. Choose your own password to start using the admin panel.
+          You logged in with a temporary password. Choose your own password to start using the {roleLabel(user?.role)} panel.
         </p>
         {/* The new login cookies come with the reply; refresh() then reads the updated account */}
         <ChangePasswordForm currentLabel="Temporary password" submitButtonText="Set password" onSuccess={refresh} />
