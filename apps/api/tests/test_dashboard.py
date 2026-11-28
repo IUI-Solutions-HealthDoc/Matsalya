@@ -135,3 +135,65 @@ def test_dashboard_summary_needs_login():
     client = TestClient(app)
     response = client.get("/api/v1/dashboard/summary")
     assert response.status_code == 401
+
+
+def test_call_clicks_chart_uses_ist_date(monkeypatch):
+    """A click at 01:00 IST (19:30 UTC previous day) must land on the IST day's bar."""
+    from app.api.v1 import dashboard as dashboard_api
+
+    fixed_now = datetime(2026, 11, 28, 6, 0, 0, tzinfo=UTC)  # 11:30 IST on Nov 28
+    monkeypatch.setattr(dashboard_api, "utc_now", lambda: fixed_now)
+
+    admin = make_test_user()
+    mock_db = AsyncMock()
+    mock_db.scalar = AsyncMock(side_effect=[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+
+    enq_result = MagicMock()
+    enq_result.scalars.return_value.all.return_value = []
+
+    early_ist_click = datetime(2026, 11, 27, 19, 30, 0, tzinfo=UTC)  # 01:00 IST on Nov 28
+    events_result = MagicMock()
+    events_result.scalars.return_value.all.return_value = [early_ist_click]
+
+    mock_db.execute = AsyncMock(side_effect=[enq_result, events_result])
+    app.dependency_overrides[get_current_user] = lambda: admin
+    app.dependency_overrides[get_db] = lambda: mock_db
+
+    try:
+        res = TestClient(app).get("/api/v1/dashboard/summary")
+        assert res.status_code == 200
+        chart = res.json()["data"]["call_clicks_chart"]
+        assert chart[-1]["date"] == "2026-11-28"
+        assert chart[-1]["count"] == 1
+        assert chart[-2]["date"] == "2026-11-27"
+        assert chart[-2]["count"] == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_retry_pending_notifications_retries_and_skips_duplicate_autoreply():
+    from app.services.notifications import NotificationService
+
+    service = NotificationService()
+    enq = make_test_enquiry()
+    enq.notification_status = "failed"
+    enq.notification_attempts = 1
+    enq.auto_reply_sent_at = datetime.now(UTC)
+
+    mock_db = AsyncMock()
+    res = MagicMock()
+    res.scalars.return_value.all.return_value = [enq]
+    mock_db.execute = AsyncMock(return_value=res)
+
+    service.send_auto_reply = AsyncMock(return_value=True)
+    service.send_clinic_notification = AsyncMock(return_value=True)
+
+    stats = await service.retry_pending_notifications(mock_db)
+
+    assert stats == {"retried": 1, "sent": 1, "failed": 0}
+    assert enq.notification_status == "sent"
+    assert enq.notification_attempts == 2
+    assert enq.last_notification_error is None
+    service.send_auto_reply.assert_not_awaited()
+    service.send_clinic_notification.assert_awaited_once_with(enq)
+    mock_db.commit.assert_awaited_once()

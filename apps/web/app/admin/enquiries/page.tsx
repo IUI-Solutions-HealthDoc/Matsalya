@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { Suspense, useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   EnquiryDetailModal,
   type EnquiryItem,
@@ -18,12 +19,18 @@ const STATUS_FILTERS = [
   { label: "Spam", value: "spam" },
 ];
 
-export default function AdminEnquiriesPage() {
+const VALID_STATUSES = new Set(STATUS_FILTERS.map((f) => f.value).filter(Boolean));
+
+function EnquiriesContent() {
+  const searchParams = useSearchParams();
+  const initialStatus = searchParams.get("status") ?? "";
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize] = useState(15);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(
+    VALID_STATUSES.has(initialStatus) ? initialStatus : ""
+  );
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryItem | null>(null);
@@ -171,5 +178,13 @@ export default function AdminEnquiriesPage() {
         onUpdated={handleUpdatedEnquiry}
       />
     </div>
+  );
+}
+
+export default function AdminEnquiriesPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading enquiries...</div>}>
+      <EnquiriesContent />
+    </Suspense>
   );
 }

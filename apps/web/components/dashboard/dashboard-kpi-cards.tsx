@@ -84,7 +84,7 @@ export function DashboardKpiCards({ kpis }: DashboardKpiCardsProps) {
       title: "Drafts & pending edits",
       value: kpis.drafts_and_pending_count,
       detail: draftsDetail,
-      sub: "Not yet live on website",
+      sub: drafts > 0 ? "Not yet live on website" : "Nothing waiting to publish",
       icon: FileEdit,
       href: draftsHref,
       badgeText: drafts > 0 ? "Pending" : "Up to date",

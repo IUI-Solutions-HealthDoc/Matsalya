@@ -10,6 +10,7 @@ import {
   EnquiryDetailModal,
   type EnquiryItem,
 } from "@/components/enquiries/enquiry-detail-modal";
+import { EnquiryStatusBadge } from "@/components/enquiries/enquiry-status-badge";
 import type { DashboardEnquiryItem } from "./types";
 
 interface EnquiriesFollowUpCardProps {
@@ -131,19 +132,14 @@ export function EnquiriesFollowUpCard({
                         </td>
 
                         <td className="py-3 px-3 text-right whitespace-nowrap">
-                          {enq.notification_status === "failed" ? (
-                            <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
-                              Email failed
-                            </span>
-                          ) : enq.status === "new" ? (
-                            <span className="inline-flex items-center rounded-full bg-rose/10 px-2 py-0.5 text-[10px] font-semibold text-rose">
-                              New
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground capitalize">
-                              {enq.status}
-                            </span>
-                          )}
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <EnquiryStatusBadge status={enq.status} />
+                            {enq.notification_status === "failed" && enq.status !== "spam" && (
+                              <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                                Email failed
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
