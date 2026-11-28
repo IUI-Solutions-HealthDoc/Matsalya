@@ -422,7 +422,10 @@ def test_update_blog_post_with_slug_change_schedules_revalidation_and_records_re
     app.dependency_overrides[get_db] = lambda: mock_db
     try:
         client = TestClient(app)
-        res = client.patch(f"/api/v1/blog/{post.id}", json={"slug": "new-art-slug"})
+        # Publishing a rename of a live post: the old address redirects to the new one
+        res = client.patch(
+            f"/api/v1/blog/{post.id}", json={"slug": "new-art-slug", "status": "published"}
+        )
         assert res.status_code == 200
         assert "blog:new-art-slug" in tags_scheduled
         assert "blog:old-art-slug" in tags_scheduled
@@ -547,6 +550,106 @@ def test_admin_list_blog_posts_includes_drafts(as_admin):
         assert json_data["data"][0]["status"] == "draft"
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+# --- Drafts of live posts and the admin preview -----------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def forget_fake_db():
+    yield
+    app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture
+def refreshed(monkeypatch):
+    """The public cache tags refreshed during the request."""
+    tags: list[str] = []
+    monkeypatch.setattr(revalidation, "schedule", lambda _bt, new: tags.extend(new))
+    return tags
+
+
+def _office(post: BlogPost | None) -> AsyncMock:
+    """A fake database holding `post`; every other article address is free."""
+
+    async def execute(stmt, *args, **kwargs):
+        res = MagicMock()
+        sql = str(stmt).lower()
+        found = post if "from blog_posts" in sql and "blog_posts.title" in sql else None
+        res.scalar_one_or_none.return_value = found
+        res.scalar_one.return_value = found
+        return res
+
+    db = AsyncMock()
+    db.add = MagicMock()
+    db.execute.side_effect = execute
+    app.dependency_overrides[get_db] = lambda: db
+    return db
+
+
+LIVE_WITH_EDITS = {"pending_changes": {"title": "New title"}, "title": "Live title"}
+
+
+@pytest.mark.parametrize("slug", ["preview", "admin"])
+def test_reserved_addresses_are_refused_for_new_posts(as_admin, slug):
+    db = _office(None)
+    res = TestClient(app).post("/api/v1/blog", json={"title": "Some article", "slug": slug})
+    assert res.status_code == 422
+    assert "reserved" in res.json()["detail"]
+    db.add.assert_not_called()
+
+
+@pytest.mark.parametrize("slug", ["preview", "admin"])
+def test_reserved_addresses_are_refused_when_renaming(as_admin, slug):
+    post = make_test_blog_post(status="draft")
+    _office(post)
+    res = TestClient(app).patch(f"/api/v1/blog/{post.id}", json={"slug": slug, "lock_version": 1})
+    assert res.status_code == 422
+    assert post.slug == "understanding-ivf-cycle"
+
+
+def test_save_draft_on_a_live_post_keeps_it_live(as_admin, refreshed):
+    post = make_test_blog_post(title="Live title")
+    _office(post)
+    res = TestClient(app).patch(
+        f"/api/v1/blog/{post.id}", json={"title": "New title", "status": "draft", "lock_version": 1}
+    )
+    assert res.status_code == 200, res.text
+    assert (post.status, post.title) == ("published", "Live title")
+    assert post.pending_changes == {"title": "New title"}
+    assert refreshed == []  # nothing changed on the public site
+    data = res.json()["data"]
+    assert (data["title"], data["has_pending_changes"]) == ("New title", True)
+
+
+def test_publish_applies_the_waiting_edits(as_admin, refreshed):
+    post = make_test_blog_post(**LIVE_WITH_EDITS)
+    _office(post)
+    res = TestClient(app).post(f"/api/v1/blog/{post.id}/publish")
+    assert res.status_code == 200, res.text
+    assert (post.title, post.pending_changes) == ("New title", None)
+    assert "blog:understanding-ivf-cycle" in refreshed
+    assert res.json()["data"]["has_pending_changes"] is False
+
+
+def test_public_page_shows_the_live_text_until_published():
+    log_in(None)
+    post = make_test_blog_post(**LIVE_WITH_EDITS)
+    _office(post)
+    data = TestClient(app).get(f"/api/v1/blog/{post.slug}").json()["data"]
+    assert data["title"] == "Live title"
+    assert "pending_changes" not in data and "has_pending_changes" not in data
+
+
+def test_admin_view_shows_the_waiting_edits(as_admin):
+    post = make_test_blog_post(**LIVE_WITH_EDITS)
+    _office(post)
+    data = TestClient(app).get(f"/api/v1/blog/admin/{post.id}").json()["data"]
+    assert (data["title"], data["status"], data["has_pending_changes"]) == (
+        "New title",
+        "published",
+        True,
+    )
 
 
 def test_admin_get_blog_post_by_id(as_admin):

@@ -68,6 +68,7 @@ export function useBlogAdmin() {
       }
       return [saved, ...prev];
     });
+    setEditingPost(saved); // the editor stays open after Save Draft, so Preview and Publish use it
     fetchPosts();
   };
 

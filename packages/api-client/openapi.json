@@ -1060,7 +1060,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DataEnvelope_BlogPostRead_"
+                  "$ref": "#/components/schemas/DataEnvelope_BlogPostAdmin_"
                 }
               }
             }
@@ -1208,7 +1208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedDataEnvelope_BlogPostRead_"
+                  "$ref": "#/components/schemas/PaginatedDataEnvelope_BlogPostAdmin_"
                 }
               }
             }
@@ -1284,7 +1284,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DataEnvelope_BlogPostRead_"
+                  "$ref": "#/components/schemas/DataEnvelope_BlogPostAdmin_"
                 }
               }
             }
@@ -1351,7 +1351,7 @@
           "Blog"
         ],
         "summary": "Update blog article (Admin)",
-        "description": "Update blog article fields with optimistic concurrency locking.",
+        "description": "Saves edits with optimistic locking. status 'published' publishes them; otherwise a live post keeps its live version and the edits wait until it is published.",
         "operationId": "update_blog_post_api_v1_blog__post_id__patch",
         "parameters": [
           {
@@ -1413,7 +1413,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DataEnvelope_BlogPostRead_"
+                  "$ref": "#/components/schemas/DataEnvelope_BlogPostAdmin_"
                 }
               }
             }
@@ -1511,7 +1511,7 @@
           "Blog"
         ],
         "summary": "Publish blog article (Admin)",
-        "description": "Transition an article from draft to published status.",
+        "description": "Publishes a draft, or a live article's waiting edits.",
         "operationId": "publish_blog_post_api_v1_blog__post_id__publish_post",
         "parameters": [
           {
@@ -1563,7 +1563,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DataEnvelope_BlogPostRead_"
+                  "$ref": "#/components/schemas/DataEnvelope_BlogPostAdmin_"
                 }
               }
             }
@@ -5872,6 +5872,159 @@
         "title": "AuthMessage",
         "description": "Generic status response message."
       },
+      "BlogPostAdmin": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "cover_media_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Media Id"
+          },
+          "cover_media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "author_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "meta_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Title"
+          },
+          "meta_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta Description"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "lock_version": {
+            "type": "integer",
+            "title": "Lock Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "has_pending_changes": {
+            "type": "boolean",
+            "title": "Has Pending Changes",
+            "default": false
+          },
+          "display_author": {
+            "type": "string",
+            "title": "Display Author",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "category",
+          "status",
+          "lock_version",
+          "created_at",
+          "updated_at",
+          "display_author"
+        ],
+        "title": "BlogPostAdmin",
+        "description": "A post as the admin edits it: live values with any waiting edits applied."
+      },
       "BlogPostCreate": {
         "properties": {
           "title": {
@@ -6094,18 +6247,6 @@
             ],
             "title": "Published At"
           },
-          "pending_changes": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pending Changes"
-          },
           "lock_version": {
             "type": "integer",
             "title": "Lock Version"
@@ -6138,7 +6279,8 @@
           "updated_at",
           "display_author"
         ],
-        "title": "BlogPostRead"
+        "title": "BlogPostRead",
+        "description": "A post as the public site shows it. Never includes waiting edits."
       },
       "BlogPostUpdate": {
         "properties": {
@@ -6260,30 +6402,6 @@
               }
             ],
             "title": "Status"
-          },
-          "published_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published At"
-          },
-          "pending_changes": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pending Changes"
           },
           "lock_version": {
             "anyOf": [
@@ -6693,6 +6811,18 @@
           "data"
         ],
         "title": "DataEnvelope[AuthMessage]"
+      },
+      "DataEnvelope_BlogPostAdmin_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BlogPostAdmin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "DataEnvelope[BlogPostAdmin]"
       },
       "DataEnvelope_BlogPostRead_": {
         "properties": {
@@ -8703,6 +8833,26 @@
         ],
         "title": "PageUpdate",
         "description": "Only the fields sent are changed. lock_version must match, or the save is refused.\n\nThe slug can't change: each page's address is a route in the website's code."
+      },
+      "PaginatedDataEnvelope_BlogPostAdmin_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BlogPostAdmin"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "PaginatedDataEnvelope[BlogPostAdmin]"
       },
       "PaginatedDataEnvelope_BlogPostRead_": {
         "properties": {

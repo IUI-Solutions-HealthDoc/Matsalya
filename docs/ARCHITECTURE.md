@@ -533,6 +533,7 @@ Matsalya adopts a **hybrid media architecture** balancing centralized asset gove
 - It renders the same components as the public page (`TreatmentArticle`) under a "Preview" banner, so the preview always matches the real page. It shows the saved version; unsaved edits must be saved first.
 - `dynamic = "force-dynamic"` (never cached) and `robots: noindex, nofollow`. Public pages and their cache never see drafts.
 - The address `preview` (and `admin`) is reserved, so no treatment can take it.
+- Stories, pages and blog posts work the same way (`/success-stories/preview/[id]`, `/pages/preview/[id]`, `/blog/preview/[id]`). A live blog post keeps its live version on Save Draft; the edits wait in `pending_changes` until Publish, and the public blog API never returns them.
 
 ### 9.5 Consent withdrawal (stories)
 - The patient calls the hospital. The admin deletes the story; its URL redirects to `/success-stories` (HTTP 307). No withdrawal record is kept in the website.

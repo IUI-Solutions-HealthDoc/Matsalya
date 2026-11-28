@@ -3,6 +3,7 @@
 import React from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { NewTabLink } from "@/components/ui/new-tab-link";
 import { MediaField } from "@/components/media/media-field";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { BLOG_CATEGORIES, type BlogPostItem } from "./types";
@@ -23,6 +24,7 @@ export function BlogEditorModal({
 }: BlogEditorModalProps) {
   const {
     isEditing,
+    publishHint,
     title,
     slug,
     setSlug,
@@ -49,16 +51,28 @@ export function BlogEditorModal({
       description="Write evidence-based fertility knowledge, clinical insights, and patient guides."
       size="xl"
       footer={
-        <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={saving}>
-            Save Draft
-          </Button>
-          <Button type="button" variant="primary" size="sm" onClick={() => handleSave("published")} disabled={saving}>
-            {saving ? "Publishing..." : "Publish Article"}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full">
+          <div className="min-w-0 text-xs text-muted-foreground">
+            {post && <NewTabLink href={`/blog/preview/${post.id}`}>Preview</NewTabLink>}
+            {post?.status === "published" && (
+              <p>
+                {post.has_pending_changes ? "Saved changes are waiting to be published. " : ""}
+                Save Draft keeps the live article as it is until you publish.
+              </p>
+            )}
+            {publishHint && <p>{publishHint}</p>}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => handleSave("draft")} disabled={saving}>
+              Save Draft
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => handleSave("published")} disabled={saving || publishHint !== null}>
+              {saving ? "Publishing..." : "Publish Article"}
+            </Button>
+          </div>
         </div>
       }
     >

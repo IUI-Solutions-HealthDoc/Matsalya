@@ -108,6 +108,9 @@ export function BlogTable({
               {/* Status */}
               <td className="py-3 px-4 whitespace-nowrap">
                 <BlogStatusBadge status={post.status} />
+                {post.has_pending_changes && (
+                  <p className="mt-1 text-[11px] text-amber-700">Unpublished changes</p>
+                )}
               </td>
 
               {/* Date */}

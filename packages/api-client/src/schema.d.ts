@@ -313,7 +313,7 @@ export interface paths {
         head?: never;
         /**
          * Update blog article (Admin)
-         * @description Update blog article fields with optimistic concurrency locking.
+         * @description Saves edits with optimistic locking. status 'published' publishes them; otherwise a live post keeps its live version and the edits wait until it is published.
          */
         patch: operations["update_blog_post_api_v1_blog__post_id__patch"];
         trace?: never;
@@ -329,7 +329,7 @@ export interface paths {
         put?: never;
         /**
          * Publish blog article (Admin)
-         * @description Transition an article from draft to published status.
+         * @description Publishes a draft, or a live article's waiting edits.
          */
         post: operations["publish_blog_post_api_v1_blog__post_id__publish_post"];
         delete?: never;
@@ -1272,6 +1272,61 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * BlogPostAdmin
+         * @description A post as the admin edits it: live values with any waiting edits applied.
+         */
+        BlogPostAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Cover Media Id */
+            cover_media_id?: string | null;
+            cover_media?: components["schemas"]["MediaRead"] | null;
+            /** Category */
+            category: string;
+            /** Author Name */
+            author_name?: string | null;
+            /** Meta Title */
+            meta_title?: string | null;
+            /** Meta Description */
+            meta_description?: string | null;
+            /** Status */
+            status: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Lock Version */
+            lock_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Has Pending Changes
+             * @default false
+             */
+            has_pending_changes: boolean;
+            /** Display Author */
+            readonly display_author: string;
+        };
         /** BlogPostCreate */
         BlogPostCreate: {
             /** Title */
@@ -1303,7 +1358,10 @@ export interface components {
              */
             status: string;
         };
-        /** BlogPostRead */
+        /**
+         * BlogPostRead
+         * @description A post as the public site shows it. Never includes waiting edits.
+         */
         BlogPostRead: {
             /**
              * Id
@@ -1335,10 +1393,6 @@ export interface components {
             status: string;
             /** Published At */
             published_at?: string | null;
-            /** Pending Changes */
-            pending_changes?: {
-                [key: string]: unknown;
-            } | null;
             /** Lock Version */
             lock_version: number;
             /**
@@ -1378,12 +1432,6 @@ export interface components {
             meta_description?: string | null;
             /** Status */
             status?: string | null;
-            /** Published At */
-            published_at?: string | null;
-            /** Pending Changes */
-            pending_changes?: {
-                [key: string]: unknown;
-            } | null;
             /** Lock Version */
             lock_version?: number | null;
         };
@@ -1520,6 +1568,10 @@ export interface components {
         /** DataEnvelope[AuthMessage] */
         DataEnvelope_AuthMessage_: {
             data: components["schemas"]["AuthMessage"];
+        };
+        /** DataEnvelope[BlogPostAdmin] */
+        DataEnvelope_BlogPostAdmin_: {
+            data: components["schemas"]["BlogPostAdmin"];
         };
         /** DataEnvelope[BlogPostRead] */
         DataEnvelope_BlogPostRead_: {
@@ -2275,6 +2327,12 @@ export interface components {
             legal_reviewed_at?: string | null;
             /** Gallery */
             gallery?: components["schemas"]["GalleryEntry"][] | null;
+        };
+        /** PaginatedDataEnvelope[BlogPostAdmin] */
+        PaginatedDataEnvelope_BlogPostAdmin_: {
+            /** Data */
+            data: components["schemas"]["BlogPostAdmin"][];
+            meta: components["schemas"]["PaginationMeta"];
         };
         /** PaginatedDataEnvelope[BlogPostRead] */
         PaginatedDataEnvelope_BlogPostRead_: {
@@ -3742,7 +3800,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostAdmin_"];
                 };
             };
             /** @description Validation Error */
@@ -3786,7 +3844,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedDataEnvelope_BlogPostRead_"];
+                    "application/json": components["schemas"]["PaginatedDataEnvelope_BlogPostAdmin_"];
                 };
             };
             /** @description Validation Error */
@@ -3821,7 +3879,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostAdmin_"];
                 };
             };
             /** @description Validation Error */
@@ -3926,7 +3984,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostAdmin_"];
                 };
             };
             /** @description Validation Error */
@@ -3961,7 +4019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataEnvelope_BlogPostRead_"];
+                    "application/json": components["schemas"]["DataEnvelope_BlogPostAdmin_"];
                 };
             };
             /** @description Validation Error */
