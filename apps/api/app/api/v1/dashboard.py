@@ -1,6 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, time, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -100,21 +100,27 @@ async def get_dashboard_summary(
     sees_content = permissions.CONTENT in can
     sees_media = permissions.MEDIA in can
 
-    now = utc_now()
-    fourteen_days_ago = now - timedelta(
-        days=13, hours=now.hour, minutes=now.minute, seconds=now.second
-    )
+    ist = timezone(timedelta(hours=5, minutes=30), "IST")
+    now_ist = utc_now().astimezone(ist)
+    start_date_ist = (now_ist - timedelta(days=13)).date()
+    fourteen_days_ago = datetime.combine(start_date_ist, time.min, tzinfo=ist).astimezone(UTC)
 
     # 1. KPIs (None = this viewer can't see that area)
     new_enquiries_count = unnotified_enquiries_count = call_clicks_14d_count = None
     if sees_enquiries:
         new_enquiries_count = await _count(
-            db, select(func.count(Enquiry.id)).where(Enquiry.status == "new")
+            db,
+            select(func.count(Enquiry.id)).where(
+                Enquiry.status == "new",
+                Enquiry.anonymized_at.is_(None),
+            ),
         )
         unnotified_enquiries_count = await _count(
             db,
             select(func.count(Enquiry.id)).where(
-                Enquiry.notification_status.in_(["failed", "pending"])
+                Enquiry.notification_status.in_(["failed", "pending"]),
+                Enquiry.status != "spam",
+                Enquiry.anonymized_at.is_(None),
             ),
         )
         call_clicks_14d_count = await _count(
@@ -191,6 +197,10 @@ async def get_dashboard_summary(
     if sees_enquiries:
         recent_enquiries_stmt = (
             select(Enquiry)
+            .where(
+                Enquiry.status.in_(["new", "contacted"]),
+                Enquiry.anonymized_at.is_(None),
+            )
             .order_by(
                 case((Enquiry.status == "new", 0), else_=1),
                 desc(Enquiry.created_at),
@@ -209,12 +219,14 @@ async def get_dashboard_summary(
         events_res = await db.execute(events_stmt)
         clicks_by_date: dict[str, int] = defaultdict(int)
         for created_at in events_res.scalars().all():
-            clicks_by_date[created_at.strftime("%Y-%m-%d")] += 1
+            created_utc = (
+                created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
+            )
+            clicks_by_date[created_utc.astimezone(ist).strftime("%Y-%m-%d")] += 1
 
         call_clicks_chart = []
-        start_date = (now - timedelta(days=13)).date()
         for i in range(14):
-            cur_date = start_date + timedelta(days=i)
+            cur_date = start_date_ist + timedelta(days=i)
             date_str = cur_date.strftime("%Y-%m-%d")
             call_clicks_chart.append(
                 CallClickDay(
@@ -230,14 +242,18 @@ async def get_dashboard_summary(
     if sees_enquiries:
         failed_emails = await _count(
             db,
-            select(func.count(Enquiry.id)).where(Enquiry.notification_status == "failed"),
+            select(func.count(Enquiry.id)).where(
+                Enquiry.notification_status == "failed",
+                Enquiry.status != "spam",
+                Enquiry.anonymized_at.is_(None),
+            ),
         )
         if failed_emails > 0:
             needs_attention.append(
                 NeedsAttentionItem(
                     category="email_failed",
                     title=f"{failed_emails} clinic notification{'s' if failed_emails > 1 else ''} not sent",
-                    description="Clinic alert emails failed to send. Automated retries run every 5 minutes.",
+                    description="Clinic alert emails failed to send. Automated retries run every 5 minutes (up to 5 attempts).",
                     action_label="Open Enquiries",
                     action_url="/admin/enquiries",
                     severity="critical",

@@ -1,3 +1,4 @@
+import ipaddress
 from datetime import timedelta
 
 from fastapi import HTTPException, Request, status
@@ -46,24 +47,44 @@ async def enforce_rate_limit(
     await db.commit()
 
 
+def _is_trusted_proxy(ip_str: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip_str.strip())
+    except ValueError:
+        return False
+    cidrs = settings.TRUSTED_PROXY_CIDRS
+    if isinstance(cidrs, str):
+        cidrs = [c.strip() for c in cidrs.split(",") if c.strip()]
+    for cidr in cidrs:
+        try:
+            if addr in ipaddress.ip_network(cidr, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def get_client_ip(request: Request) -> str:
     """
     Extracts the client IP address.
-    When TRUST_PROXY_HEADERS is enabled, reads CF-Connecting-IP or X-Forwarded-For;
+    When TRUST_PROXY_HEADERS is enabled and the direct TCP peer is a trusted proxy,
+    reads CF-Connecting-IP or the rightmost untrusted hop in X-Forwarded-For;
     otherwise relies exclusively on the direct connection socket.
     """
-    if settings.TRUST_PROXY_HEADERS:
+    peer_ip = request.client.host if request.client and request.client.host else None
+
+    if settings.TRUST_PROXY_HEADERS and peer_ip and _is_trusted_proxy(peer_ip):
         cf_ip = request.headers.get("CF-Connecting-IP")
         if cf_ip and cf_ip.strip():
             return cf_ip.strip()
 
         x_forwarded = request.headers.get("X-Forwarded-For")
         if x_forwarded and x_forwarded.strip():
-            client_ip = x_forwarded.split(",")[0].strip()
-            if client_ip:
-                return client_ip
+            hops = [h.strip() for h in x_forwarded.split(",") if h.strip()]
+            for hop in reversed(hops):
+                if not _is_trusted_proxy(hop):
+                    return hop
+            if hops:
+                return hops[0]
 
-    if request.client and request.client.host:
-        return request.client.host
-
-    return "127.0.0.1"
+    return peer_ip or "127.0.0.1"

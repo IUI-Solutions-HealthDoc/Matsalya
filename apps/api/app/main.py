@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,15 +10,39 @@ from starlette.responses import Response
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
+from app.core.database import AsyncSessionLocal
 from app.services.media import media_service
+from app.services.notifications import notification_service
+
+logger = logging.getLogger(__name__)
+RETRY_INTERVAL_SECONDS = 300  # 5 minutes
+
+
+async def _notification_retry_loop() -> None:
+    """Periodically retries failed/pending clinic enquiry notifications."""
+    while True:
+        await asyncio.sleep(RETRY_INTERVAL_SECONDS)
+        try:
+            async with AsyncSessionLocal() as db:
+                await notification_service.retry_pending_notifications(db)
+        except Exception:
+            logger.exception("Notification retry background loop error")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup tasks: ensure storage bucket exists in development
     await media_service.ensure_bucket_exists()
-    yield
-    # Shutdown tasks (e.g. close connection pools)
+    retry_task = (
+        asyncio.create_task(_notification_retry_loop()) if settings.ENVIRONMENT != "test" else None
+    )
+    try:
+        yield
+    finally:
+        if retry_task is not None:
+            retry_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await retry_task
 
 
 # Gate interactive API documentation in production environments

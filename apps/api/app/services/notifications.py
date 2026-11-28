@@ -2,6 +2,8 @@ import logging
 from datetime import datetime
 
 import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.base import utc_now
@@ -79,16 +81,18 @@ class NotificationService:
         now = utc_now()
 
         try:
-            # 1. Send auto reply to visitor
-            auto_reply_ok = await self.send_auto_reply(enquiry)
-            if auto_reply_ok:
-                enquiry.auto_reply_sent_at = now
+            # 1. Send auto reply to visitor (only if not already sent)
+            if enquiry.auto_reply_sent_at is None:
+                auto_reply_ok = await self.send_auto_reply(enquiry)
+                if auto_reply_ok:
+                    enquiry.auto_reply_sent_at = now
 
             # 2. Send clinic team notification
             clinic_ok = await self.send_clinic_notification(enquiry)
             if clinic_ok:
                 enquiry.notified_at = now
                 enquiry.notification_status = "sent"
+                enquiry.last_notification_error = None
             else:
                 enquiry.notification_status = "failed"
                 enquiry.last_notification_error = "Clinic notification dispatch failed"
@@ -100,6 +104,37 @@ class NotificationService:
             )
             enquiry.notification_status = "failed"
             enquiry.last_notification_error = str(exc)[:500]
+
+    async def retry_pending_notifications(
+        self, db: AsyncSession, max_attempts: int = 5
+    ) -> dict[str, int]:
+        """
+        Retries failed or pending clinic notifications for non-spam, non-anonymized enquiries
+        under the max_attempts threshold.
+        """
+        stmt = (
+            select(Enquiry)
+            .where(
+                Enquiry.notification_status.in_(["failed", "pending"]),
+                Enquiry.status != "spam",
+                Enquiry.anonymized_at.is_(None),
+                Enquiry.notification_attempts < max_attempts,
+            )
+            .order_by(Enquiry.created_at.asc())
+            .with_for_update(skip_locked=True)
+        )
+        enquiries = (await db.execute(stmt)).scalars().all()
+        sent = 0
+        failed = 0
+        for enquiry in enquiries:
+            await self.process_enquiry_notifications(enquiry)
+            if enquiry.notification_status == "sent":
+                sent += 1
+            else:
+                failed += 1
+        if enquiries:
+            await db.commit()
+        return {"retried": len(enquiries), "sent": sent, "failed": failed}
 
     async def _dispatch_email(self, from_addr: str, to_addr: str, subject: str, body: str) -> bool:
         """

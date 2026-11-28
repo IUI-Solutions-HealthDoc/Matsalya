@@ -20,7 +20,11 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const redirectUrl = searchParams.get("redirect") || "/admin";
+  const rawRedirect = searchParams.get("redirect") || "";
+  const redirectUrl =
+    rawRedirect.startsWith("/admin") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/admin";
 
   useEffect(() => {
     if (user) {

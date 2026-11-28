@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,7 +36,10 @@ class Settings(BaseSettings):
     TURNSTILE_ENABLED: bool = True
 
     # Reverse proxy / Rate limiting
-    TRUST_PROXY_HEADERS: bool = True
+    TRUST_PROXY_HEADERS: bool = False
+    TRUSTED_PROXY_CIDRS: list[str] | str = (
+        "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    )
 
     # Email notifications
     EMAIL_PROVIDER_KEY: str = "mock-email-key"
@@ -86,14 +89,30 @@ class Settings(BaseSettings):
     SENTRY_DSN: str = ""
     LOG_LEVEL: str = "INFO"
 
-    @field_validator("ALLOWED_ORIGINS", mode="before")
+    @field_validator("ALLOWED_ORIGINS", "TRUSTED_PROXY_CIDRS", mode="before")
     @classmethod
-    def assemble_cors_origins(cls, v: str | list[str]) -> list[str]:
+    def assemble_csv_list(cls, v: str | list[str]) -> list[str]:
         if isinstance(v, str) and not v.startswith("["):
             return [i.strip() for i in v.split(",") if i.strip()]
         elif isinstance(v, list):
             return v
         return []
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        """Refuse to boot in production with known placeholder secrets."""
+        if self.ENVIRONMENT != "production":
+            return self
+        if (
+            self.JWT_SECRET == "change-this-secret-in-production-min-32-chars-long"
+            or len(self.JWT_SECRET) < 32
+        ):
+            raise ValueError("JWT_SECRET must be set to a secure >=32-char value in production")
+        if self.REVALIDATE_SECRET == "local-revalidate-secret":
+            raise ValueError("REVALIDATE_SECRET must be overridden in production")
+        if self.PREVIEW_SECRET == "local-preview-secret":
+            raise ValueError("PREVIEW_SECRET must be overridden in production")
+        return self
 
 
 settings = Settings()

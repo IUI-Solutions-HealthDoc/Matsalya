@@ -102,8 +102,16 @@ async def reset_password(email: str | None = None, new_password: str | None = No
 
 
 async def retry_notifications():
+    """Retry failed or pending clinic enquiry notifications."""
+    from app.services.notifications import notification_service
+
     print("Executing: retry-notifications...")
-    print("Notification retry job ready for implementation.")
+    async with AsyncSessionLocal() as db:
+        stats = await notification_service.retry_pending_notifications(db)
+    print(
+        f"Notification retry complete: {stats['retried']} retried, "
+        f"{stats['sent']} sent, {stats['failed']} failed."
+    )
 
 
 async def purge_expired_enquiries():

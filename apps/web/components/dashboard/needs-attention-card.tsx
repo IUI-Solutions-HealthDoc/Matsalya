@@ -19,6 +19,7 @@ interface NeedsAttentionCardProps {
 }
 
 export function NeedsAttentionCard({ items }: NeedsAttentionCardProps) {
+  const totalCount = items.reduce((sum, item) => sum + (item.count ?? 1), 0);
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case "email_failed":
@@ -41,9 +42,9 @@ export function NeedsAttentionCard({ items }: NeedsAttentionCardProps) {
             Operational alerts and pending compliance tasks
           </p>
         </div>
-        {items.length > 0 ? (
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rose/10 text-xs font-bold text-rose">
-            {items.length}
+        {totalCount > 0 ? (
+          <span className="flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-rose/10 text-xs font-bold text-rose">
+            {totalCount}
           </span>
         ) : (
           <span className="flex items-center gap-1 text-xs text-emerald-600 font-semibold">
