@@ -15,7 +15,7 @@ export interface BlogPostItem {
   meta_description?: string | null;
   status: string; // 'draft' | 'published'
   published_at?: string | null;
-  pending_changes?: any;
+  has_pending_changes?: boolean; // admin only: a live post with saved edits not yet published
   lock_version: number;
   created_at: string;
   updated_at: string;

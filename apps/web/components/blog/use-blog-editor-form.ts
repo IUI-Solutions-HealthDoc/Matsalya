@@ -21,7 +21,13 @@ export function useBlogEditorForm({
   const isEditing = Boolean(post);
 
   const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
+  const [slug, setSlugValue] = useState("");
+  // A new post's address follows its whole title until someone types their own
+  const [slugEdited, setSlugEdited] = useState(false);
+  const setSlug = (val: string) => {
+    setSlugValue(val);
+    setSlugEdited(true);
+  };
   const [category, setCategory] = useState("ivf_basics");
   const [authorName, setAuthorName] = useState("");
   const [excerpt, setExcerpt] = useState("");
@@ -30,9 +36,10 @@ export function useBlogEditorForm({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setSlugEdited(false);
     if (post) {
       setTitle(post.title);
-      setSlug(post.slug);
+      setSlugValue(post.slug);
       setCategory(post.category);
       setAuthorName(post.author_name || "");
       setExcerpt(post.excerpt || "");
@@ -40,7 +47,7 @@ export function useBlogEditorForm({
       setCoverMedia(post.cover_media || null);
     } else {
       setTitle("");
-      setSlug("");
+      setSlugValue("");
       setCategory("ivf_basics");
       setAuthorName("");
       setExcerpt("");
@@ -51,8 +58,8 @@ export function useBlogEditorForm({
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
-    if (!isEditing && !slug) {
-      setSlug(
+    if (!isEditing && !slugEdited) {
+      setSlugValue(
         val
           .toLowerCase()
           .replace(/[^\w\s-]/g, "")
@@ -97,12 +104,16 @@ export function useBlogEditorForm({
 
       const json = await res.json();
       onSaved(json.data);
+      const keptLive = targetStatus === "draft" && post?.status === "published";
       toast({
         title: targetStatus === "published" ? "Article Published" : "Draft Saved",
-        description: `"${title}" saved successfully.`,
+        description: keptLive
+          ? "The live article stays as it is until you publish."
+          : `"${title}" saved successfully.`,
         variant: "success",
       });
-      onClose();
+      // After Save Draft the editor stays open, so the post can be published straight away
+      if (targetStatus === "published") onClose();
     } catch (err: any) {
       toast({ title: "Save Failed", description: err.message || "An error occurred.", variant: "destructive" });
     } finally {
@@ -110,8 +121,22 @@ export function useBlogEditorForm({
     }
   };
 
+  // Publish only what was saved as a draft: never a new post or unsaved edits
+  const current = [title.trim(), slug.trim(), category, authorName.trim(), excerpt.trim(), content ?? null, coverMedia?.id ?? null];
+  const saved = post && [post.title, post.slug, post.category, post.author_name ?? "", post.excerpt ?? "", post.content ?? null, post.cover_media?.id ?? null];
+  const dirty = !saved || JSON.stringify(current) !== JSON.stringify(saved);
+  const nothingNew = post?.status === "published" && !post.has_pending_changes;
+  const publishHint = !post
+    ? "Save Draft first, then Publish."
+    : dirty
+      ? "Save your changes first, then Publish."
+      : nothingNew
+        ? "Everything saved is already live."
+        : null;
+
   return {
     isEditing,
+    publishHint,
     title,
     setTitle,
     slug,
