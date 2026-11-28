@@ -5,7 +5,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, get_ready_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
@@ -23,6 +23,7 @@ from app.schemas.auth import (
     AuthMessage,
     ChangePasswordRequest,
     LoginRequest,
+    OwnProfileUpdate,
     RefreshTokenRequest,
     TokenResponse,
     UserRead,
@@ -389,6 +390,40 @@ async def get_me(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> DataEnvelope[UserRead]:
     return DataEnvelope(data=UserRead.model_validate(current_user))
+
+
+@router.patch(
+    "/me",
+    response_model=DataEnvelope[UserRead],
+    summary="Update your own name",
+    description="Staff change their own name on My account. Email and role are changed by an Admin.",
+)
+async def update_me(
+    payload: OwnProfileUpdate,
+    current_user: Annotated[User, Depends(get_ready_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DataEnvelope[UserRead]:
+    current_user.full_name = payload.full_name
+    await db.commit()
+    await db.refresh(current_user)
+    return DataEnvelope(data=UserRead.model_validate(current_user))
+
+
+@router.post(
+    "/logout-everywhere",
+    response_model=DataEnvelope[AuthMessage],
+    summary="Log yourself out everywhere",
+    description="Ends all your logins on every device, including this one.",
+)
+async def logout_everywhere(
+    response: Response,
+    current_user: Annotated[User, Depends(get_ready_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DataEnvelope[AuthMessage]:
+    await end_all_sessions(db, current_user)
+    await db.commit()
+    _clear_auth_cookies(response)
+    return DataEnvelope(data=AuthMessage(message="Logged out on every device"))
 
 
 @router.post(

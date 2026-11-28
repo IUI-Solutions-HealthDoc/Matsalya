@@ -56,6 +56,14 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class OwnProfileUpdate(BaseModel):
+    """What staff may change about themselves on My account; email and role are the Admin's."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    full_name: str = Field(min_length=1, max_length=255)
+
+
 class AuthMessage(BaseModel):
     """Generic status response message."""
 
