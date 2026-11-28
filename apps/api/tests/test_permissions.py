@@ -33,6 +33,8 @@ OPEN_ROUTES = {
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
     ("GET", "/api/v1/auth/me"),  # your own details
+    ("PATCH", "/api/v1/auth/me"),  # your own name
+    ("POST", "/api/v1/auth/logout-everywhere"),  # your own logins
     ("POST", "/api/v1/auth/change-password"),  # your own password
     ("GET", "/api/v1/dashboard/summary"),  # all staff; each part is filtered by role
     ("POST", "/api/v1/enquiries"),

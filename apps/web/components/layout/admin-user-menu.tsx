@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { KeyRound, LogOut, MoreVertical, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, LogOut, MoreVertical, ShieldCheck, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { User } from "@/lib/use-auth";
 import { roleLabel } from "@/lib/permissions";
@@ -54,6 +55,16 @@ export function AdminUserMenu({
             <p className="text-xs font-semibold text-foreground truncate">{displayName}</p>
             <p className="text-[10px] text-muted-foreground truncate">{user?.email || "admin@matsalya.com"}</p>
           </div>
+
+          <Link
+            href="/admin/account"
+            role="menuitem"
+            onClick={() => setIsOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+          >
+            <UserRound className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span>My account</span>
+          </Link>
 
           <button
             type="button"
