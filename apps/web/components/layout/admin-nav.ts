@@ -44,6 +44,13 @@ export function isUnder(item: AdminNavItem, pathname: string): boolean {
   return pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
+/** A short name for the browser tab: the menu item a page belongs to, or a few fixed pages. */
+export function adminPageName(pathname: string): string {
+  if (pathname === "/admin/login") return "Log in";
+  if (pathname === "/admin/account") return "My account";
+  return ADMIN_NAV.find((item) => isUnder(item, pathname))?.name ?? "Admin";
+}
+
 /** The key a page needs, from the menu item it belongs to. */
 export function permissionFor(pathname: string): Permission | undefined {
   return ADMIN_NAV.find((item) => isUnder(item, pathname))?.permission;

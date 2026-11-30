@@ -14,12 +14,13 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   try {
     const post = await serverFetch<BlogPostItem>(`/blog/${slug}`, [`blog:${slug}`], 3600);
     return {
-      title: post.meta_title || `${post.title} | Matsalya IVF Hospital`,
+      // A meta title is complete; a post title gets the layout's " | Matsalya IVF Hospital"
+      title: post.meta_title ? { absolute: post.meta_title } : post.title,
       description: post.meta_description || post.excerpt || "Fertility guide from Matsalya IVF Hospital.",
     };
   } catch {
     return {
-      title: "Article Not Found | Matsalya IVF Hospital",
+      title: "Article Not Found",
     };
   }
 }

@@ -10,10 +10,10 @@ interface StoryPageProps {
 export async function generateMetadata({ params }: StoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   const found = await getStory(slug).catch(() => null);
-  if (!found || !("story" in found)) return { title: "Story Not Found | Matsalya IVF Hospital" };
+  if (!found || !("story" in found)) return { title: "Story Not Found" };
   const { story } = found;
   return {
-    title: `${story.title} | Matsalya IVF Hospital`,
+    title: story.title, // the layout adds " | Matsalya IVF Hospital"
     description: `${story.patient_names || "A family"} share their journey to parenthood.`,
   };
 }

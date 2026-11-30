@@ -4,7 +4,7 @@ import { MapPin, Clock, Phone, Mail, Compass } from "lucide-react";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
 
 export const metadata = {
-  title: "Book Your Consultation & Contact | Matsalya IVF Hospital",
+  title: "Book Your Consultation & Contact",
   description:
     "Request an in-person or virtual fertility consultation with our clinical coordination team at Matsalya IVF Hospital in Noida.",
 };

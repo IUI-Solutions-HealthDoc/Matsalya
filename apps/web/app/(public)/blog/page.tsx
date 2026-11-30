@@ -4,7 +4,7 @@ import { serverFetch } from "@/lib/api";
 import type { BlogPostItem } from "@/components/blog/types";
 
 export const metadata = {
-  title: "Fertility Knowledge & IVF Guides | Matsalya IVF Hospital",
+  title: "Fertility Knowledge & IVF Guides",
   description:
     "Evidence-based fertility knowledge, IVF science, preparation guides, and clinical insights from Matsalya IVF Hospital in Noida.",
 };

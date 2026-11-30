@@ -10,11 +10,14 @@ import { DottedWave } from "@/components/common/dotted-wave";
 import { StatsGrid } from "@/components/common/stats-grid";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
+import { JsonLd } from "@/components/common/json-ld";
+import { medicalOrganization } from "@/lib/json-ld";
 import { getReviews } from "@/lib/reviews";
 import { getStats } from "@/lib/stats";
 
 export const metadata = {
-  title: "Matsalya IVF Hospital | World-Class Fertility Care in Noida",
+  // A complete title already, so skip the " | Matsalya IVF Hospital" ending the layout adds
+  title: { absolute: "Matsalya IVF Hospital | World-Class Fertility Care in Noida" },
   description:
     "Accessible and world-class fertility care. Advanced embryology cleanroom laboratories, ethical care, and transparent clinical guidance.",
 };
@@ -31,6 +34,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col">
+      <JsonLd graph={[medicalOrganization(settings)]} />
       {/* --------------------------------------------------------------------- */}
       {/* 1. HERO SECTION                                                       */}
       {/* --------------------------------------------------------------------- */}
