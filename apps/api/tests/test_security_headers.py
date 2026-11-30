@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings, settings
 from app.main import SecurityHeadersMiddleware, app
+from tests.test_production_settings import SAFE_PRODUCTION
 
 
 def test_security_headers_present():
@@ -19,9 +20,9 @@ def test_security_headers_present():
     assert "geolocation=()" in headers["Permissions-Policy"]
 
 
-def test_hsts_header_in_production(monkeypatch):
-    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-
+def _headers_when(monkeypatch, **overrides):
+    for name, value in overrides.items():
+        monkeypatch.setattr(settings, name, value)
     test_app = FastAPI()
     test_app.add_middleware(SecurityHeadersMiddleware)
 
@@ -29,16 +30,22 @@ def test_hsts_header_in_production(monkeypatch):
     def sample():
         return {"status": "ok"}
 
-    client = TestClient(test_app)
-    response = client.get("/test")
-    assert response.status_code == 200
-    assert "Strict-Transport-Security" in response.headers
-    assert "max-age=31536000" in response.headers["Strict-Transport-Security"]
+    return TestClient(test_app).get("/test").headers
+
+
+def test_hsts_in_production_is_one_week_for_this_host_only(monkeypatch):
+    hsts = _headers_when(monkeypatch, ENVIRONMENT="production")["Strict-Transport-Security"]
+    assert hsts == "max-age=604800"  # no includeSubDomains or preload for now
+
+
+def test_no_hsts_outside_production(monkeypatch):
+    headers = _headers_when(monkeypatch, ENVIRONMENT="development", COOKIE_SECURE=True)
+    assert "Strict-Transport-Security" not in headers
 
 
 def test_docs_gating_logic():
     # Production environment disables interactive docs
-    prod_settings = Settings(ENVIRONMENT="production", ENABLE_DOCS=True)
+    prod_settings = Settings(_env_file=None, **SAFE_PRODUCTION, ENABLE_DOCS=True)
     assert not (prod_settings.ENABLE_DOCS and prod_settings.ENVIRONMENT != "production")
 
     # Explicit disable disables interactive docs

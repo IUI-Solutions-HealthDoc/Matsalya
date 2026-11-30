@@ -67,8 +67,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        if settings.COOKIE_SECURE or settings.ENVIRONMENT == "production":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if settings.ENVIRONMENT == "production":
+            # One week, this host only: easy to lengthen once HTTPS is settled everywhere
+            response.headers["Strict-Transport-Security"] = "max-age=604800"
         return response
 
 

@@ -84,6 +84,27 @@ def test_process_image_strips_exif():
         assert height == 100
 
 
+@pytest.mark.parametrize(
+    ("fmt", "mime"), [("JPEG", "image/jpeg"), ("PNG", "image/png"), ("WEBP", "image/webp")]
+)
+def test_gps_and_camera_details_are_removed_in_every_format(fmt, mime):
+    """A phone photo's location and camera details are gone after upload, in each format we save, and its orientation tag has been applied to the pixels (spec: EXIF stripping)."""
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation: rotate 90°, so a 120×80 photo becomes 80×120
+    exif[0x010F] = "PhoneMaker"  # camera make
+    exif[0x8825] = {1: "N", 2: (28.0, 35.0, 0.0), 3: "E", 4: (77.0, 19.0, 0.0)}  # GPS: Noida
+    original = io.BytesIO()
+    Image.new("RGB", (120, 80), "red").save(original, format=fmt, exif=exif)
+
+    clean_bytes, width, height = media_service.process_image(original.getvalue(), mime)
+
+    assert (width, height) == (80, 120)
+    with Image.open(io.BytesIO(clean_bytes)) as clean:
+        assert clean.format == fmt
+        assert not clean.getexif()
+        assert "exif" not in clean.info
+
+
 def test_process_image_caps_large_dimensions():
     """Verify that images larger than MAX_IMAGE_DIMENSION are proportionally downscaled."""
     large_image = create_test_image(width=3000, height=1500)
