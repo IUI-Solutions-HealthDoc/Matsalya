@@ -2,6 +2,7 @@ import React from "react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { MobileActionBar } from "@/components/layout/mobile-action-bar";
+import { CallClickTracker } from "@/components/common/call-click-tracker";
 import { getSiteSettings } from "@/lib/site";
 
 export default async function PublicLayout({
@@ -18,6 +19,7 @@ export default async function PublicLayout({
       <main className="flex-1 pb-16 md:pb-0">{children}</main>
       <Footer settings={settings} />
       <MobileActionBar settings={settings} />
+      <CallClickTracker />
     </div>
   );
 }
