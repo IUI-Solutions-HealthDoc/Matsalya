@@ -13,6 +13,7 @@ import { ADMIN_NAV, adminPageName, isUnder } from "@/components/layout/admin-nav
 import { AdminPageGuard } from "@/components/layout/admin-page-guard";
 import { ChangePasswordModal } from "@/components/auth/change-password-modal";
 import { SetOwnPasswordScreen } from "@/components/auth/set-own-password-screen";
+import { SkipLink } from "@/components/common/skip-link";
 
 function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -81,6 +82,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-muted/20">
+      <SkipLink />
       {/* Mobile Top App Bar (visible on < md screens) */}
       <header className="md:hidden flex items-center justify-between border-b bg-card px-4 py-3 shrink-0 z-30">
         <div className="flex items-center gap-2.5">
@@ -203,7 +205,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area: Standardized spacing & fluid responsive bounds */}
-      <main className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8 [scrollbar-width:thin]">
+      <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto min-w-0 p-4 sm:p-6 md:p-8 outline-none [scrollbar-width:thin]">
         <div className="w-full max-w-7xl">
           <AdminPageGuard>{children}</AdminPageGuard>
         </div>

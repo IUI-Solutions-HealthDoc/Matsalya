@@ -34,6 +34,7 @@ export function PageFields({ values, errors, setField, seoOnly = false }: PageFi
               value={values.body}
               onChange={(body) => setField("body", body)}
               placeholder="Write the page..."
+              label="Page content"
             />
             {errors.body ? (
               <p className="text-xs text-destructive">{errors.body}</p>

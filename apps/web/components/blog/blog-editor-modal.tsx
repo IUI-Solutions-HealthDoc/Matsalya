@@ -159,6 +159,7 @@ export function BlogEditorModal({
             value={content}
             onChange={setContent}
             placeholder="Write clinical headings, guidance paragraphs, bullet lists, and links..."
+            label="Article content"
           />
         </div>
       </div>

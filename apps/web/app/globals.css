@@ -34,7 +34,8 @@
     --accent: 333 64% 97%;
     --accent-foreground: 331 42% 39%;
 
-    --destructive: 0 84.2% 60.2%;
+    /* Red 700 (#b91c1c): readable as small text on white and on its light tint (WCAG AA) */
+    --destructive: 0 73.7% 41.8%;
     --destructive-foreground: 0 0% 100%;
 
     /* #EADDE4 */

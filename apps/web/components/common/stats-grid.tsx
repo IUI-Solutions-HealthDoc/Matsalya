@@ -16,7 +16,7 @@ export async function StatsGrid({ className }: { className?: string }) {
         <div key={stat.id} className="flex min-w-0 flex-col-reverse">
           <dt className="text-xs text-mutedInk">
             {stat.label}
-            {stat.note && <span className="mt-0.5 block text-[11px] text-mutedInk/80">{stat.note}</span>}
+            {stat.note && <span className="mt-0.5 block text-[11px] text-mutedInk">{stat.note}</span>}
           </dt>
           <dd className="font-mono text-3xl font-bold text-rose">{stat.value}</dd>
         </div>

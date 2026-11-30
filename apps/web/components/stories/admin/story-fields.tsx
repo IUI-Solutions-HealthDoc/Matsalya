@@ -90,6 +90,7 @@ export function StoryFields({ values, errors, treatments, isLive, setField }: St
           value={values.content}
           onChange={(content) => setField("content", content)}
           placeholder="Tell the family's story in their words..."
+          label="Story"
         />
         {errors.content ? (
           <p className="text-xs text-destructive">{errors.content}</p>

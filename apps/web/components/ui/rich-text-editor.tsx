@@ -14,6 +14,8 @@ interface RichTextEditorProps {
   onChange: (value: any) => void;
   placeholder?: string;
   className?: string;
+  /** What screen readers announce for the text box: the field's visible name, e.g. "Overview". */
+  label?: string;
 }
 
 export function RichTextEditor({
@@ -21,6 +23,7 @@ export function RichTextEditor({
   onChange,
   placeholder = "Write article content here...",
   className = "",
+  label = "Text editor",
 }: RichTextEditorProps) {
   const editor = useEditor({
     immediatelyRender: false,
@@ -47,6 +50,9 @@ export function RichTextEditor({
     content: value || "",
     editorProps: {
       attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": label,
         class:
           "min-h-[180px] max-h-[480px] overflow-y-auto px-4 py-3 text-sm leading-relaxed text-foreground outline-none focus:outline-none font-sans",
       },

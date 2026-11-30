@@ -17,7 +17,7 @@ export function BlogCard({ post }: BlogCardProps) {
   return (
     <article className="group flex flex-col rounded-3xl border border-line bg-white shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden hover:-translate-y-1">
       {/* Cover Image */}
-      <Link href={`/blog/${post.slug}`} className="block relative aspect-[16/9] w-full overflow-hidden bg-blush">
+      <Link href={`/blog/${post.slug}`} aria-label={post.title} className="block relative aspect-[16/9] w-full overflow-hidden bg-blush">
         {post.cover_media?.url ? (
           <img
             src={post.cover_media.url}
