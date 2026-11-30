@@ -1,6 +1,23 @@
+from contextlib import ExitStack
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
+RATE_LIMITED_ROUTES = ("auth", "enquiries", "events", "reviews")
+
+
+@pytest.fixture(autouse=True)
+def rate_limit_allows(request):
+    """Route tests use a fake database that can't count, so their rate limit lets every request
+    through. A test of a route's limit is marked `real_rate_limit`; tests/test_rate_limit.py
+    tests the limiter itself."""
+    if request.node.get_closest_marker("real_rate_limit"):
+        yield
+        return
+    with ExitStack() as stack:
+        for route in RATE_LIMITED_ROUTES:
+            stack.enter_context(patch(f"app.api.v1.{route}.enforce_rate_limit", AsyncMock()))
+        yield
 
 
 @pytest.fixture(autouse=True)

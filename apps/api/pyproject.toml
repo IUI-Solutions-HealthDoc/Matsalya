@@ -36,6 +36,10 @@ line-length = 100
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "real_rate_limit: the route's real rate limiter runs (the fake database returns the count)",
+    "needs_postgres: runs against the local Postgres; skipped when it can't be reached",
+]
 
 [tool.pyright]
 venvPath = "."
