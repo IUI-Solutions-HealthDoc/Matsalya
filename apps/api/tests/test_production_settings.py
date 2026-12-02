@@ -1,0 +1,54 @@
+"""In production (ENVIRONMENT=production) the API refuses to start with an unsafe setting."""
+
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+SAFE_PRODUCTION = {
+    "ENVIRONMENT": "production",
+    "JWT_SECRET": "a-real-secret-of-at-least-thirty-two-chars",
+    "REVALIDATE_SECRET": "a-real-revalidate-secret",
+    "COOKIE_SECURE": True,
+    "TURNSTILE_SECRET": "0x4AAAAAAAreal-looking-secret",
+}
+
+
+def production(**changes) -> Settings:
+    return Settings(_env_file=None, **(SAFE_PRODUCTION | changes))
+
+
+def test_a_safe_production_setup_starts():
+    assert production().ENVIRONMENT == "production"
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        ({"JWT_SECRET": "change-this-secret-in-production-min-32-chars-long"}, "JWT_SECRET"),
+        ({"JWT_SECRET": ""}, "JWT_SECRET"),
+        ({"JWT_SECRET": "too-short"}, "JWT_SECRET"),
+        ({"REVALIDATE_SECRET": "local-revalidate-secret"}, "REVALIDATE_SECRET"),
+        ({"REVALIDATE_SECRET": ""}, "REVALIDATE_SECRET"),
+        ({"REVALIDATE_SECRET": "   "}, "REVALIDATE_SECRET"),
+        ({"COOKIE_SECURE": False}, "COOKIE_SECURE"),
+        ({"TURNSTILE_SECRET": "1x0000000000000000000000000000000AA"}, "TURNSTILE_SECRET"),
+        ({"TURNSTILE_SECRET": "2x0000000000000000000000000000000AA"}, "TURNSTILE_SECRET"),
+        ({"TURNSTILE_SECRET": "3x0000000000000000000000000000000AA"}, "TURNSTILE_SECRET"),
+        ({"TURNSTILE_SECRET": ""}, "TURNSTILE_SECRET"),
+    ],
+)
+def test_production_refuses_an_unsafe_setting(change, named):
+    with pytest.raises(ValidationError, match=named):
+        production(**change)
+
+
+def test_every_unsafe_setting_is_named_at_once():
+    with pytest.raises(ValidationError) as refused:
+        Settings(_env_file=None, ENVIRONMENT="production")  # all defaults
+    for name in ("JWT_SECRET", "REVALIDATE_SECRET", "COOKIE_SECURE", "TURNSTILE_SECRET"):
+        assert name in str(refused.value)
+
+
+def test_development_keeps_its_easy_defaults():
+    assert Settings(_env_file=None, ENVIRONMENT="development").COOKIE_SECURE is False

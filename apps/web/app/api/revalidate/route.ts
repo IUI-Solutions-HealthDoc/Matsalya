@@ -1,10 +1,19 @@
+import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
-  const secret = request.headers.get("x-revalidate-secret");
+/** True only when the secret is set and the request sent exactly it (compared in constant time). */
+function hasSecret(sent: string | null): boolean {
+  const secret = process.env.REVALIDATE_SECRET;
+  if (!secret || !sent) return false;
+  const a = Buffer.from(sent);
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
-  if (secret !== process.env.REVALIDATE_SECRET) {
+/** Called only by the API after a publish: refreshes the cached public pages with these tags. */
+export async function POST(request: NextRequest) {
+  if (!hasSecret(request.headers.get("x-revalidate-secret"))) {
     return NextResponse.json({ message: "Invalid secret" }, { status: 401 });
   }
 
@@ -16,16 +25,9 @@ export async function POST(request: NextRequest) {
       revalidateTag(tag);
     }
 
-    return NextResponse.json({
-      revalidated: true,
-      tags,
-      now: Date.now(),
-    });
+    return NextResponse.json({ revalidated: true, tags, now: Date.now() });
   } catch (error) {
-    return NextResponse.json(
-      { message: "Error revalidating", error: String(error) },
-      { status: 500 }
-    );
+    console.error("Revalidation failed:", error);
+    return NextResponse.json({ message: "Error revalidating" }, { status: 500 });
   }
 }
-

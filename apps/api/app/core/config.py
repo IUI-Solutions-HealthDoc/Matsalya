@@ -1,5 +1,12 @@
+import re
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_JWT_SECRET = "change-this-secret-in-production-min-32-chars-long"
+DEFAULT_REVALIDATE_SECRET = "local-revalidate-secret"
+# Cloudflare's Turnstile test secrets: 1x… always passes, 2x… always fails, 3x… "already used"
+TURNSTILE_TEST_SECRET = re.compile(r"[123]x0+AA")
 
 
 class Settings(BaseSettings):
@@ -9,7 +16,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/matsalya"
 
     # Authentication & JWT
-    JWT_SECRET: str = "change-this-secret-in-production-min-32-chars-long"
+    JWT_SECRET: str = DEFAULT_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_HOURS: int = 8
@@ -23,9 +30,8 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: list[str] | str = "http://localhost:3000"
     FRONTEND_URL: str = "http://localhost:3000"
 
-    # Next.js ISR & Preview secrets
-    REVALIDATE_SECRET: str = "local-revalidate-secret"
-    PREVIEW_SECRET: str = "local-preview-secret"
+    # Shared with Next.js: lets the API refresh public pages after a publish
+    REVALIDATE_SECRET: str = DEFAULT_REVALIDATE_SECRET
 
     # Environment & Docs
     ENVIRONMENT: str = "development"
@@ -99,19 +105,25 @@ class Settings(BaseSettings):
         return []
 
     @model_validator(mode="after")
-    def validate_production_secrets(self) -> "Settings":
-        """Refuse to boot in production with known placeholder secrets."""
+    def validate_production_settings(self) -> "Settings":
+        """Refuse to start in production (ENVIRONMENT=production) with an unsafe setting, naming
+        every one. A staging server should run the same check once it exists."""
         if self.ENVIRONMENT != "production":
             return self
-        if (
-            self.JWT_SECRET == "change-this-secret-in-production-min-32-chars-long"
-            or len(self.JWT_SECRET) < 32
+        problems = []
+        if self.JWT_SECRET == DEFAULT_JWT_SECRET or len(self.JWT_SECRET.strip()) < 32:
+            problems.append("JWT_SECRET must be a secret of at least 32 characters")
+        if self.REVALIDATE_SECRET.strip() in ("", DEFAULT_REVALIDATE_SECRET):
+            problems.append("REVALIDATE_SECRET must be set to a secret")
+        if not self.COOKIE_SECURE:
+            problems.append("COOKIE_SECURE must be true, so login cookies only travel over HTTPS")
+        if self.TURNSTILE_ENABLED and (
+            not self.TURNSTILE_SECRET.strip()
+            or TURNSTILE_TEST_SECRET.fullmatch(self.TURNSTILE_SECRET)
         ):
-            raise ValueError("JWT_SECRET must be set to a secure >=32-char value in production")
-        if self.REVALIDATE_SECRET == "local-revalidate-secret":
-            raise ValueError("REVALIDATE_SECRET must be overridden in production")
-        if self.PREVIEW_SECRET == "local-preview-secret":
-            raise ValueError("PREVIEW_SECRET must be overridden in production")
+            problems.append("TURNSTILE_SECRET must be the real Cloudflare secret, not a test key")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
         return self
 
 
