@@ -14,7 +14,7 @@ from app.main import app
 from app.models.blog_post import BlogPost
 from app.models.slug_redirect import SlugRedirect
 from app.services import revalidation
-from tests.helpers import log_in
+from tests.helpers import IMAGE_ONLY, library_file, log_in
 
 
 @pytest.fixture
@@ -650,6 +650,33 @@ def test_admin_view_shows_the_waiting_edits(as_admin):
         "published",
         True,
     )
+
+
+@pytest.mark.parametrize("step", ["create", "edit", "publish"])
+@pytest.mark.parametrize("kind", ["image", "document"])
+def test_the_cover_must_be_an_image_from_the_library(as_admin, step, kind):
+    """An image is accepted at every step; a PDF is refused and nothing is saved."""
+    media = library_file(kind)
+    post = make_test_blog_post(status="draft", published_at=None, cover_media_id=media.id)
+    db = _office(post)
+    db.get.return_value = media
+    client = TestClient(app)
+
+    if step == "create":
+        res = client.post("/api/v1/blog", json={"title": "New", "cover_media_id": str(media.id)})
+    elif step == "edit":
+        res = client.patch(
+            f"/api/v1/blog/{post.id}", json={"cover_media_id": str(media.id), "lock_version": 1}
+        )
+    else:
+        res = client.post(f"/api/v1/blog/{post.id}/publish")
+
+    if kind == "image":
+        assert res.status_code in (200, 201), res.text
+    else:
+        assert res.status_code == 422
+        assert res.json()["detail"] == IMAGE_ONLY
+        db.commit.assert_not_awaited()
 
 
 def test_admin_get_blog_post_by_id(as_admin):

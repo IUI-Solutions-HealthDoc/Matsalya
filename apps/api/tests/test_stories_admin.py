@@ -16,6 +16,7 @@ from app.models.success_story import SuccessStory
 from app.models.user import User
 from app.schemas.success_story import StoryCreate, StoryUpdate
 from app.services import stories as service
+from tests.helpers import IMAGE_ONLY, library_file
 
 ANY_ID = uuid.uuid4()
 ADMIN_ROUTES = [
@@ -395,6 +396,34 @@ async def test_publish_refused_when_pending_image_was_deleted():
 
     await assert_http_error(service.publish_story(db, story, lock_version=3), 422)
     assert story.featured_media_id is None  # live story untouched
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("step", ["create", "edit", "publish"])
+@pytest.mark.parametrize("kind", ["image", "document"])
+async def test_the_main_image_must_be_an_image_from_the_library(step, kind):
+    """An image is accepted at every step; a PDF is refused and nothing is saved."""
+    media = library_file(kind)
+    db = make_db()
+    db.get.return_value = media
+    story = make_story(featured_media_id=media.id)
+    steps = {
+        "create": lambda: service.create_story(
+            db, StoryCreate(title="A story", featured_media_id=media.id)
+        ),
+        "edit": lambda: service.update_story(
+            db, story, StoryUpdate(lock_version=3, featured_media_id=media.id)
+        ),
+        "publish": lambda: service.publish_story(db, story, lock_version=3),
+    }
+
+    if kind == "image":
+        await steps[step]()
+        db.commit.assert_awaited_once()
+        return
+    with pytest.raises(HTTPException) as error:
+        await steps[step]()
+    assert (error.value.status_code, error.value.detail) == (422, IMAGE_ONLY)
     db.commit.assert_not_awaited()
 
 

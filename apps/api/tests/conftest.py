@@ -19,6 +19,7 @@ def requests_come_from_our_website(monkeypatch):
 
     monkeypatch.setattr(TestClient, "__init__", with_origin)
 
+
 RATE_LIMITED_ROUTES = ("auth", "enquiries", "events", "reviews")
 
 

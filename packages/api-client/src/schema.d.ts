@@ -1444,7 +1444,7 @@ export interface components {
             file: string;
             /**
              * Alt Text
-             * @description Required description for image accessibility
+             * @description Required description for image accessibility (500 characters at most)
              */
             alt_text?: string | null;
         };

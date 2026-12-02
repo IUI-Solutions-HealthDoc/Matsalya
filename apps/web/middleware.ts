@@ -10,11 +10,10 @@ export function middleware(request: NextRequest) {
     const hasRefreshToken = request.cookies.has("refresh_token");
     const isAuthenticated = hasAccessToken || hasRefreshToken;
 
-    // If navigating to login while already holding credentials, redirect to dashboard
+    // The login page is always reachable: cookies only show a login happened, not that it still
+    // works, and dead ones must never trap anyone outside it. The page itself sends someone who
+    // is really logged in on to the admin panel.
     if (pathname === "/admin/login") {
-      if (isAuthenticated) {
-        return NextResponse.redirect(new URL("/admin", request.url));
-      }
       return NextResponse.next();
     }
 

@@ -1,11 +1,33 @@
 """Shared test helpers: inspecting queries sent to a mocked DB, faking logins and cache refreshes."""
 
 import uuid
+from datetime import UTC, datetime
 
 from app.core.auth import get_current_user
 from app.main import app
+from app.models.media import Media
 from app.models.user import User
 from app.services import revalidation
+
+IMAGE_ONLY = "Please choose an image from the media library."  # check_image's refusal
+
+
+def library_file(kind: str = "image") -> Media:
+    """A media library file: an image, or a PDF ("document")."""
+    image = kind == "image"
+    return Media(
+        id=uuid.uuid4(),
+        filename="clinic.jpg" if image else "price-list.pdf",
+        url="https://cdn.example.com/uploads/clinic.jpg",
+        key="uploads/clinic.jpg",
+        kind=kind,
+        alt_text="Clinic" if image else None,
+        mime_type="image/jpeg" if image else "application/pdf",
+        size=1024,
+        width=1200 if image else None,
+        height=800 if image else None,
+        created_at=datetime.now(UTC),
+    )
 
 
 def has_condition(stmt, expected) -> bool:

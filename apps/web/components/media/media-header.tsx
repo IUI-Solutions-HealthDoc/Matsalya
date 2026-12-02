@@ -14,6 +14,8 @@ export interface MediaHeaderProps {
   onSearchChange: (query: string) => void;
   onOpenUpload: () => void;
   totalCount: number;
+  /** false in a picker that only takes one kind of file */
+  showKindFilter?: boolean;
 }
 
 export function MediaHeader({
@@ -23,6 +25,7 @@ export function MediaHeader({
   onSearchChange,
   onOpenUpload,
   totalCount,
+  showKindFilter = true,
 }: MediaHeaderProps) {
   return (
     <div className="flex flex-col gap-4 border-b pb-6">
@@ -47,15 +50,17 @@ export function MediaHeader({
 
       {/* Bottom row: Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-        <Tabs<MediaKindFilter>
-          tabs={[
-            { id: "all", label: "All Files" },
-            { id: "image", label: "Images" },
-            { id: "document", label: "Documents (PDF)" },
-          ]}
-          activeTab={kindFilter}
-          onChange={onKindChange}
-        />
+        {showKindFilter && (
+          <Tabs<MediaKindFilter>
+            tabs={[
+              { id: "all", label: "All Files" },
+              { id: "image", label: "Images" },
+              { id: "document", label: "Documents (PDF)" },
+            ]}
+            activeTab={kindFilter}
+            onChange={onKindChange}
+          />
+        )}
 
         {/* Search Bar */}
         <div className="relative w-full sm:w-72">

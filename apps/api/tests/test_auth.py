@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.auth import get_current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -317,6 +318,143 @@ def test_refresh_session_max_duration():
         assert token_record.revoked_at is not None
     finally:
         app.dependency_overrides.clear()
+
+
+# --- A refused session also deletes the browser's login cookies --------------------------
+# Otherwise the website, still seeing cookies, kept the person away from the login page.
+
+
+@pytest.fixture
+def live_cookie_settings(monkeypatch):
+    """The live site's cookie settings, where a mismatched deletion would be silently ignored."""
+    monkeypatch.setattr(settings, "COOKIE_DOMAIN", ".matsalya.com")
+    monkeypatch.setattr(settings, "COOKIE_SECURE", True)
+
+
+def set_cookies(res) -> dict[str, dict]:
+    """Each Set-Cookie header as {name: {"value": ..., attribute: value}} (attributes lower case)."""
+    cookies = {}
+    for header in res.headers.get_list("set-cookie"):
+        first, *attributes = (part.strip() for part in header.split(";"))
+        name, value = first.split("=", 1)
+        parsed = (a.split("=", 1) if "=" in a else (a, True) for a in attributes)
+        cookies[name] = {"value": value, **{key.lower(): val for key, val in parsed}}
+    return cookies
+
+
+# The settings a deletion must repeat exactly, or the browser keeps the cookie
+MATCHING = ("domain", "path", "secure", "httponly", "samesite")
+
+
+def call_with_db(path: str, rows: list, cookie: str | None = None, json=None):
+    """POSTs to an auth route; the fake database answers its lookups with `rows`, in order."""
+    db = AsyncMock()
+    db.execute.side_effect = [MagicMock(scalar_one_or_none=MagicMock(return_value=r)) for r in rows]
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        if cookie:
+            client.cookies.set("refresh_token", cookie)
+        return client.post(f"/api/v1/auth{path}", json=json), db
+    finally:
+        app.dependency_overrides.clear()
+
+
+def stored_token(**changes) -> tuple[str, RefreshToken]:
+    """A refresh token as saved in the database (fine unless `changes` say otherwise)."""
+    now = datetime.now(UTC)
+    raw = generate_refresh_token()
+    fields = {
+        "id": uuid.uuid4(),
+        "user_id": uuid.uuid4(),
+        "token_hash": hash_token(raw),
+        "expires_at": now + timedelta(hours=8),
+        "revoked_at": None,
+        "session_started_at": now - timedelta(hours=1),
+        "last_used_at": now - timedelta(minutes=2),
+    }
+    return raw, RefreshToken(**{**fields, **changes})
+
+
+def minutes_ago(minutes: int) -> datetime:
+    return datetime.now(UTC) - timedelta(minutes=minutes)
+
+
+REFUSALS = {
+    "no cookie": ({}, None, "Refresh token missing"),
+    "unknown token": ({}, None, "Invalid refresh token"),
+    "reused token": ({"revoked_at": minutes_ago(5)}, None, "suspicious reuse"),
+    "expired token": ({"expires_at": minutes_ago(1)}, None, "has expired"),
+    "idle 35 minutes": ({"last_used_at": minutes_ago(35)}, None, "inactivity"),
+    "after 9 hours": ({"session_started_at": minutes_ago(9 * 60)}, None, "Maximum session"),
+    "deactivated person": ({}, make_test_user(is_active=False), "inactive"),
+}
+
+
+@pytest.mark.parametrize("case", list(REFUSALS))
+def test_every_refused_session_deletes_both_cookies_like_login_set_them(live_cookie_settings, case):
+    changes, user, message = REFUSALS[case]
+    login, _ = call_with_db(
+        "/login",
+        [make_test_user()],
+        json={"email": "admin@matsalya.com", "password": "ValidPassword123!"},
+    )
+    raw, token = stored_token(**changes)
+    rows = [] if case == "no cookie" else [None] if case == "unknown token" else [token, user]
+
+    res, _ = call_with_db("/refresh", rows, cookie=None if case == "no cookie" else raw)
+
+    assert res.status_code == 401 and message in res.json()["detail"]
+    created, deleted = set_cookies(login), set_cookies(res)
+    for name in ("access_token", "refresh_token"):
+        assert deleted[name]["max-age"] == "0"
+        assert {k: deleted[name].get(k) for k in MATCHING} == {
+            k: created[name].get(k) for k in MATCHING
+        }
+    assert (
+        created["refresh_token"]["domain"] == ".matsalya.com" and created["refresh_token"]["secure"]
+    )
+
+
+@pytest.mark.parametrize(
+    "case", ["expired token", "idle 35 minutes", "after 9 hours", "deactivated person"]
+)
+def test_a_refused_token_is_also_cancelled_in_the_database(case):
+    changes, user, _ = REFUSALS[case]
+    raw, token = stored_token(**changes)
+    res, db = call_with_db("/refresh", [token, user], cookie=raw)
+    assert res.status_code == 401
+    assert token.revoked_at is not None
+    db.commit.assert_awaited_once()
+
+
+def test_a_reused_token_cancels_every_session_of_that_person():
+    raw, token = stored_token(revoked_at=minutes_ago(5))
+    res, db = call_with_db("/refresh", [token, None], cookie=raw)
+    assert res.status_code == 401
+    cancel_all = db.execute.await_args_list[1].args[0]
+    assert cancel_all.is_update and str(cancel_all.table) == "refresh_tokens"
+    db.commit.assert_awaited_once()
+
+
+def test_a_good_refresh_sets_fresh_cookies_and_deletes_nothing():
+    """The fix must not log out people whose session is fine."""
+    user = make_test_user()
+    raw, token = stored_token(user_id=user.id)
+    res, _ = call_with_db("/refresh", [token, user], cookie=raw)
+    assert res.status_code == 200
+    cookies = set_cookies(res)
+    assert set(cookies) == {"access_token", "refresh_token"}
+    assert all(c["value"] and c["max-age"] != "0" for c in cookies.values())
+
+
+def test_a_session_ended_by_an_admin_is_refused_and_its_cookies_deleted():
+    """As after a password reset (end_all_sessions): the person's tokens are all cancelled."""
+    raw, token = stored_token(revoked_at=minutes_ago(1))  # cancelled, never replaced
+    res, _ = call_with_db("/refresh", [token, None], cookie=raw)
+    assert res.status_code == 401
+    assert all(c["max-age"] == "0" for c in set_cookies(res).values())
+    assert set(set_cookies(res)) == {"access_token", "refresh_token"}
 
 
 # ------------------------------------------------------------------------------

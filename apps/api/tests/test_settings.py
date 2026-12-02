@@ -14,7 +14,7 @@ from app.models.media import Media
 from app.models.site_settings import DEFAULT_SETTINGS_ID, SiteSettings
 from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
 from app.services import revalidation
-from tests.helpers import log_in
+from tests.helpers import IMAGE_ONLY, library_file, log_in
 
 
 @pytest.fixture
@@ -177,69 +177,48 @@ def test_update_settings_success(as_admin):
         app.dependency_overrides.pop(get_db, None)
 
 
+def save_branding(field: str, media: Media | None, media_id: uuid.UUID):
+    """PATCHes one branding picture; the fake database finds `media` (or nothing) for it."""
+    saved = make_test_settings(**{field: media_id})
+    setattr(saved, field.removesuffix("_id"), media)
+    mock_db = AsyncMock()
+    mock_db.execute.side_effect = [
+        MagicMock(scalar_one_or_none=MagicMock(return_value=make_test_settings())),
+        MagicMock(scalar_one=MagicMock(return_value=saved)),
+    ]
+    mock_db.get.return_value = media
+    app.dependency_overrides[get_db] = lambda: mock_db
+    try:
+        return TestClient(app).patch("/api/v1/settings", json={field: str(media_id)}), mock_db
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
 def test_update_settings_with_invalid_logo_media(as_admin):
-    mock_db = AsyncMock()
-    existing = make_test_settings()
-
-    mock_get_res = MagicMock()
-    mock_get_res.scalar_one_or_none.return_value = existing
-
-    # Media lookup returns None
-    mock_media_res = MagicMock()
-    mock_media_res.scalar_one_or_none.return_value = None
-
-    mock_db.execute.side_effect = [mock_get_res, mock_media_res]
-
-    app.dependency_overrides[get_db] = lambda: mock_db
-    try:
-        client = TestClient(app)
-        fake_id = str(uuid.uuid4())
-        res = client.put("/api/v1/settings", json={"logo_media_id": fake_id})
-        assert res.status_code == 404
-        assert f"Logo media asset with ID '{fake_id}' not found" in res.json()["detail"]
-    finally:
-        app.dependency_overrides.pop(get_db, None)
+    res, db = save_branding("logo_media_id", None, uuid.uuid4())  # not in the library
+    assert res.status_code == 422
+    assert res.json()["detail"] == IMAGE_ONLY
+    db.commit.assert_not_awaited()
 
 
-def test_update_settings_with_valid_media(as_admin):
-    mock_db = AsyncMock()
-    existing = make_test_settings()
+@pytest.mark.parametrize("field", ["logo_media_id", "favicon_media_id"])
+def test_update_settings_with_valid_media(as_admin, field):
+    media = library_file("image")
+    res, db = save_branding(field, media, media.id)
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data[field] == str(media.id)
+    assert data[field.removesuffix("_id")]["filename"] == "clinic.jpg"
+    db.commit.assert_awaited_once()
 
-    mock_get_res = MagicMock()
-    mock_get_res.scalar_one_or_none.return_value = existing
 
-    media_id = uuid.uuid4()
-    mock_media = Media(
-        id=media_id,
-        filename="logo.png",
-        url="https://r2.matsalya.com/logo.png",
-        key="logo.png",
-        kind="image",
-        mime_type="image/png",
-        size=1024,
-        created_at=datetime.now(UTC),
-    )
-    mock_media_res = MagicMock()
-    mock_media_res.scalar_one_or_none.return_value = mock_media
-
-    updated_obj = make_test_settings(logo_media_id=media_id)
-    updated_obj.logo_media = mock_media
-
-    mock_fetch_res = MagicMock()
-    mock_fetch_res.scalar_one.return_value = updated_obj
-
-    mock_db.execute.side_effect = [mock_get_res, mock_media_res, mock_fetch_res]
-
-    app.dependency_overrides[get_db] = lambda: mock_db
-    try:
-        client = TestClient(app)
-        res = client.patch("/api/v1/settings", json={"logo_media_id": str(media_id)})
-        assert res.status_code == 200
-        data = res.json()["data"]
-        assert data["logo_media_id"] == str(media_id)
-        assert data["logo_media"]["filename"] == "logo.png"
-    finally:
-        app.dependency_overrides.pop(get_db, None)
+@pytest.mark.parametrize("field", ["logo_media_id", "favicon_media_id"])
+def test_a_pdf_is_refused_as_logo_or_favicon(as_admin, field):
+    pdf = library_file("document")
+    res, db = save_branding(field, pdf, pdf.id)
+    assert res.status_code == 422
+    assert res.json()["detail"] == IMAGE_ONLY
+    db.commit.assert_not_awaited()
 
 
 # ------------------------------------------------------------------------------

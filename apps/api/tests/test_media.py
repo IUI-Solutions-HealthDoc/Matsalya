@@ -1,13 +1,14 @@
 import io
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from PIL import Image
-from sqlalchemy.exc import IntegrityError
+from PIL import Image, ImageOps
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
@@ -17,7 +18,11 @@ from app.models.user import User
 from app.services.media import (
     MAX_FILE_SIZE,
     MAX_IMAGE_DIMENSION,
+    MAX_IMAGE_PIXELS,
+    TOO_LARGE,
     MediaService,
+    _in_use_message,
+    check_image,
     media_service,
     validate_file_magic_bytes,
 )
@@ -114,12 +119,47 @@ def test_process_image_caps_large_dimensions():
     assert height == int(1500 * (MAX_IMAGE_DIMENSION / 3000))
 
 
-def test_process_image_invalid_content():
-    """Verify that corrupted or invalid image content raises HTTP 400."""
+def test_a_damaged_image_gets_a_plain_message():
+    """Staff see a plain message, never Pillow's technical text (BUG-32)."""
     with pytest.raises(HTTPException) as exc_info:
-        media_service.process_image(b"not-an-image-content", "image/jpeg")
+        media_service.process_image(b"\xff\xd8\xff" + b"junk" * 50, "image/jpeg")
     assert exc_info.value.status_code == 400
-    assert "Invalid image file" in exc_info.value.detail
+    assert exc_info.value.detail == "This file is damaged or isn't a real image."
+
+
+def blank_png(width: int, height: int) -> bytes:
+    """A large black-and-white PNG: a small file, however many pixels it has."""
+    buffer = io.BytesIO()
+    Image.new("1", (width, height)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def test_an_image_of_exactly_50_megapixels_is_accepted():
+    _clean, width, height = media_service.process_image(blank_png(10_000, 5_000), "image/png")
+    assert (width, height) == (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION // 2)
+
+
+def test_an_image_just_over_50_megapixels_is_refused_before_decoding():
+    """BUG-31: refused from its size alone; Pillow's own limit stays as a second safety net."""
+    with (
+        patch.object(ImageOps, "exif_transpose") as decode,
+        pytest.raises(HTTPException) as exc_info,
+    ):
+        media_service.process_image(blank_png(10_000, 5_001), "image/png")
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail == TOO_LARGE
+    decode.assert_not_called()
+    assert Image.MAX_IMAGE_PIXELS == MAX_IMAGE_PIXELS == 50_000_000
+
+
+def test_pillows_own_size_check_gives_the_same_clear_message():
+    with (
+        patch.object(Image, "open", side_effect=Image.DecompressionBombError("too big")),
+        pytest.raises(HTTPException) as exc_info,
+    ):
+        media_service.process_image(b"any image", "image/png")
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail == TOO_LARGE
 
 
 @pytest.mark.asyncio
@@ -331,6 +371,67 @@ def test_api_upload_image_success(admin):
         mock_s3.assert_awaited_once()
 
 
+def empty_db() -> AsyncMock:
+    """A fake database that finds nothing."""
+    db = AsyncMock()
+    db.add = MagicMock()
+    db.scalars.return_value = []
+    db.scalar.return_value = 0
+    db.execute.return_value = []
+    return db
+
+
+def upload(alt_text: str):
+    files = {"file": ("photo.jpg", create_test_image(), "image/jpeg")}
+    client = TestClient(app, raise_server_exceptions=False)
+    return client.post("/api/v1/media/upload", files=files, data={"alt_text": alt_text})
+
+
+@pytest.mark.parametrize(("length", "expected"), [(500, 201), (501, 422)])
+def test_the_description_is_limited_to_500_characters(admin, length, expected):
+    """BUG-30: a longer description is refused before anything is stored."""
+    app.dependency_overrides[get_db] = empty_db
+    with patch.object(MediaService, "upload_file_to_s3", new_callable=AsyncMock) as store:
+        response = upload("a" * length)
+    assert response.status_code == expected
+    assert store.await_count == (1 if expected == 201 else 0)
+    if expected == 422:
+        assert response.json()["detail"] == (
+            "The description is too long. Please use 500 characters or fewer."
+        )
+
+
+class DriverError(Exception):
+    def __init__(self, sqlstate: str):
+        super().__init__(f"database error {sqlstate}")
+        self.sqlstate = sqlstate
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "expected", "message"),
+    [
+        ("08006", 503, "The file was not saved. Please try again."),  # e.g. the connection broke
+        ("22021", 422, "null character"),  # bad input stays the shared 422
+    ],
+)
+def test_a_failed_save_removes_the_stored_file_and_answers_clearly(
+    admin, sqlstate, expected, message
+):
+    """BUG-30: no 500 and no file left in storage without a record."""
+    db = empty_db()
+    db.commit.side_effect = DBAPIError("INSERT ...", {}, DriverError(sqlstate))
+    app.dependency_overrides[get_db] = lambda: db
+    with (
+        patch.object(MediaService, "upload_file_to_s3", new_callable=AsyncMock) as store,
+        patch.object(MediaService, "delete_file_from_s3", new_callable=AsyncMock) as remove,
+    ):
+        response = upload("Clinic")
+    assert response.status_code == expected
+    assert message in response.json()["detail"]
+    db.rollback.assert_awaited_once()
+    remove.assert_awaited_once_with(store.await_args.args[1])  # the key it was stored under
+
+
 def test_api_list_media(admin):
     """Test GET /api/v1/media returns paginated media list with envelope."""
     mock_db = AsyncMock()
@@ -413,89 +514,198 @@ def test_api_list_attachments_not_captured_by_media_id_route(admin):
         )
 
 
-@pytest.mark.asyncio
-async def test_delete_media_transactional_safety_integrity_error():
-    """
-    Verify that if database commit fails with IntegrityError (e.g. FK restriction),
-    HTTP 409 is raised and S3 deletion is NEVER executed (preventing orphaned files).
-    """
-    fake_id = uuid.uuid4()
-    fake_media = Media(
-        id=fake_id,
-        filename="test.jpg",
-        url="http://localhost:9000/matsalya-media/uploads/test.jpg",
-        key="uploads/test.jpg",
-        kind="image",
-        mime_type="image/jpeg",
+MEDIA_ID = uuid.UUID(int=7)
+IMAGE_ONLY = "Please choose an image from the media library."
+
+
+def library_file(kind: str = "image") -> Media:
+    return Media(
+        id=MEDIA_ID,
+        filename="photo.jpg",
+        url=f"http://localhost:9000/matsalya-media/uploads/{MEDIA_ID}.jpg",
+        key=f"uploads/{MEDIA_ID}.jpg",
+        kind=kind,
+        mime_type="image/jpeg" if kind == "image" else "application/pdf",
         size=1024,
         created_at=datetime.now(UTC),
     )
 
-    mock_db = AsyncMock()
-    mock_db.delete = AsyncMock()
-    # Simulate DB integrity error on commit
-    mock_db.commit.side_effect = IntegrityError("FK violation", orig=Exception("FK"), params={})
 
-    with (
-        patch.object(
-            MediaService, "get_media_by_id", new_callable=AsyncMock, return_value=fake_media
-        ),
-        patch.object(MediaService, "delete_file_from_s3", new_callable=AsyncMock) as mock_s3_delete,
-    ):
-        mock_scalar = MagicMock()
-        mock_scalar.scalar_one.return_value = 0
-        mock_db.execute.return_value = mock_scalar
+def used_in(*places: str):
+    return patch.object(
+        MediaService, "find_uses", new_callable=AsyncMock, return_value=list(places)
+    )
 
-        with pytest.raises(HTTPException) as exc_info:
-            await media_service.delete_media(db=mock_db, media_id=fake_id)
 
-        assert exc_info.value.status_code == 409
-        assert "currently referenced by other content" in exc_info.value.detail
-        # S3 delete MUST NOT have been called!
-        mock_s3_delete.assert_not_called()
+def storage():
+    return patch.object(MediaService, "delete_file_from_s3", new_callable=AsyncMock)
+
+
+def as_sql(statement) -> str:
+    """The statement as Postgres runs it, on one line."""
+    compiled = statement.compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+    )
+    return " ".join(str(compiled).split())
+
+
+def mentions(table: str) -> str:
+    return f"CAST(to_jsonb({table}) AS TEXT) LIKE '%%' || '{MEDIA_ID}' || '%%'"
+
+
+@pytest.mark.asyncio
+async def test_delete_media_transactional_safety_integrity_error():
+    """Two admins at once: if the database still refuses the delete, it's a 409 and the stored
+    file is kept."""
+    db = empty_db()
+    db.get.return_value = library_file()
+    db.commit.side_effect = IntegrityError("FK violation", orig=Exception("FK"), params={})
+
+    with used_in(), storage() as remove, pytest.raises(HTTPException) as exc_info:
+        await media_service.delete_media(db=db, media_id=MEDIA_ID)
+
+    assert exc_info.value.status_code == 409
+    assert "referenced by other content" in exc_info.value.detail
+    remove.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_delete_media_blocked_when_referenced_by_treatment():
-    """Verify that if media is referenced as a Treatment featured_media_id, deletion is blocked with 409."""
-    fake_id = uuid.uuid4()
-    fake_media = Media(
-        id=fake_id,
-        filename="treatment-cover.jpg",
-        url="http://localhost:9000/matsalya-media/uploads/treatment-cover.jpg",
-        key="uploads/treatment-cover.jpg",
-        kind="image",
-        mime_type="image/jpeg",
-        size=2048,
-        created_at=datetime.now(UTC),
+    """BUG-28/29: refused with a message naming where it's used; nothing is deleted."""
+    db = empty_db()
+    db.get.return_value = library_file()
+
+    with used_in("Treatment 'IVF'"), storage() as remove, pytest.raises(HTTPException) as exc_info:
+        await media_service.delete_media(db=db, media_id=MEDIA_ID)
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == (
+        "This file is still used in: Treatment 'IVF'. Remove it from there first."
+    )
+    db.delete.assert_not_called()
+    db.commit.assert_not_called()
+    remove.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_deleting_an_unused_file_clears_leftovers_on_deleted_content_then_storage():
+    """Links left on deleted content are cleared (only there), and the database is committed
+    before the stored file is removed."""
+    db = empty_db()
+    media = library_file()
+    db.get.return_value = media
+    steps = MagicMock()
+    db.commit.side_effect = steps.commit
+
+    with used_in(), storage() as remove:
+        remove.side_effect = steps.remove_file
+        await media_service.delete_media(db=db, media_id=MEDIA_ID)
+
+    statements = [as_sql(c.args[0]) for c in db.execute.await_args_list]
+    links = [
+        ("treatments", "featured_media_id"),
+        ("success_stories", "featured_media_id"),
+        ("blog_posts", "cover_media_id"),
+    ]
+    for (table, column), sql in zip(links, statements[:3], strict=True):
+        assert sql.startswith(f"UPDATE {table} SET {column}=NULL")
+        assert f"{table}.{column} = '{MEDIA_ID}' AND {table}.deleted_at IS NOT NULL" in sql
+    assert statements[3] == (
+        f"DELETE FROM media_attachments WHERE media_attachments.media_id = '{MEDIA_ID}' AND "
+        "media_attachments.entity_id IN (SELECT pages.id FROM pages WHERE pages.deleted_at IS NOT NULL)"
+    )
+    db.delete.assert_awaited_once_with(media)
+    assert steps.mock_calls == [call.commit(), call.remove_file(media.key)]
+
+
+@pytest.mark.asyncio
+async def test_the_search_reads_whole_rows_of_live_content():
+    """BUG-28/29: each row is searched as JSON text for the file's id. That finds it in an image
+    column (cover, main image), in a picture's address inside article text ("uploads/<id>.png")
+    and in unpublished edits (a main image chosen only in pending_changes). Deleted rows are
+    skipped, so a file used only by deleted items can be deleted."""
+    db = empty_db()
+    await media_service.find_uses(db, MEDIA_ID)
+
+    searches = [as_sql(c.args[0]) for c in db.scalars.await_args_list[:4]]
+    tables = ("treatments", "success_stories", "blog_posts", "pages")
+    for table, sql in zip(tables, searches, strict=True):
+        assert mentions(table) in sql
+        assert f"{table}.deleted_at IS NULL" in sql
+
+
+@pytest.mark.asyncio
+async def test_galleries_and_page_versions_count_only_for_live_pages_and_settings_are_searched():
+    db = empty_db()
+    await media_service.find_uses(db, MEDIA_ID)
+
+    gallery = as_sql(db.scalars.await_args_list[4].args[0])
+    assert "media_attachments.entity_type = 'page'" in gallery
+    assert "pages.deleted_at IS NULL" in gallery
+    versions = as_sql(db.execute.await_args.args[0])
+    assert mentions("page_versions") in versions
+    assert "pages.deleted_at IS NULL" in versions
+    # Logo, favicon, accreditations and every other settings field
+    assert mentions("site_settings") in as_sql(db.scalar.await_args_list[1].args[0])
+
+
+@pytest.mark.asyncio
+async def test_each_place_is_named():
+    db = empty_db()
+    db.scalars.side_effect = [["IVF"], [], ["IVF basics"], ["About"], ["Facility"]]
+    db.scalar.side_effect = [1, 1]  # one attachment that isn't a page gallery; settings match
+    db.execute.return_value = [("Privacy policy", 2)]
+
+    assert await media_service.find_uses(db, MEDIA_ID) == [
+        "Treatment 'IVF'",
+        "Blog post 'IVF basics'",
+        "Page 'About'",
+        "Gallery on 'Facility'",
+        "Other attachment",
+        "Page 'Privacy policy' version 2",
+        "Site settings",
+    ]
+
+
+@pytest.mark.parametrize(("count", "ending"), [(5, "Page 5"), (7, "Page 5 and 2 more")])
+def test_a_refused_delete_names_up_to_five_places(count, ending):
+    message = _in_use_message([f"Page {n}" for n in range(1, count + 1)])
+    assert message == (
+        f"This file is still used in: Page 1, Page 2, Page 3, Page 4, {ending}. "
+        "Remove it from there first."
     )
 
-    mock_db = AsyncMock()
-    mock_db.delete = AsyncMock()
 
-    with (
-        patch.object(
-            MediaService, "get_media_by_id", new_callable=AsyncMock, return_value=fake_media
-        ),
-        patch.object(MediaService, "delete_file_from_s3", new_callable=AsyncMock) as mock_s3_delete,
-    ):
-        # 1st query: MediaAttachment count = 0
-        # 2nd query: SuccessStory count = 0
-        # 3rd query: Treatment count = 1
-        res1 = MagicMock()
-        res1.scalar_one.return_value = 0
-        res2 = MagicMock()
-        res2.scalar_one.return_value = 0
-        res3 = MagicMock()
-        res3.scalar_one.return_value = 1
-        mock_db.execute.side_effect = [res1, res2, res3]
+@pytest.mark.asyncio
+async def test_check_image_does_nothing_when_no_picture_is_chosen():
+    db = empty_db()
+    await check_image(db, None)
+    db.get.assert_not_called()
 
-        with pytest.raises(HTTPException) as exc_info:
-            await media_service.delete_media(db=mock_db, media_id=fake_id)
 
-        assert exc_info.value.status_code == 409
-        assert "used as the featured image for a Treatment" in exc_info.value.detail
-        mock_s3_delete.assert_not_called()
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("found", "refused"), [("image", False), ("document", True), (None, True)])
+async def test_check_image_only_lets_library_images_through(found, refused):
+    """A picture spot refuses a PDF and a file that doesn't exist; an image passes."""
+    db = empty_db()
+    db.get.return_value = library_file(found) if found else None
+
+    if not refused:
+        await check_image(db, MEDIA_ID)
+        return
+    with pytest.raises(HTTPException) as exc_info:
+        await check_image(db, MEDIA_ID)
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == IMAGE_ONLY
+
+
+@pytest.mark.asyncio
+async def test_the_library_count_is_the_number_of_places():
+    db = empty_db()
+    db.get.return_value = library_file()
+    with used_in("Treatment 'IVF'", "Blog post 'IVF basics'", "Site settings"):
+        media = await media_service.get_media_by_id(db, MEDIA_ID)
+    assert media.reference_count == 3
 
 
 @pytest.mark.asyncio
@@ -570,9 +780,7 @@ async def test_create_and_delete_attachment_lifecycle():
     )
     mock_db.execute.return_value = MagicMock(scalar_one=MagicMock(return_value=fake_created))
 
-    with patch.object(
-        MediaService, "get_media_by_id", new_callable=AsyncMock, return_value=fake_media
-    ):
+    with patch.object(MediaService, "_get_or_404", new_callable=AsyncMock, return_value=fake_media):
         attachment_in = MediaAttachmentCreate(
             media_id=fake_media_id,
             entity_type="treatment",
@@ -597,18 +805,3 @@ async def test_create_and_delete_attachment_lifecycle():
     )
     await media_service.delete_attachment(db=mock_db, attachment_id=fake_att_id)
     mock_db.delete.assert_called_once_with(fake_attachment)
-
-
-@pytest.mark.asyncio
-async def test_get_reference_count():
-    """Verify that get_reference_count sums attachments, story, and treatment links."""
-    fake_media_id = uuid.uuid4()
-    mock_db = AsyncMock()
-
-    res1 = MagicMock(scalar_one=MagicMock(return_value=2))  # 2 attachments
-    res2 = MagicMock(scalar_one=MagicMock(return_value=1))  # 1 story
-    res3 = MagicMock(scalar_one=MagicMock(return_value=0))  # 0 treatments
-    mock_db.execute.side_effect = [res1, res2, res3]
-
-    ref_count = await media_service.get_reference_count(db=mock_db, media_id=fake_media_id)
-    assert ref_count == 3

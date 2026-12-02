@@ -17,7 +17,7 @@ from app.models.faq import FAQ
 from app.models.faq_placement import FAQPlacement
 from app.models.treatment import Treatment
 from app.services import publishing, revalidation
-from tests.helpers import has_condition, log_in, record_refreshes
+from tests.helpers import IMAGE_ONLY, has_condition, library_file, log_in, record_refreshes
 
 URL = "/api/v1/treatments"
 STEP = {"title": "Stimulation", "description": "Daily injections.", "duration": "10–12 days"}
@@ -320,6 +320,31 @@ def test_publish_refuses_until_required_content_is_there(mock_db, refreshed, mis
     assert response.status_code == 422 and message in response.json()["detail"]
     assert treatment.status == "draft" and refreshed == []
     mock_db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("step", ["create", "edit", "publish"])
+@pytest.mark.parametrize("kind", ["image", "document"])
+def test_the_main_image_must_be_an_image_from_the_library(mock_db, redirects, step, kind):
+    """An image is accepted at every step; a PDF is refused and nothing is saved."""
+    media = mock_db.media = library_file(kind)
+    treatment = mock_db.treatment = make_treatment(
+        status="draft", body=BODY, featured_media_id=media.id
+    )
+    image = {"featured_media_id": str(media.id)}
+
+    if step == "create":
+        response = call("post", "", {"title": "Egg Freezing", **image})
+    elif step == "edit":
+        response = call("patch", f"/{treatment.id}", {"lock_version": 3, **image})
+    else:
+        response = publish(treatment)
+
+    if kind == "image":
+        assert response.status_code in (200, 201), response.text
+    else:
+        assert response.status_code == 422
+        assert response.json()["detail"] == IMAGE_ONLY
+        mock_db.commit.assert_not_awaited()
 
 
 def test_publishing_a_draft_puts_it_live(mock_db, refreshed, redirects):

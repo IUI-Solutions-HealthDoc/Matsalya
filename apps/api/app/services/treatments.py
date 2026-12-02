@@ -26,6 +26,7 @@ from app.schemas.treatment import (
     TreatmentUpdate,
 )
 from app.services import publishing
+from app.services.media import check_image
 from app.services.rich_text import has_text
 from app.services.stories import slugify
 
@@ -89,14 +90,6 @@ def _conflict(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
 
-async def _check_media(db: AsyncSession, media_id: uuid.UUID | None) -> None:
-    if media_id is not None and await db.get(Media, media_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="featured_media_id does not match an existing image",
-        )
-
-
 async def _check_slug_free(db: AsyncSession, slug: str, treatment_id: uuid.UUID | None) -> None:
     """Slugs are unique among live treatments (soft-deleted ones don't count)."""
     if slug in RESERVED_SLUGS:
@@ -128,7 +121,7 @@ async def create_treatment(db: AsyncSession, treatment_in: TreatmentCreate) -> T
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Add a title with letters or numbers, or set the address",
         )
-    await _check_media(db, values["featured_media_id"])
+    await check_image(db, values["featured_media_id"])
     await _check_slug_free(db, values["slug"], None)
 
     end = await db.scalar(select(func.coalesce(func.max(Treatment.order) + 1, 0)).where(LIVE))
@@ -146,7 +139,7 @@ async def update_treatment(
     if treatment_in.lock_version != treatment.lock_version:
         raise _conflict("This treatment was changed in another window. Reload it and try again.")
     changes = treatment_in.model_dump(exclude_unset=True, exclude={"lock_version"})
-    await _check_media(db, changes.get("featured_media_id"))
+    await check_image(db, changes.get("featured_media_id"))
     if "slug" in changes:
         await _check_slug_free(db, changes["slug"], treatment.id)
 
@@ -186,7 +179,7 @@ async def publish_treatment(
             detail="Add " + ", ".join(missing) + " before publishing.",
         )
     # The image may have been deleted, or another treatment taken the address, since the edit
-    await _check_media(db, values["featured_media_id"])
+    await check_image(db, values["featured_media_id"])
     await _check_slug_free(db, values["slug"], treatment.id)
 
     old_slug = treatment.slug if treatment.status == "published" else None

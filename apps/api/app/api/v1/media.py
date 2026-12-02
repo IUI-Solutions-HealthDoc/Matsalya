@@ -29,7 +29,8 @@ async def upload_media(
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[User, Depends(can_manage_media)],
     alt_text: Annotated[
-        str | None, Form(description="Required description for image accessibility")
+        str | None,
+        Form(description="Required description for image accessibility (500 characters at most)"),
     ] = None,
 ):
     media = await media_service.create_media(
