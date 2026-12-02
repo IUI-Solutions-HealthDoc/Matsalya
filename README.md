@@ -29,7 +29,7 @@ Matsalya/
 │   │   ├── app/
 │   │   │   ├── (public)/        # Public routes: /, /treatments, /success-stories, /facility, etc.
 │   │   │   ├── admin/           # Protected admin CMS: /admin/enquiries, /admin/treatments, etc.
-│   │   │   └── api/             # Next.js route handlers (/api/revalidate, /api/preview)
+│   │   │   └── api/             # Next.js route handlers (/api/revalidate)
 │   │   ├── components/          # Design system & shared components (<EnquiryForm>, etc.)
 │   │   └── lib/                 # Fetch wrapper and client utilities
 │   │
@@ -94,7 +94,6 @@ COOKIE_SECURE=false
 ALLOWED_ORIGINS=http://localhost:3000
 FRONTEND_URL=http://localhost:3000
 REVALIDATE_SECRET=local-revalidate-secret
-PREVIEW_SECRET=local-preview-secret
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 EMAIL_PROVIDER_KEY=mock-key
 EMAIL_FROM_ADDRESS=care@matsalya.local
@@ -118,7 +117,6 @@ Create `apps/web/.env.local`:
 NEXT_PUBLIC_API_URL=http://localhost:8000
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
 REVALIDATE_SECRET=local-revalidate-secret
-PREVIEW_SECRET=local-preview-secret
 ```
 
 ---

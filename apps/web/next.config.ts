@@ -1,7 +1,25 @@
 import type { NextConfig } from "next";
 
+// Sent with every page. No other site may show ours in a frame (it would allow clickjacking of
+// the admin panel). A full Content-Security-Policy comes later, once tested with Turnstile and fonts.
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // HTTPS only, on the live site only: one week for this host, easy to lengthen later
+  ...(process.env.VERCEL_ENV === "production"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=604800" }]
+    : []),
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   images: {
     remotePatterns: [
       // Local MinIO object storage (Docker)

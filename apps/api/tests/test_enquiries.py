@@ -9,10 +9,10 @@ from pydantic import ValidationError
 from app.core.database import get_db
 from app.main import app
 from app.models.enquiry import Enquiry
-from app.models.rate_limit_bucket import RateLimitBucket
+from app.models.treatment import Treatment
 from app.schemas.enquiry import EnquiryCreate
 from app.services.notifications import NotificationService, notification_service
-from tests.helpers import log_in
+from tests.helpers import has_condition, log_in
 
 
 @pytest.fixture
@@ -111,6 +111,32 @@ def test_submit_enquiry_success():
     assert data["email"] == "ananya@example.com"
     assert data["status"] == "new"
     assert data["consent_policy_version"] == 1
+
+
+@pytest.mark.parametrize("why", ["unknown", "deleted"])
+def test_submit_enquiry_for_a_treatment_that_isnt_offered_is_refused(why):
+    """A treatment page's form sends its treatment, which may be unknown or deleted since."""
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_db.scalar.return_value = None  # no live treatment with that id
+    app.dependency_overrides[get_db] = lambda: mock_db
+    payload = {
+        "name": "Ananya Verma",
+        "phone": "+91 98111 22233",
+        "email": "ananya@example.com",
+        "treatment_id": str(uuid.uuid4()),
+        "consent_given_at": datetime.now(UTC).isoformat(),
+        "consent_policy_version": 1,
+    }
+    with current_policy_version(1):
+        response = TestClient(app).post("/api/v1/enquiries", json=payload)
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "treatment_unavailable"
+    mock_db.add.assert_not_called()
+    looked_up = mock_db.scalar.await_args.args[0]
+    assert has_condition(looked_up, Treatment.deleted_at.is_(None))  # deleted ones don't count
 
 
 def test_submit_enquiry_without_email_is_422():
@@ -293,15 +319,14 @@ def test_submit_enquiry_rejects_failed_turnstile():
 # ------------------------------------------------------------------------------
 
 
+@pytest.mark.real_rate_limit
 def test_submit_enquiry_rate_limit_exceeded():
     """Verify that exceeding rate limit threshold returns HTTP 429."""
     mock_db = AsyncMock()
     now = datetime.now(UTC)
-    existing_bucket = RateLimitBucket(key="enquiry:testclient", count=5, window_start=now)
-
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = existing_bucket
-    mock_db.execute.return_value = mock_scalar
+    counted = MagicMock()
+    counted.scalar_one.return_value = 6  # this IP's 6th request in the window
+    mock_db.execute.return_value = counted
 
     app.dependency_overrides[get_db] = lambda: mock_db
     client = TestClient(app)

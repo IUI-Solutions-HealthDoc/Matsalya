@@ -523,8 +523,8 @@
               }
             }
           },
-          "503": {
-            "description": "consent_unavailable: no published policy",
+          "422": {
+            "description": "treatment_unavailable: deleted or unknown",
             "content": {
               "application/json": {
                 "schema": {
@@ -533,12 +533,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "503": {
+            "description": "consent_unavailable: no published policy",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }

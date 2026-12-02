@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import DBAPIError
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
@@ -12,6 +13,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.csrf import OriginCheckMiddleware
 from app.core.database import AsyncSessionLocal
+from app.core.errors import database_error
 from app.services.media import media_service
 from app.services.notifications import notification_service
 
@@ -58,6 +60,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
 )
+app.add_exception_handler(DBAPIError, database_error)
 
 
 # Defensive Security Headers Middleware
@@ -68,8 +71,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        if settings.COOKIE_SECURE or settings.ENVIRONMENT == "production":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if settings.ENVIRONMENT == "production":
+            # One week, this host only: easy to lengthen once HTTPS is settled everywhere
+            response.headers["Strict-Transport-Security"] = "max-age=604800"
         return response
 
 

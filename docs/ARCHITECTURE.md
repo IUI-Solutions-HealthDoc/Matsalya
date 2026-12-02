@@ -466,7 +466,7 @@ Phase 1 English-only. Use `next-intl` for UI strings from day one. Keep slugs lo
 
 ### 9.2 Content publishing & revalidation
 1. Admin creates content and saves it as a draft.
-2. Admin previews it (Draft Mode + `X-Preview-Secret`) and publishes.
+2. Admin previews it (a staff-only preview page, §9.4) and publishes.
 3. Edits to published content are saved as a draft in `pending_changes`; the live page stays up until the admin publishes them. FAQ edits go live directly.
 4. `lock_version` prevents silent overwrites (409 on conflict).
 5. Slug change → `SlugRedirect` (chains flattened, loops prevented).
@@ -598,12 +598,11 @@ Staging uses a **separate root domain** so production cookies are never sent to 
 DATABASE_URL=
 JWT_SECRET=
 COOKIE_DOMAIN=          # empty in local
-COOKIE_SECURE=false     # true in staging/prod
+COOKIE_SECURE=false     # must be true in production (the API refuses to start otherwise)
 ALLOWED_ORIGINS=
 FRONTEND_URL=
-REVALIDATE_SECRET=
-PREVIEW_SECRET=
-TURNSTILE_SECRET=
+REVALIDATE_SECRET=      # required in production; same value as the frontend's
+TURNSTILE_SECRET=       # the real Cloudflare secret in production, never a test key
 EMAIL_PROVIDER_KEY=
 NOTIFY_EMAIL_TO=
 AUTO_REPLY_FROM=
@@ -615,7 +614,6 @@ R2_ACCOUNT_ID= R2_ACCESS_KEY_ID= R2_SECRET_ACCESS_KEY= R2_BUCKET_NAME= R2_PUBLIC
 NEXT_PUBLIC_API_URL=
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 REVALIDATE_SECRET=
-PREVIEW_SECRET=
 SENTRY_DSN=
 ```
 

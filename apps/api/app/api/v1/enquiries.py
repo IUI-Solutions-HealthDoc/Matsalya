@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
 from app.models.enquiry import Enquiry
+from app.models.treatment import Treatment
 from app.schemas.common import (
     DataEnvelope,
     ErrorDetail,
@@ -37,6 +38,7 @@ ADMIN = [Depends(require_permission(permissions.ENQUIRIES))]
     description="Submit a consultation request from the public website. Triggers confirmation email and clinic alert.",
     responses={
         409: {"model": ErrorEnvelope, "description": "consent_outdated: policy version changed"},
+        422: {"model": ErrorEnvelope, "description": "treatment_unavailable: deleted or unknown"},
         503: {"model": ErrorEnvelope, "description": "consent_unavailable: no published policy"},
     },
 )
@@ -83,7 +85,19 @@ async def create_enquiry(
             "Security challenge verification failed. Please refresh the page and try again.",
         )
 
-    # 5. Create database record
+    # 5. A treatment page's form sends its treatment, which may have been deleted since
+    if enquiry_in.treatment_id and not await db.scalar(
+        select(Treatment.id).where(
+            Treatment.id == enquiry_in.treatment_id, Treatment.deleted_at.is_(None)
+        )
+    ):
+        return _error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "treatment_unavailable",
+            "This treatment is no longer offered. Please refresh the page and try again.",
+        )
+
+    # 6. Create database record
     enquiry_data = enquiry_in.model_dump(exclude={"honeypot", "turnstile_token"})
     now = utc_now()
     enquiry = Enquiry(
