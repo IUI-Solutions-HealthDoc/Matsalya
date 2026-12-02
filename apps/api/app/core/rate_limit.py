@@ -2,7 +2,8 @@ import ipaddress
 from datetime import timedelta
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import case
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -19,32 +20,34 @@ async def enforce_rate_limit(
     """
     Enforces a database-backed rate limit using the rate_limit_buckets table.
     Shared across multiple server instances.
+
+    One statement creates the counter or adds one to it (starting again when the window has
+    passed) and returns the new count, so requests arriving at the same moment can neither
+    clash on creating it (a 500) nor be counted as one.
     """
     now = utc_now()
-    result = await db.execute(select(RateLimitBucket).where(RateLimitBucket.key == key))
-    bucket = result.scalar_one_or_none()
+    bucket = RateLimitBucket.__table__.c
+    window_over = bucket.window_start < now - timedelta(seconds=window_seconds)
+    stmt = (
+        insert(RateLimitBucket)
+        .values(key=key, count=1, window_start=now)
+        .on_conflict_do_update(
+            index_elements=[bucket.key],
+            set_={
+                "count": case((window_over, 1), else_=bucket.count + 1),
+                "window_start": case((window_over, now), else_=bucket.window_start),
+            },
+        )
+        .returning(bucket.count)
+    )
+    count = (await db.execute(stmt)).scalar_one()
+    await db.commit()
 
-    if not isinstance(bucket, RateLimitBucket):
-        bucket = RateLimitBucket(key=key, count=1, window_start=now)
-        db.add(bucket)
-        await db.commit()
-        return
-
-    # Check if window has expired
-    if now - bucket.window_start > timedelta(seconds=window_seconds):
-        bucket.count = 1
-        bucket.window_start = now
-        await db.commit()
-        return
-
-    if bucket.count >= limit:
+    if count > limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many requests. Please wait a few minutes before submitting again.",
         )
-
-    bucket.count += 1
-    await db.commit()
 
 
 def _is_trusted_proxy(ip_str: str) -> bool:

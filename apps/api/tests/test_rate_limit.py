@@ -1,9 +1,15 @@
+import asyncio
+import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException, Request, status
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, select, text
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.database import get_db
@@ -79,89 +85,103 @@ def test_get_client_ip_fallback_to_default(monkeypatch):
     assert get_client_ip(request) == "127.0.0.1"
 
 
-@pytest.mark.asyncio
-async def test_enforce_rate_limit_first_request_creates_bucket():
-    mock_db = AsyncMock()
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = None
-    mock_db.execute.return_value = mock_scalar
-
-    await enforce_rate_limit(mock_db, key="test:key", limit=5, window_seconds=60)
-
-    assert mock_db.add.called
-    assert mock_db.commit.called
-    added_bucket = mock_db.add.call_args[0][0]
-    assert added_bucket.key == "test:key"
-    assert added_bucket.count == 1
+# --- The limiter: one statement that creates or adds to the counter ----------------------
 
 
-@pytest.mark.asyncio
-async def test_enforce_rate_limit_increments_within_limit():
-    mock_db = AsyncMock()
-    bucket = RateLimitBucket(
-        key="test:key",
-        count=3,
-        window_start=datetime.now(UTC),
-    )
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = bucket
-    mock_db.execute.return_value = mock_scalar
-
-    await enforce_rate_limit(mock_db, key="test:key", limit=5, window_seconds=60)
-
-    assert bucket.count == 4
-    assert mock_db.commit.called
+def _counting_db(count: int) -> AsyncMock:
+    """A fake database whose counter comes back as `count` after this request."""
+    db = AsyncMock()
+    result = MagicMock()
+    result.scalar_one.return_value = count
+    db.execute.return_value = result
+    return db
 
 
-@pytest.mark.asyncio
-async def test_enforce_rate_limit_exceeded_raises_429():
-    mock_db = AsyncMock()
-    bucket = RateLimitBucket(
-        key="test:key",
-        count=5,
-        window_start=datetime.now(UTC),
-    )
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = bucket
-    mock_db.execute.return_value = mock_scalar
+async def test_the_counter_is_created_or_increased_in_one_statement():
+    db = _counting_db(1)
+    await enforce_rate_limit(db, key="test:key", limit=5, window_seconds=60)
 
+    db.add.assert_not_called()  # no "look up, then add" that two requests could both do
+    assert db.execute.await_count == 1
+    sql = str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "ON CONFLICT (key) DO UPDATE" in sql
+    assert "RETURNING rate_limit_buckets.count" in sql
+    db.commit.assert_awaited_once()
+
+
+@pytest.mark.parametrize("count", [1, 4, 5])
+async def test_requests_up_to_the_limit_are_allowed(count):
+    await enforce_rate_limit(_counting_db(count), key="test:key", limit=5, window_seconds=60)
+
+
+async def test_the_request_after_the_limit_gets_429():
     with pytest.raises(HTTPException) as exc_info:
-        await enforce_rate_limit(mock_db, key="test:key", limit=5, window_seconds=60)
+        await enforce_rate_limit(_counting_db(6), key="test:key", limit=5, window_seconds=60)
 
     assert exc_info.value.status_code == status.HTTP_429_TOO_MANY_REQUESTS
     assert "Too many requests" in exc_info.value.detail
 
 
-@pytest.mark.asyncio
-async def test_enforce_rate_limit_window_expired_resets():
-    mock_db = AsyncMock()
-    expired_time = datetime.now(UTC) - timedelta(seconds=120)
-    bucket = RateLimitBucket(
-        key="test:key",
-        count=5,
-        window_start=expired_time,
-    )
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = bucket
-    mock_db.execute.return_value = mock_scalar
-
-    await enforce_rate_limit(mock_db, key="test:key", limit=5, window_seconds=60)
-
-    assert bucket.count == 1
-    assert bucket.window_start > expired_time
-    assert mock_db.commit.called
+# --- The same limiter on the real local Postgres -----------------------------------------
 
 
+@pytest.fixture
+async def postgres():
+    """Sessions on the local Postgres (own engine, so it belongs to this test's event loop)."""
+    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("select 1 from rate_limit_buckets limit 1"))
+    except Exception:  # noqa: BLE001 - no database here (e.g. CI): skip, don't fail
+        await engine.dispose()
+        pytest.skip("local Postgres not reachable")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    key = f"test-rate-limit:{uuid.uuid4()}"
+    yield sessions, key
+    async with sessions() as db:
+        await db.execute(delete(RateLimitBucket).where(RateLimitBucket.key == key))
+        await db.commit()
+    await engine.dispose()
+
+
+async def _count(sessions, key: str) -> int:
+    async with sessions() as db:
+        return await db.scalar(select(RateLimitBucket.count).where(RateLimitBucket.key == key))
+
+
+async def _one_request(sessions, key: str) -> int:
+    async with sessions() as db:
+        try:
+            await enforce_rate_limit(db, key=key, limit=5, window_seconds=600)
+            return 200
+        except HTTPException as refused:
+            return refused.status_code
+
+
+@pytest.mark.needs_postgres
+async def test_requests_at_the_same_moment_never_crash_and_all_count(postgres):
+    sessions, key = postgres
+    answers = await asyncio.gather(*[_one_request(sessions, key) for _ in range(8)])
+
+    assert sorted(answers) == [200] * 5 + [429] * 3  # exactly the limit gets through
+    assert await _count(sessions, key) == 8
+
+
+@pytest.mark.needs_postgres
+async def test_a_finished_window_starts_counting_again(postgres):
+    sessions, key = postgres
+    async with sessions() as db:
+        old = datetime.now(UTC) - timedelta(hours=1)
+        db.add(RateLimitBucket(key=key, count=9, window_start=old))
+        await db.commit()
+
+    assert await _one_request(sessions, key) == 200
+    assert await _count(sessions, key) == 1
+
+
+@pytest.mark.real_rate_limit
 def test_call_click_rate_limit_exceeded():
-    mock_db = AsyncMock()
-    bucket = RateLimitBucket(
-        key="call_click:127.0.0.1",
-        count=20,
-        window_start=datetime.now(UTC),
-    )
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = bucket
-    mock_db.execute.return_value = mock_scalar
+    mock_db = _counting_db(21)  # the 21st click in the window; the limit is 20
 
     app.dependency_overrides[get_db] = lambda: mock_db
     try:
