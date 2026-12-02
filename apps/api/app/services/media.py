@@ -9,13 +9,18 @@ import aioboto3
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image, ImageOps
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Text, cast, delete, func, select, update
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
+from app.core.errors import has_null_character
+from app.models.blog_post import BlogPost
 from app.models.media import Media, MediaAttachment
+from app.models.page import Page
+from app.models.page_version import PageVersion
+from app.models.site_settings import SiteSettings
 from app.models.success_story import SuccessStory
 from app.models.treatment import Treatment
 from app.schemas.media import MediaAttachmentCreate
@@ -37,10 +42,49 @@ ALLOWED_DOCUMENT_TYPES: dict[str, str] = {
 
 # 10 MB maximum file size limit
 MAX_FILE_SIZE: int = 10 * 1024 * 1024
+MAX_ALT_TEXT: int = 500  # the description column's size
 # Downscale if width or height exceeds 2560px
 MAX_IMAGE_DIMENSION: int = 2560
-# Guard against image decompression bombs (cap at 50 megapixels)
-Image.MAX_IMAGE_PIXELS = 50_000_000
+# Guard against image decompression bombs: images over 50 megapixels are refused before
+# decoding. Pillow's own check is a second safety net (it only refuses above twice its limit).
+MAX_IMAGE_PIXELS: int = 50_000_000
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+TOO_LARGE = "Image is too large: the most allowed is 50 megapixels."
+
+# Content that can use a library file, and the columns that link to one directly
+CONTENT = (
+    (Treatment, "Treatment"),
+    (SuccessStory, "Success story"),
+    (BlogPost, "Blog post"),
+    (Page, "Page"),
+)
+IMAGE_LINKS = (Treatment.featured_media_id, SuccessStory.featured_media_id, BlogPost.cover_media_id)
+MAX_NAMED_USES = 5
+
+
+def _mentions(model, media_id: uuid.UUID):
+    """The row, read as JSON text, contains the file's id: in an image column, in a picture's
+    address inside article text ("uploads/<id>.png"), or in unpublished edits."""
+    return cast(func.to_jsonb(model.__table__.table_valued()), Text).contains(str(media_id))
+
+
+async def check_image(db: AsyncSession, media_id: uuid.UUID | None) -> None:
+    """A picture spot (cover, main image, logo, favicon) holds an image from the library,
+    never a PDF or a file that doesn't exist."""
+    if media_id is None:
+        return
+    media = await db.get(Media, media_id)
+    if media is None or media.kind != "image":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Please choose an image from the media library.",
+        )
+
+
+def _in_use_message(uses: list[str]) -> str:
+    more = len(uses) - MAX_NAMED_USES
+    names = ", ".join(uses[:MAX_NAMED_USES]) + (f" and {more} more" if more > 0 else "")
+    return f"This file is still used in: {names}. Remove it from there first."
 
 
 def validate_file_magic_bytes(content: bytes, mime_type: str) -> bool:
@@ -161,6 +205,9 @@ class MediaService:
         """
         try:
             with Image.open(io.BytesIO(raw_bytes)) as img:
+                # The size is known from the file header, before the picture is decoded
+                if img.width * img.height > MAX_IMAGE_PIXELS:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=TOO_LARGE)
                 # Auto-orient based on EXIF metadata (e.g. mobile phone photos)
                 img = ImageOps.exif_transpose(img)
 
@@ -194,15 +241,15 @@ class MediaService:
 
                 clean_bytes = output_buffer.getvalue()
                 return clean_bytes, width, height
+        except HTTPException:
+            raise
         except Image.DecompressionBombError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Image resolution exceeds safe limits (decompression bomb protection).",
-            ) from e
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=TOO_LARGE) from e
         except Exception as e:
+            logger.info("Image upload refused: %s", e)  # the technical reason stays in the log
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid image file: {e!s}",
+                detail="This file is damaged or isn't a real image.",
             ) from e
 
     async def _read_file_capped(self, file: UploadFile) -> bytes:
@@ -247,6 +294,11 @@ class MediaService:
           - EXIF stripping and resolution capping for images
           - Strict file extension assignment based on validated format
         """
+        if alt_text and len(alt_text) > MAX_ALT_TEXT:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"The description is too long. Please use {MAX_ALT_TEXT} characters or fewer.",
+            )
         raw_content = await self._read_file_capped(file)
         mime_type = (file.content_type or "application/octet-stream").lower()
 
@@ -314,7 +366,19 @@ class MediaService:
         )
 
         db.add(media)
-        await db.commit()
+        try:
+            await db.commit()
+        except Exception as exc:
+            # The record wasn't saved, so don't leave its file in storage
+            await db.rollback()
+            await self.delete_file_from_s3(storage_key)
+            if isinstance(exc, DBAPIError) and has_null_character(exc):
+                raise  # bad input: the API's error handler answers 422
+            logger.exception("Saving media record %s failed", media_id)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The file was not saved. Please try again.",
+            ) from exc
         await db.refresh(media)
         return media
 
@@ -353,91 +417,76 @@ class MediaService:
         items = items_res.scalars().all()
 
         for item in items:
-            item.reference_count = await self.get_reference_count(db, item.id)
+            item.reference_count = len(await self.find_uses(db, item.id))
 
         return items, total
 
-    async def get_reference_count(self, db: AsyncSession, media_id: uuid.UUID) -> int:
-        """Calculates total references to this media asset across the database."""
-        att_count = (
-            await db.execute(
-                select(func.count(MediaAttachment.id)).where(MediaAttachment.media_id == media_id)
-            )
-        ).scalar_one()
+    async def find_uses(self, db: AsyncSession, media_id: uuid.UUID) -> list[str]:
+        """Every place a library file is used, e.g. "Blog post 'IVF basics'". Deleted content
+        doesn't count, so a file used only by deleted items can be deleted."""
+        uses: list[str] = []
+        for model, label in CONTENT:
+            stmt = select(model.title).where(model.deleted_at.is_(None), _mentions(model, media_id))
+            uses += [f"{label} '{title}'" for title in await db.scalars(stmt.order_by(model.title))]
 
-        story_count = (
-            await db.execute(
-                select(func.count(SuccessStory.id)).where(
-                    SuccessStory.featured_media_id == media_id
-                )
-            )
-        ).scalar_one()
+        live_page = Page.deleted_at.is_(None)
+        galleries = select(Page.title).join(MediaAttachment, MediaAttachment.entity_id == Page.id)
+        galleries = galleries.where(
+            MediaAttachment.entity_type == "page", MediaAttachment.media_id == media_id, live_page
+        )
+        uses += [f"Gallery on '{title}'" for title in await db.scalars(galleries)]
+        others = select(func.count()).where(
+            MediaAttachment.media_id == media_id, MediaAttachment.entity_type != "page"
+        )
+        uses += ["Other attachment"] * await db.scalar(others)
 
-        treatment_count = (
-            await db.execute(
-                select(func.count(Treatment.id)).where(Treatment.featured_media_id == media_id)
-            )
-        ).scalar_one()
+        versions = select(Page.title, PageVersion.version).join(
+            Page, Page.id == PageVersion.page_id
+        )
+        versions = versions.where(live_page, _mentions(PageVersion, media_id))
+        uses += [f"Page '{t}' version {v}" for t, v in await db.execute(versions)]
 
-        return att_count + story_count + treatment_count
+        settings_row = select(func.count()).select_from(SiteSettings)
+        if await db.scalar(settings_row.where(_mentions(SiteSettings, media_id))):
+            uses.append("Site settings")
+        return uses
 
-    async def get_media_by_id(self, db: AsyncSession, media_id: uuid.UUID) -> Media:
-        """Retrieves a single media record by ID or raises 404."""
-        stmt = select(Media).where(Media.id == media_id)
-        result = await db.execute(stmt)
-        media = result.scalar_one_or_none()
+    async def _get_or_404(self, db: AsyncSession, media_id: uuid.UUID) -> Media:
+        media = await db.get(Media, media_id)
         if not media:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Media asset not found.",
             )
-        media.reference_count = await self.get_reference_count(db, media.id)
+        return media
+
+    async def get_media_by_id(self, db: AsyncSession, media_id: uuid.UUID) -> Media:
+        """Retrieves a single media record by ID or raises 404."""
+        media = await self._get_or_404(db, media_id)
+        media.reference_count = len(await self.find_uses(db, media.id))
         return media
 
     async def delete_media(self, db: AsyncSession, media_id: uuid.UUID) -> None:
         """
-        Deletes a media asset from both S3 and the database.
-        Enforces Section 8 & 9.3 rule: deletion is blocked (HTTP 409) if the media
-        is referenced by any MediaAttachment, SuccessStory, or other entity.
-
-        Ensures transactional integrity:
-          - Database deletion is committed FIRST.
-          - If foreign key integrity error occurs, 409 is raised and S3 is not modified.
-          - Only after successful DB commit is the file removed from S3 storage.
+        Deletes a library file. Refused (409, naming where) while any live content uses it.
+        The database row is deleted and committed first; the stored file only after that.
         """
-        media = await self.get_media_by_id(db, media_id)
+        media = await self._get_or_404(db, media_id)
+        if uses := await self.find_uses(db, media_id):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_in_use_message(uses))
 
-        # 1. Proactive check for references in MediaAttachment
-        attachment_check = await db.execute(
-            select(func.count(MediaAttachment.id)).where(MediaAttachment.media_id == media_id)
-        )
-        if attachment_check.scalar_one() > 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot delete media: it is currently attached to one or more pages/galleries.",
+        # Links left on deleted content (and galleries of deleted pages) would block the delete
+        for column in IMAGE_LINKS:
+            model = column.class_
+            stmt = update(model).where(column == media_id, model.deleted_at.is_not(None))
+            await db.execute(stmt.values({column.key: None}))
+        deleted_pages = select(Page.id).where(Page.deleted_at.is_not(None))
+        await db.execute(
+            delete(MediaAttachment).where(
+                MediaAttachment.media_id == media_id, MediaAttachment.entity_id.in_(deleted_pages)
             )
-
-        # 2. Proactive check for references in SuccessStory (featured_media_id)
-        story_check = await db.execute(
-            select(func.count(SuccessStory.id)).where(SuccessStory.featured_media_id == media_id)
         )
-        if story_check.scalar_one() > 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot delete media: it is currently used as the featured image for a Success Story.",
-            )
 
-        # 3. Proactive check for references in Treatment (featured_media_id)
-        treatment_check = await db.execute(
-            select(func.count(Treatment.id)).where(Treatment.featured_media_id == media_id)
-        )
-        if treatment_check.scalar_one() > 0:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot delete media: it is currently used as the featured image for a Treatment.",
-            )
-
-        # 4. Delete database row first within transaction
         try:
             await db.delete(media)
             await db.commit()
@@ -457,7 +506,7 @@ class MediaService:
         attachment_in: MediaAttachmentCreate,
     ) -> MediaAttachment:
         """Attaches an existing media asset to a page or entity (e.g. facility gallery)."""
-        await self.get_media_by_id(db, attachment_in.media_id)
+        await self._get_or_404(db, attachment_in.media_id)
 
         attachment = MediaAttachment(
             media_id=attachment_in.media_id,

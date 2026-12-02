@@ -36,6 +36,7 @@ export function MediaPicker({
   const [activeTab, setActiveTab] = React.useState<PickerTab>("library");
   const [picked, setPicked] = React.useState<MediaItem | null>(null);
 
+  // Opens on the allowed kind, so the first list never holds other files
   const {
     items,
     meta,
@@ -44,17 +45,9 @@ export function MediaPicker({
     setKindFilter,
     searchQuery,
     setSearchQuery,
-    currentPage,
     setCurrentPage,
     uploadMedia,
-  } = useMediaLibrary();
-
-  // Sync initial kind filter based on allowedKind
-  React.useEffect(() => {
-    if (allowedKind !== "all") {
-      setKindFilter(allowedKind);
-    }
-  }, [allowedKind, setKindFilter]);
+  } = useMediaLibrary(allowedKind);
 
   // Reset tab and selection when modal opens
   React.useEffect(() => {
@@ -83,6 +76,11 @@ export function MediaPicker({
       title={title}
       description="Choose an existing asset from the hospital library or upload a new file."
       size="xl"
+      footer={
+        activeTab === "library" && (
+          <PickerFooter picked={picked} onCancel={onClose} onConfirm={handleConfirm} />
+        )
+      }
     >
       <div className="flex flex-col gap-4">
         {/* Navigation Tabs */}
@@ -104,43 +102,19 @@ export function MediaPicker({
               onSearchChange={setSearchQuery}
               onOpenUpload={() => setActiveTab("upload")}
               totalCount={meta.total}
+              showKindFilter={allowedKind === "all"}
             />
 
-            <div className="max-h-[48vh] overflow-y-auto pr-1">
-              <MediaGrid
-                items={items}
-                meta={meta}
-                isLoading={isLoading}
-                onSelect={(media) => setPicked(media)}
-                onOpenUpload={() => setActiveTab("upload")}
-                onPageChange={setCurrentPage}
-                hasSearchQuery={Boolean(searchQuery)}
-              />
-            </div>
-
-            {/* Footer with Selected Preview & Confirmation */}
-            <div className="flex items-center justify-between border-t pt-4">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground truncate max-w-sm">
-                {picked ? (
-                  <>
-                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span className="font-semibold text-foreground truncate">
-                      Selected: {picked.filename}
-                    </span>
-                  </>
-                ) : (
-                  <span>Click any asset above to select</span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={onClose}>
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={handleConfirm} disabled={!picked}>
-                  Attach Selected
-                </Button>
-              </div>
-            </div>
+            <MediaGrid
+              items={items}
+              meta={meta}
+              isLoading={isLoading}
+              onSelect={(media) => setPicked(media)}
+              onOpenUpload={() => setActiveTab("upload")}
+              onPageChange={setCurrentPage}
+              hasSearchQuery={Boolean(searchQuery)}
+              selectedId={picked?.id}
+            />
           </div>
         )}
 
@@ -161,5 +135,37 @@ export function MediaPicker({
         )}
       </div>
     </Modal>
+  );
+}
+
+interface PickerFooterProps {
+  picked: MediaItem | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+/** Pinned under the library, so the buttons stay in view while scrolling. */
+function PickerFooter({ picked, onCancel, onConfirm }: PickerFooterProps) {
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        {picked ? (
+          <>
+            <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span className="truncate font-semibold text-foreground">Selected: {picked.filename}</span>
+          </>
+        ) : (
+          <span>Click a file to select it</span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="sm" onClick={onConfirm} disabled={!picked}>
+          Attach Selected
+        </Button>
+      </div>
+    </div>
   );
 }

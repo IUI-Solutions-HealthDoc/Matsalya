@@ -16,10 +16,14 @@ def _sqlstate(exc: DBAPIError) -> str | None:
     )
 
 
+def has_null_character(exc: DBAPIError) -> bool:
+    return _sqlstate(exc) == NULL_CHARACTER
+
+
 async def database_error(request: Request, exc: DBAPIError) -> JSONResponse:
     """A null character in what was sent is bad input (422), not a server error. Every other
     database error is raised again, so it stays a logged 500."""
-    if _sqlstate(exc) == NULL_CHARACTER:
+    if has_null_character(exc):
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={"detail": "The request contains a null character (\\0), which isn't allowed."},

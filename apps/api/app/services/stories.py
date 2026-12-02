@@ -26,6 +26,7 @@ from app.schemas.success_story import (
     StoryCreate,
     StoryUpdate,
 )
+from app.services.media import check_image
 from app.services.publishing import record_slug_redirect
 from app.services.rich_text import has_text
 
@@ -108,9 +109,7 @@ async def _check_references(db: AsyncSession, changes: dict[str, Any]) -> None:
         )
         if found is None:
             raise _unprocessable("treatment_id does not match an existing treatment")
-    media_id = changes.get("featured_media_id")
-    if media_id is not None and await db.get(Media, media_id) is None:
-        raise _unprocessable("featured_media_id does not match an existing image")
+    await check_image(db, changes.get("featured_media_id"))
 
 
 async def _check_slug_free(db: AsyncSession, slug: str, story_id: uuid.UUID | None) -> None:

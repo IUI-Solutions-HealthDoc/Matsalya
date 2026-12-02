@@ -91,12 +91,3 @@ async def check_slug_free(db: AsyncSession, slug: str, post_id: uuid.UUID) -> No
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Slug '{slug}' is already in use by another article.",
         )
-
-
-async def check_cover(db: AsyncSession, media_id: uuid.UUID | None) -> None:
-    if media_id:
-        found = await db.execute(select(Media).where(Media.id == media_id))
-        if not found.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Cover media not found"
-            )

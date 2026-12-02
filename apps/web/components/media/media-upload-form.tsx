@@ -190,6 +190,7 @@ export function MediaUploadForm({
           <Input
             value={altText}
             onChange={(e) => setAltText(e.target.value)}
+            maxLength={500}
             placeholder="e.g. Cleanroom embryology station with laminar airflow cabinet"
             className="text-xs"
             required

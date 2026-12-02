@@ -2,6 +2,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,41 +35,42 @@ from app.services.sessions import end_all_sessions
 router = APIRouter()
 
 
-def _set_auth_cookies(
-    response: Response,
-    access_token: str,
-    refresh_token: str,
-) -> None:
-    """Helper to set secure httpOnly cookies for access and refresh tokens."""
-    cookie_domain = settings.COOKIE_DOMAIN if settings.COOKIE_DOMAIN else None
+def _cookie_options() -> dict:
+    """The login cookies' settings. Setting and deleting share them: a browser ignores a
+    deletion whose domain, path or Secure flag differs from the cookie it should remove."""
+    return {
+        "domain": settings.COOKIE_DOMAIN or None,
+        "path": "/",
+        "secure": settings.COOKIE_SECURE,
+        "httponly": True,
+        "samesite": "lax",
+    }
 
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        httponly=True,
-        samesite="lax",
-        secure=settings.COOKIE_SECURE,
-        domain=cookie_domain,
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        max_age=settings.REFRESH_TOKEN_EXPIRE_HOURS * 3600,
-        httponly=True,
-        samesite="lax",
-        secure=settings.COOKIE_SECURE,
-        domain=cookie_domain,
-        path="/",
-    )
+
+def _set_access_cookie(response: Response, access_token: str) -> None:
+    max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    response.set_cookie("access_token", access_token, max_age=max_age, **_cookie_options())
+
+
+def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+    """Sets the httpOnly access and refresh cookies."""
+    _set_access_cookie(response, access_token)
+    max_age = settings.REFRESH_TOKEN_EXPIRE_HOURS * 3600
+    response.set_cookie("refresh_token", refresh_token, max_age=max_age, **_cookie_options())
 
 
 def _clear_auth_cookies(response: Response) -> None:
-    """Helper to clear access and refresh cookies."""
-    cookie_domain = settings.COOKIE_DOMAIN if settings.COOKIE_DOMAIN else None
-    response.delete_cookie(key="access_token", path="/", domain=cookie_domain)
-    response.delete_cookie(key="refresh_token", path="/", domain=cookie_domain)
+    """Deletes the access and refresh cookies."""
+    for key in ("access_token", "refresh_token"):
+        response.delete_cookie(key, **_cookie_options())
+
+
+def _session_refused(detail: str) -> JSONResponse:
+    """A 401 that also deletes the browser's dead login cookies. Raising HTTPException would
+    drop them, and the website, still seeing cookies, would keep the person off the login page."""
+    refusal = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": detail})
+    _clear_auth_cookies(refusal)
+    return refusal
 
 
 @router.post(
@@ -170,17 +172,13 @@ async def refresh_session(
     db: Annotated[AsyncSession, Depends(get_db)],
     payload: RefreshTokenRequest | None = None,
     refresh_token_cookie: Annotated[str | None, Cookie(alias="refresh_token")] = None,
-) -> DataEnvelope[TokenResponse]:
+) -> DataEnvelope[TokenResponse] | JSONResponse:
     raw_token = (
         payload.refresh_token if payload and payload.refresh_token else None
     ) or refresh_token_cookie
 
     if not raw_token:
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token missing",
-        )
+        return _session_refused("Refresh token missing")
 
     token_hashed = hash_token(raw_token)
     stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hashed)
@@ -188,11 +186,7 @@ async def refresh_session(
     token_record = result.scalar_one_or_none()
 
     if not token_record:
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token",
-        )
+        return _session_refused("Invalid refresh token")
 
     now = utc_now()
 
@@ -219,17 +213,7 @@ async def refresh_session(
                             "tv": getattr(user, "token_version", 1),
                         },
                     )
-                    cookie_domain = settings.COOKIE_DOMAIN if settings.COOKIE_DOMAIN else None
-                    response.set_cookie(
-                        key="access_token",
-                        value=new_access_token,
-                        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-                        httponly=True,
-                        samesite="lax",
-                        secure=settings.COOKIE_SECURE,
-                        domain=cookie_domain,
-                        path="/",
-                    )
+                    _set_access_cookie(response, new_access_token)
                     return DataEnvelope(
                         data=TokenResponse(
                             access_token=new_access_token,
@@ -246,21 +230,13 @@ async def refresh_session(
             .values(revoked_at=now)
         )
         await db.commit()
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token already revoked; suspicious reuse detected",
-        )
+        return _session_refused("Refresh token already revoked; suspicious reuse detected")
 
     # Expiry Check
     if token_record.expires_at <= now:
         token_record.revoked_at = now
         await db.commit()
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token has expired",
-        )
+        return _session_refused("Refresh token has expired")
 
     # Idle Timeout Check (30 minutes)
     idle_cutoff = token_record.last_used_at + timedelta(
@@ -269,11 +245,7 @@ async def refresh_session(
     if now > idle_cutoff:
         token_record.revoked_at = now
         await db.commit()
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired due to inactivity",
-        )
+        return _session_refused("Session expired due to inactivity")
 
     # Absolute Session Limit Check (8 hours from initial session_started_at)
     session_max_cutoff = token_record.session_started_at + timedelta(
@@ -282,11 +254,7 @@ async def refresh_session(
     if now > session_max_cutoff:
         token_record.revoked_at = now
         await db.commit()
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Maximum session duration reached, please log in again",
-        )
+        return _session_refused("Maximum session duration reached, please log in again")
 
     # Fetch User
     user_stmt = select(User).where(User.id == token_record.user_id)
@@ -296,11 +264,7 @@ async def refresh_session(
     if not user or not user.is_active:
         token_record.revoked_at = now
         await db.commit()
-        _clear_auth_cookies(response)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is inactive or not found",
-        )
+        return _session_refused("User account is inactive or not found")
 
     # Rotate Token: Mark old token revoked and link to new token
     new_raw_token = generate_refresh_token()

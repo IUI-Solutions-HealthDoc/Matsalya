@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -9,11 +9,11 @@ from app.core import permissions
 from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.base import utc_now
-from app.models.media import Media
 from app.models.site_settings import DEFAULT_SETTINGS_ID, SiteSettings
 from app.schemas.common import DataEnvelope
 from app.schemas.site_settings import SiteSettingsRead, SiteSettingsUpdate
 from app.services import revalidation
+from app.services.media import check_image
 
 router = APIRouter()
 
@@ -84,25 +84,8 @@ async def update_site_settings(
     settings = await get_or_create_settings(db)
     update_data = settings_in.model_dump(exclude_unset=True)
 
-    # Validate logo_media_id if provided
-    if "logo_media_id" in update_data and update_data["logo_media_id"] is not None:
-        media_res = await db.execute(select(Media).where(Media.id == update_data["logo_media_id"]))
-        if not media_res.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Logo media asset with ID '{update_data['logo_media_id']}' not found",
-            )
-
-    # Validate favicon_media_id if provided
-    if "favicon_media_id" in update_data and update_data["favicon_media_id"] is not None:
-        media_res = await db.execute(
-            select(Media).where(Media.id == update_data["favicon_media_id"])
-        )
-        if not media_res.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Favicon media asset with ID '{update_data['favicon_media_id']}' not found",
-            )
+    for field in ("logo_media_id", "favicon_media_id"):
+        await check_image(db, update_data.get(field))
 
     for field, val in update_data.items():
         setattr(settings, field, val)

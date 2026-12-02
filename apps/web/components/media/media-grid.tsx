@@ -17,6 +17,7 @@ export interface MediaGridProps {
   onOpenUpload: () => void;
   onPageChange: (newPage: number) => void;
   hasSearchQuery: boolean;
+  selectedId?: string; // a picker's current choice, highlighted
 }
 
 export function MediaGrid({
@@ -27,6 +28,7 @@ export function MediaGrid({
   onOpenUpload,
   onPageChange,
   hasSearchQuery,
+  selectedId,
 }: MediaGridProps) {
   // Skeleton Loading Grid
   if (isLoading) {
@@ -78,6 +80,7 @@ export function MediaGrid({
             key={item.id}
             media={item}
             onSelect={onSelect}
+            isSelected={item.id === selectedId}
           />
         ))}
       </div>

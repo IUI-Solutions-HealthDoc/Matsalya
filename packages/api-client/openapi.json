@@ -6436,7 +6436,7 @@
               }
             ],
             "title": "Alt Text",
-            "description": "Required description for image accessibility"
+            "description": "Required description for image accessibility (500 characters at most)"
           }
         },
         "type": "object",

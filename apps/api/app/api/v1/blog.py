@@ -14,11 +14,11 @@ from app.core.auth import require_permission
 from app.core.database import get_db
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
-from app.models.media import Media
 from app.schemas.blog_post import BlogPostAdmin, BlogPostCreate, BlogPostRead, BlogPostUpdate
 from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMeta
 from app.services import blog as drafts
 from app.services import publishing, revalidation
+from app.services.media import check_image
 
 router = APIRouter()
 
@@ -248,14 +248,7 @@ async def create_blog_post(
     if existing.scalar_one_or_none():
         slug = f"{slug}-{uuid.uuid4().hex[:6]}"
 
-    # 2. Check cover media if provided
-    if post_in.cover_media_id:
-        media_res = await db.execute(select(Media).where(Media.id == post_in.cover_media_id))
-        if not media_res.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Cover media with ID '{post_in.cover_media_id}' not found",
-            )
+    await check_image(db, post_in.cover_media_id)
 
     now = utc_now()
     published_at = now if post_in.status == "published" else None
@@ -338,7 +331,7 @@ async def update_blog_post(
     if changes.get("slug") is not None and changes["slug"] != drafts.draft_values(post)["slug"]:
         await drafts.check_slug_free(db, changes["slug"], post.id)
     if "cover_media_id" in changes:
-        await drafts.check_cover(db, changes["cover_media_id"])
+        await check_image(db, changes["cover_media_id"])
 
     live_slug = post.slug if post.status == "published" else None
     publish_now = (post_update.status or "").lower() == "published"
@@ -427,7 +420,7 @@ async def publish_blog_post(
     values = drafts.draft_values(post)
     if values["slug"] != post.slug:  # a waiting rename: the address may have been taken since
         await drafts.check_slug_free(db, values["slug"], post.id)
-    await drafts.check_cover(db, values["cover_media_id"])  # the image may have been deleted since
+    await check_image(db, values["cover_media_id"])  # the image may have been deleted since
 
     live_slug = post.slug if post.status == "published" else None
     _apply(post, values)

@@ -1,20 +1,23 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { authFetch } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-error";
 import { MediaItem, MediaKindFilter, PaginationMeta } from "./media-types";
 
 // Media routes are admin-only: authFetch sends the login cookie (relative URLs go
 // through the Next.js proxy, same-origin) and refreshes an expired session once
 
-export function useMediaLibrary() {
+/** initialKind: a picker that only takes images starts on images, so it never shows other files. */
+export function useMediaLibrary(initialKind: MediaKindFilter = "all") {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({ page: 1, page_size: 20, total: 0 });
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const latestRequest = useRef(0); // an older list answering late must not replace a newer one
 
   // Filters
-  const [kindFilter, setKindFilter] = useState<MediaKindFilter>("all");
+  const [kindFilter, setKindFilter] = useState<MediaKindFilter>(initialKind);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -27,6 +30,8 @@ export function useMediaLibrary() {
 
   // Fetch Media List
   const fetchMedia = useCallback(async () => {
+    const request = ++latestRequest.current;
+    const isLatest = () => request === latestRequest.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -47,12 +52,13 @@ export function useMediaLibrary() {
         throw new Error(`Failed to load media assets (${res.status})`);
       }
       const json = await res.json();
+      if (!isLatest()) return;
       setItems(json.data || []);
       setMeta(json.meta || { page: 1, page_size: 20, total: 0 });
     } catch (err: any) {
-      setError(err.message || "Failed to load media assets");
+      if (isLatest()) setError(err.message || "Failed to load media assets");
     } finally {
-      setIsLoading(false);
+      if (isLatest()) setIsLoading(false);
     }
   }, [currentPage, kindFilter, searchQuery]);
 
@@ -75,11 +81,7 @@ export function useMediaLibrary() {
 
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      const message =
-        errJson.error?.message ||
-        errJson.detail ||
-        `Upload failed with status code ${res.status}`;
-      throw new Error(message);
+      throw new Error(apiErrorMessage(errJson, `Upload failed (${res.status}).`, res));
     }
 
     const json = await res.json();
@@ -100,16 +102,9 @@ export function useMediaLibrary() {
         method: "DELETE",
       });
 
-      if (res.status === 409) {
+      if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        throw new Error(
-          json.detail ||
-            "Cannot delete media: it is currently attached to one or more pages/stories."
-        );
-      }
-
-      if (!res.ok && res.status !== 204) {
-        throw new Error(`Failed to delete media (${res.status})`);
+        throw new Error(apiErrorMessage(json, `Failed to delete media (${res.status}).`, res));
       }
 
       // Close modal and refresh list

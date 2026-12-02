@@ -6,12 +6,14 @@ import Image from "next/image";
 import { FileText, Copy, Check, Eye } from "lucide-react";
 import { MediaItem } from "./media-types";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export interface MediaCardProps {
   media: MediaItem;
   onSelect: (media: MediaItem) => void;
   onDelete?: (media: MediaItem) => void;
+  isSelected?: boolean;
 }
 
 function formatBytes(bytes: number, decimals = 1): string {
@@ -23,7 +25,7 @@ function formatBytes(bytes: number, decimals = 1): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-export function MediaCard({ media, onSelect }: MediaCardProps) {
+export function MediaCard({ media, onSelect, isSelected = false }: MediaCardProps) {
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = (e: React.MouseEvent) => {
@@ -39,8 +41,19 @@ export function MediaCard({ media, onSelect }: MediaCardProps) {
   return (
     <div
       onClick={() => onSelect(media)}
-      className="group relative flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all cursor-pointer border-border hover:border-primary/40"
+      className={cn(
+        "group relative flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all cursor-pointer",
+        isSelected
+          ? "border-primary bg-primary/5 shadow-lg ring-2 ring-primary"
+          : "border-border hover:border-primary/40"
+      )}
     >
+      {isSelected && (
+        <span className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+          <Check className="h-4 w-4" aria-hidden />
+          <span className="sr-only">Selected</span>
+        </span>
+      )}
       {/* Thumbnail Aspect Box */}
       <div className="relative aspect-video w-full overflow-hidden bg-muted/40 flex items-center justify-center">
         {isImage ? (
