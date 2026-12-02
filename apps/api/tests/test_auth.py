@@ -543,17 +543,13 @@ async def test_cli_reset_password_success(monkeypatch):
         assert existing_user.token_version == 2
 
 
+@pytest.mark.real_rate_limit
 def test_login_rate_limiting_triggers_429():
-    """Verify that 6 rapid login attempts trigger rate limiting (HTTP 429)."""
-    from app.models.rate_limit_bucket import RateLimitBucket
-
+    """Verify that the 6th rapid login attempt triggers rate limiting (HTTP 429)."""
     mock_db = AsyncMock()
-    now = datetime.now(UTC)
-    existing_bucket = RateLimitBucket(key="login:testclient", count=5, window_start=now)
-
-    mock_scalar = MagicMock()
-    mock_scalar.scalar_one_or_none.return_value = existing_bucket
-    mock_db.execute.return_value = mock_scalar
+    counted = MagicMock()
+    counted.scalar_one.return_value = 6  # this IP's 6th attempt in the window
+    mock_db.execute.return_value = counted
 
     app.dependency_overrides[get_db] = lambda: mock_db
     try:
