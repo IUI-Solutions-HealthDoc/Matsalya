@@ -16,7 +16,7 @@ For complete architectural specifications, compliance details, and database sche
 | **Database** | PostgreSQL (Railway) | UUID PKs, Alembic migrations, soft deletes |
 | **Object Storage** | Cloudflare R2 (S3-compatible) | EXIF-stripped, downscaled WebP/JPEG images |
 | **API Client** | `openapi-typescript` + `openapi-fetch` | Machine-generated types in `packages/api-client` |
-| **Auth** | Short-lived JWT + Rotating Refresh Tokens | `httpOnly`, `Secure`, `SameSite=Lax` cookies, double-submit CSRF |
+| **Auth** | Short-lived JWT + Rotating Refresh Tokens | `httpOnly`, `Secure`, `SameSite=Lax` cookies, CSRF Origin check |
 
 ---
 

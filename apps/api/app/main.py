@@ -11,6 +11,7 @@ from starlette.responses import Response
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
+from app.core.csrf import OriginCheckMiddleware
 from app.core.database import AsyncSessionLocal
 from app.core.errors import database_error
 from app.services.media import media_service
@@ -77,6 +78,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(SecurityHeadersMiddleware)
+# Data-changing requests must come from our own website (CSRF); added before CORS, so CORS runs
+# first: pre-flights are answered there, and a refusal still carries the CORS headers.
+app.add_middleware(OriginCheckMiddleware)
 
 # CORS Middleware for Next.js web application
 app.add_middleware(

@@ -58,7 +58,12 @@ export function TreatmentFields({ values, errors, isLive, setField }: TreatmentF
 
       <div className="space-y-1.5">
         <p className="text-sm font-semibold text-foreground">Overview</p>
-        <RichTextEditor value={values.body} onChange={(body) => setField("body", body)} placeholder="Explain the treatment in plain words..." />
+        <RichTextEditor
+          value={values.body}
+          onChange={(body) => setField("body", body)}
+          placeholder="Explain the treatment in plain words..."
+          label="Overview"
+        />
         <p className="text-xs text-muted-foreground">
           The main text of the treatment page. Needed before publishing; drafts can be saved without it.
         </p>

@@ -10,7 +10,7 @@ import { StoryFilters } from "@/components/stories/story-filters";
 import { getStoryPage, type StoryPage } from "@/lib/stories";
 
 export const metadata = {
-  title: "Patient Success Stories | Matsalya IVF Hospital",
+  title: "Patient Success Stories",
   description:
     "Real journeys to parenthood, shared with consent by families treated at Matsalya IVF Hospital.",
 };

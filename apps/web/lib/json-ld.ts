@@ -1,3 +1,4 @@
+import type { SiteSettingsData } from "@/components/settings/types";
 import type { FaqItem } from "@/lib/faqs";
 
 // Google needs absolute URLs. Same production default as app/sitemap.ts.
@@ -16,6 +17,23 @@ export function breadcrumbList(crumbs: Crumb[]) {
       name,
       item: `${SITE_URL}${path}`,
     })),
+  };
+}
+
+/** The hospital itself, from Site Settings (ARCHITECTURE §3). Shown on the home page. */
+export function medicalOrganization(settings: SiteSettingsData) {
+  const profiles = Object.values(settings.social_links ?? {}).filter((url): url is string => !!url);
+  return {
+    "@type": "MedicalOrganization",
+    "@id": `${SITE_URL}/#organization`,
+    name: settings.hospital_name,
+    url: SITE_URL,
+    logo: settings.logo_media?.url ?? `${SITE_URL}/logo.png`,
+    image: `${SITE_URL}/og-image.png`,
+    telephone: settings.phone,
+    email: settings.email,
+    address: { "@type": "PostalAddress", streetAddress: settings.address, addressCountry: "IN" },
+    ...(profiles.length > 0 && { sameAs: profiles }),
   };
 }
 

@@ -20,15 +20,16 @@ export const SITE = {
 export type SiteConfig = typeof SITE;
 
 /**
- * Fetch singleton site settings dynamically from the backend API.
- * Uses cache: "no-store" so updates saved in /admin/settings reflect
- * immediately on the live public site without stale cache delays.
+ * The site settings (header, footer, contact details), cached like all public data. Saving them
+ * in /admin/settings refreshes the "settings" tag, so changes show at once without every visit
+ * calling the API (ARCHITECTURE §13).
  */
 export async function getSiteSettings(): Promise<SiteSettingsData> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   try {
     const res = await fetch(`${apiUrl}/api/v1/settings`, {
-      cache: "no-store",
+      cache: "force-cache",
+      next: { revalidate: 3600, tags: ["settings"] },
     });
     if (res.ok) {
       const json = await res.json();

@@ -51,9 +51,11 @@ export function BrandLogo({
       width={36}
       height={36}
       priority={priority}
+      // A caller's size replaces the default one entirely: mixing them (e.g. its h-full with the
+      // default sm:h-9) drew the square logo squeezed, 30×36
       className={cn(
-        "h-8 sm:h-9 w-8 sm:w-9 object-contain transition-transform group-hover:scale-105 shrink-0",
-        className
+        "object-contain transition-transform group-hover:scale-105 shrink-0",
+        className ?? "h-8 w-8 sm:h-9 sm:w-9"
       )}
     />
   );

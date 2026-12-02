@@ -11,7 +11,7 @@ export const badgeVariants = cva(
         secondary: "bg-secondary text-secondary-foreground border border-border",
         outline: "border border-border text-foreground",
         destructive: "bg-destructive/10 text-destructive border border-destructive/20",
-        success: "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20",
+        success: "bg-emerald-500/10 text-emerald-700 border border-emerald-500/20",
         muted: "bg-muted text-muted-foreground",
       },
     },

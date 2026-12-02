@@ -17,6 +17,42 @@ export interface ModalProps {
   keepMounted?: boolean;
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+
+/** Keyboard focus stays inside an open dialog: Tab past the last control comes back to the first. */
+function useFocusInside(dialog: React.RefObject<HTMLDivElement | null>, isOpen: boolean) {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const controls = () =>
+      [...(dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((el) => el.offsetParent !== null);
+    // Start inside, unless the opener already focused a field in it
+    const start = requestAnimationFrame(() => {
+      if (!dialog.current?.contains(document.activeElement)) (controls()[0] ?? dialog.current)?.focus();
+    });
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const all = controls();
+      if (all.length === 0) return;
+      const first = all[0];
+      const last = all[all.length - 1];
+      const inside = dialog.current?.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    return () => {
+      cancelAnimationFrame(start);
+      document.removeEventListener("keydown", onTab);
+    };
+  }, [dialog, isOpen]);
+}
+
 const sizeClasses = {
   sm: "max-w-md",
   md: "max-w-lg",
@@ -36,6 +72,10 @@ export function Modal({
   size = "md",
   keepMounted = false,
 }: ModalProps) {
+  const dialog = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  useFocusInside(dialog, isOpen);
+
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -70,8 +110,11 @@ export function Modal({
 
       {/* Modal Dialog Card (Strictly bounded height with flex child scrolling) */}
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
         className={cn(
           "relative z-50 flex w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex-col rounded-xl border bg-card p-4 sm:p-6 text-card-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200",
           sizeClasses[size],
@@ -81,7 +124,11 @@ export function Modal({
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between pb-3 border-b border-border/50">
           <div>
-            {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
+            {title && (
+              <h2 id={titleId} className="text-lg font-semibold tracking-tight">
+                {title}
+              </h2>
+            )}
             {description && (
               <p className="mt-1 text-xs text-muted-foreground">{description}</p>
             )}

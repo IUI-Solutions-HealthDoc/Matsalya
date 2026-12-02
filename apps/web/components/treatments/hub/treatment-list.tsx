@@ -48,7 +48,8 @@ export function TreatmentList({ heading, blue, treatments, active, onChange }: T
         {shown.map((treatment, i) => {
           const selected = active === i;
           return (
-            <li key={treatment.id}>
+            // Layout only: screen readers go straight from the tab list to its tabs
+            <li key={treatment.id} role="presentation">
               <button
                 id={`treatment-${i}`}
                 type="button"
