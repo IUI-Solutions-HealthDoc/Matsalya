@@ -1,3 +1,4 @@
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import cast
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import Index, Table
 
+from app.api.v1.settings import MAP_HELP
 from app.core.database import get_db
 from app.main import app
 from app.models.media import Media
@@ -219,6 +221,76 @@ def test_a_pdf_is_refused_as_logo_or_favicon(as_admin, field):
     assert res.status_code == 422
     assert res.json()["detail"] == IMAGE_ONLY
     db.commit.assert_not_awaited()
+
+
+# --- The Contact page map: only a Google Maps embed link is kept --------------------------
+
+MAP = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3503.2!2d77.326!3d28.57!5e0!3m2!1sen!2sin"
+OLD_MAP = "https://www.google.com/maps/embed?pb=!1m2!1sold"
+
+
+def save_settings(changes: dict, map_before: str | None = OLD_MAP):
+    """PATCHes Site Settings; returns the reply, the fake database and the settings as saved."""
+    current = make_test_settings(map_embed_url=map_before)
+    db = AsyncMock()
+    db.execute.side_effect = [
+        MagicMock(scalar_one_or_none=MagicMock(return_value=current)),
+        MagicMock(scalar_one=MagicMock(return_value=current)),
+    ]
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        return TestClient(app).patch("/api/v1/settings", json=changes), db, current
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        MAP,  # just the link
+        f'<iframe src="{MAP.replace("&", "&amp;")}&amp;z=1" width="600" style="border:0;"></iframe>',
+    ],
+)
+def test_a_google_map_link_or_its_embed_code_is_saved_as_the_link(as_admin, pasted):
+    res, _, saved = save_settings({"map_embed_url": pasted})
+    assert res.status_code == 200, res.text
+    expected = MAP + "&z=1" if "<iframe" in pasted else MAP
+    assert saved.map_embed_url == expected
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        "https://evil.example.com/maps/embed?pb=x",  # another site
+        "https://www.google.com.evil.com/maps/embed?pb=x",  # a lookalike address
+        "http://www.google.com/maps/embed?pb=x",  # not https
+        "https://www.google.com/maps/place/Noida",  # a normal Maps link, not an embed
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "https://www.google.com/maps/embed?pb=a b",  # spaces
+        'https://www.google.com/maps/embed?pb=a"onload="alert(1)',  # quotes
+        pytest.param("https://www.google.com/maps/embed?pb=" + "x" * 100_000, id="extremely-long"),
+    ],
+)
+def test_anything_else_is_refused_and_nothing_is_saved(as_admin, pasted):
+    started = time.perf_counter()
+    res, db, saved = save_settings({"map_embed_url": pasted})
+    assert time.perf_counter() - started < 2  # refused quickly, even when huge
+    assert res.status_code == 422
+    assert res.json()["detail"] == MAP_HELP
+    assert saved.map_embed_url == OLD_MAP
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("pasted", ["", "   ", None])
+def test_an_empty_box_clears_the_map(as_admin, pasted):
+    res, _, saved = save_settings({"map_embed_url": pasted})
+    assert res.status_code == 200 and saved.map_embed_url is None
+
+
+def test_saving_other_settings_leaves_the_map_alone(as_admin):
+    res, _, saved = save_settings({"opd_timings": "Monday to Saturday: 9 AM – 5 PM"})
+    assert res.status_code == 200 and saved.map_embed_url == OLD_MAP
 
 
 # ------------------------------------------------------------------------------

@@ -122,6 +122,10 @@ export function GeneralSettingsCard({
               placeholder="https://www.google.com/maps/embed?pb=..."
               className="mt-1 font-mono text-xs"
             />
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Shown on the Contact page. In Google Maps, open the hospital, choose Share, then Embed a
+              map, and paste the code or its link here. Leave empty for no map.
+            </p>
           </div>
         </div>
       </CardContent>

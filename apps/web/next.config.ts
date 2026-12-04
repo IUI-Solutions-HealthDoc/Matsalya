@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 // Sent with every page. No other site may show ours in a frame (it would allow clickjacking of
 // the admin panel). A full Content-Security-Policy comes later, once tested with Turnstile and fonts.
+// It must also allow the Contact page's Google map (frame-src https://www.google.com), or the
+// map silently disappears.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui/toast";
 import { authFetch } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-error";
 import type { MediaItem } from "@/components/media/media-types";
 import type {
   SiteSettingsData,
@@ -163,9 +164,7 @@ export function useSiteSettings() {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(
-          errorData.detail || errorData.error?.message || "Failed to save settings"
-        );
+        throw new Error(apiErrorMessage(errorData, "Failed to save settings.", res));
       }
 
       const json = await res.json();
