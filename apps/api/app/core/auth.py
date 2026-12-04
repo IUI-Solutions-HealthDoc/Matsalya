@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.permissions import permissions_for
 from app.core.security import decode_access_token
+from app.models.base import utc_now
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
 
@@ -80,7 +82,33 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # The token's login must still be open: logging out closes it, so copies stop at once.
+    # A token without a session ("sid") is refused too; for a login from before session ids,
+    # the website's automatic renewal then gives it one.
+    if not await _session_open(db, payload.get("sid")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="You've been logged out. Please log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return user
+
+
+async def _session_open(db: AsyncSession, session_id: str | None) -> bool:
+    """True while the login has an unexpired refresh token that hasn't been revoked."""
+    if not session_id:
+        return False
+    try:
+        sid = uuid.UUID(session_id)
+    except (ValueError, TypeError):
+        return False
+    open_token = select(RefreshToken.id).where(
+        RefreshToken.session_id == sid,
+        RefreshToken.revoked_at.is_(None),
+        RefreshToken.expires_at > utc_now(),
+    )
+    return await db.scalar(open_token.limit(1)) is not None
 
 
 async def get_ready_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:

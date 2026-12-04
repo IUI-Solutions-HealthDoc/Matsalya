@@ -17,10 +17,10 @@ from fastapi.testclient import TestClient
 from app.core import permissions
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.core.security import create_access_token, decode_access_token, get_password_hash
+from app.core.security import decode_access_token, get_password_hash
 from app.main import app
 from app.models.user import User
-from tests.helpers import log_in, record_refreshes
+from tests.helpers import access_token_for, log_in, record_refreshes
 
 ROLES = ("admin", "editor", "enquiry_handler")
 PASSWORD = "Staff-Test-Pass-91!"
@@ -247,7 +247,7 @@ def test_every_route_is_open_on_purpose_or_asks_for_one_key():
 def _with_token_but_db_role(token_role: str, db_role: str) -> int:
     user = _user(db_role)
     # A real token (no faked login), still carrying the role it was issued with
-    token = create_access_token(subject=str(user.id), claims={"role": token_role, "tv": 1})
+    token = access_token_for(user, role=token_role)
     found = MagicMock()
     found.scalar_one_or_none.return_value = user
     db = AsyncMock()

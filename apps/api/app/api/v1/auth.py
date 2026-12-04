@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from typing import Annotated
 
@@ -65,6 +66,18 @@ def _clear_auth_cookies(response: Response) -> None:
         response.delete_cookie(key, **_cookie_options())
 
 
+def _access_token(user: User, session_id: uuid.UUID | None) -> str:
+    """The access token. "sid" ties it to its login, so logging out ends it at once."""
+    claims = {
+        "email": user.email,
+        "full_name": user.full_name,
+        "tv": getattr(user, "token_version", 1),
+    }
+    if session_id:
+        claims["sid"] = str(session_id)
+    return create_access_token(subject=str(user.id), claims=claims)
+
+
 def _session_refused(detail: str) -> JSONResponse:
     """A 401 that also deletes the browser's dead login cookies. Raising HTTPException would
     drop them, and the website, still seeing cookies, would keep the person off the login page."""
@@ -117,15 +130,9 @@ async def login(
     now = utc_now()
     user.last_login_at = now
 
-    # Issue tokens
-    access_token = create_access_token(
-        subject=str(user.id),
-        claims={
-            "email": user.email,
-            "full_name": user.full_name,
-            "tv": getattr(user, "token_version", 1),
-        },
-    )
+    # Issue tokens: a new session for this login
+    session_id = uuid.uuid4()
+    access_token = _access_token(user, session_id)
     raw_refresh_token = generate_refresh_token()
     token_hashed = hash_token(raw_refresh_token)
 
@@ -137,6 +144,7 @@ async def login(
 
     refresh_record = RefreshToken(
         user_id=user.id,
+        session_id=session_id,
         token_hash=token_hashed,
         expires_at=now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS),
         session_started_at=now,
@@ -152,8 +160,6 @@ async def login(
 
     return DataEnvelope(
         data=TokenResponse(
-            access_token=access_token,
-            token_type="bearer",
             expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             user=UserRead.model_validate(user),
         )
@@ -205,19 +211,10 @@ async def refresh_session(
                 user_stmt = select(User).where(User.id == token_record.user_id)
                 user = (await db.execute(user_stmt)).scalar_one_or_none()
                 if user and user.is_active:
-                    new_access_token = create_access_token(
-                        subject=str(user.id),
-                        claims={
-                            "email": user.email,
-                            "full_name": user.full_name,
-                            "tv": getattr(user, "token_version", 1),
-                        },
-                    )
+                    new_access_token = _access_token(user, replacement.session_id)
                     _set_access_cookie(response, new_access_token)
                     return DataEnvelope(
                         data=TokenResponse(
-                            access_token=new_access_token,
-                            token_type="bearer",
                             expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
                             user=UserRead.model_validate(user),
                         )
@@ -275,8 +272,11 @@ async def refresh_session(
         user_agent = user_agent[:255]
     client_ip = request.client.host if request.client else None
 
+    # Same login, same session (a login from before session ids gets one now)
+    session_id = token_record.session_id or uuid.uuid4()
     new_refresh_record = RefreshToken(
         user_id=user.id,
+        session_id=session_id,
         token_hash=new_token_hashed,
         expires_at=token_record.expires_at,  # maintain overall session cap
         session_started_at=token_record.session_started_at,  # carry session start forward
@@ -292,22 +292,11 @@ async def refresh_session(
     await db.commit()
     await db.refresh(user)
 
-    # Issue new access token
-    new_access_token = create_access_token(
-        subject=str(user.id),
-        claims={
-            "email": user.email,
-            "full_name": user.full_name,
-            "tv": getattr(user, "token_version", 1),
-        },
-    )
-
+    new_access_token = _access_token(user, session_id)
     _set_auth_cookies(response, new_access_token, new_raw_token)
 
     return DataEnvelope(
         data=TokenResponse(
-            access_token=new_access_token,
-            token_type="bearer",
             expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
             user=UserRead.model_validate(user),
         )
@@ -318,7 +307,7 @@ async def refresh_session(
     "/logout",
     response_model=DataEnvelope[AuthMessage],
     summary="Log out active session",
-    description="Revokes current refresh token and clears auth cookies.",
+    description="Ends this login's session (its refresh and access tokens) and clears auth cookies.",
 )
 async def logout(
     response: Response,
@@ -335,7 +324,18 @@ async def logout(
         stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hashed)
         result = await db.execute(stmt)
         token_record = result.scalar_one_or_none()
-        if token_record and token_record.revoked_at is None:
+        if token_record and token_record.session_id:
+            # Closes this login's session, so its access tokens stop working at once too
+            await db.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.session_id == token_record.session_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=utc_now())
+            )
+            await db.commit()
+        elif token_record and token_record.revoked_at is None:  # a login from before sessions
             token_record.revoked_at = utc_now()
             await db.commit()
 
@@ -429,8 +429,10 @@ async def change_password(
         user_agent = user_agent[:255]
     client_ip = request.client.host if request.client else None
 
+    session_id = uuid.uuid4()  # a new session for this device
     new_refresh_record = RefreshToken(
         user_id=current_user.id,
+        session_id=session_id,
         token_hash=new_token_hashed,
         expires_at=now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS),
         session_started_at=now,
@@ -442,14 +444,7 @@ async def change_password(
     await db.commit()
     await db.refresh(current_user)
 
-    new_access_token = create_access_token(
-        subject=str(current_user.id),
-        claims={
-            "email": current_user.email,
-            "full_name": current_user.full_name,
-            "tv": current_user.token_version,
-        },
-    )
+    new_access_token = _access_token(current_user, session_id)
     _set_auth_cookies(response, new_access_token, new_raw_token)
 
     return DataEnvelope(

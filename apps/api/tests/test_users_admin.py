@@ -17,11 +17,11 @@ from sqlalchemy import func
 
 from app.core.auth import get_current_user
 from app.core.database import get_db
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.security import get_password_hash, verify_password
 from app.main import app
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
-from tests.helpers import has_condition, log_in
+from tests.helpers import access_token_for, has_condition, log_in
 
 PASSWORD = "Staff-Test-Pass-91!"
 USERS = "/api/v1/users"
@@ -76,7 +76,7 @@ def _as_admin(me: User | None = None) -> User:
 def _call(user: User, method: str = "GET", path: str = "/api/v1/auth/me", tv: int = 1, **kw):
     """A request from `user` with a real token issued at token_version `tv`; the database
     holds `user` as it is now."""
-    token = create_access_token(subject=str(user.id), claims={"tv": tv})
+    token = access_token_for(user, tv=tv)
     found = MagicMock()
     found.scalar_one_or_none.return_value = user
     db = AsyncMock()

@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 
 from app.core.auth import get_current_user
+from app.core.security import create_access_token
 from app.main import app
 from app.models.media import Media
 from app.models.user import User
@@ -52,6 +53,14 @@ def log_in(role: str | None) -> None:
             token_version=1,
         )
         app.dependency_overrides[get_current_user] = lambda: user
+
+
+def access_token_for(user: User, **claims) -> str:
+    """A real access token for `user` from a login session. Every token needs one ("sid"); a
+    fake database whose db.scalar returns something treats that session as open."""
+    return create_access_token(
+        subject=str(user.id), claims={"tv": 1, "sid": str(uuid.uuid4()), **claims}
+    )
 
 
 def record_refreshes(monkeypatch) -> list[list[str]]:
