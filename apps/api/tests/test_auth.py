@@ -1,11 +1,14 @@
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.dialects import postgresql
 
-from app.core.auth import get_current_user
+from app.api.v1.auth import _access_token
+from app.cli import purge_expired_enquiries
+from app.core.auth import _session_open, get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
@@ -113,7 +116,7 @@ def test_login_success():
         )
         assert res.status_code == 200
         data = res.json()["data"]
-        assert "access_token" in data
+        assert "access_token" not in data  # only in the httpOnly cookie, out of scripts' reach
         assert data["user"]["email"] == user.email
         assert "access_token" in res.cookies
         assert "refresh_token" in res.cookies
@@ -217,7 +220,7 @@ def test_refresh_session_success():
 
         assert res.status_code == 200
         data = res.json()["data"]
-        assert "access_token" in data
+        assert "access_token" not in data and "access_token" in res.cookies
         assert token_record.revoked_at is not None  # Old token rotated
         assert mock_db.commit.called
     finally:
@@ -349,6 +352,7 @@ MATCHING = ("domain", "path", "secure", "httponly", "samesite")
 def call_with_db(path: str, rows: list, cookie: str | None = None, json=None):
     """POSTs to an auth route; the fake database answers its lookups with `rows`, in order."""
     db = AsyncMock()
+    db.add = MagicMock()  # Session.add is not async
     db.execute.side_effect = [MagicMock(scalar_one_or_none=MagicMock(return_value=r)) for r in rows]
     app.dependency_overrides[get_db] = lambda: db
     try:
@@ -455,6 +459,209 @@ def test_a_session_ended_by_an_admin_is_refused_and_its_cookies_deleted():
     assert res.status_code == 401
     assert all(c["max-age"] == "0" for c in set_cookies(res).values())
     assert set(set_cookies(res)) == {"access_token", "refresh_token"}
+
+
+# --- Logout ends that login's session, so copies of its access tokens stop at once ----------
+
+LOGGED_OUT = "You've been logged out. Please log in again."
+LAPTOP, PHONE = uuid.uuid4(), uuid.uuid4()  # two logins of the same person
+
+
+def as_sql(statement) -> str:
+    compiled = statement.compile(
+        dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+    )
+    return " ".join(str(compiled).split())
+
+
+def sid_of(access_token: str) -> str | None:
+    return decode_access_token(access_token).get("sid")
+
+
+def ask_as(access_token: str, open_sessions: set[uuid.UUID], path: str = "/auth/me", user=None):
+    """Calls `path` with this access token; only `open_sessions` still have an open token."""
+    db = AsyncMock()
+    found = user or make_test_user()
+    db.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=found))
+
+    async def open_token(statement):
+        sql = as_sql(statement)
+        return next((uuid.uuid4() for s in open_sessions if str(s) in sql), None)
+
+    db.scalar.side_effect = open_token
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        client.cookies.set("access_token", access_token)
+        return client.get(f"/api/v1{path}"), db
+    finally:
+        app.dependency_overrides.clear()
+
+
+def issued_by_login():
+    user = make_test_user()
+    res, db = call_with_db(
+        "/login", [user], json={"email": user.email, "password": "ValidPassword123!"}
+    )
+    return set_cookies(res)["access_token"]["value"], db.add.call_args.args[0]
+
+
+def issued_by_renewal(session_id: uuid.UUID | None = LAPTOP):
+    user = make_test_user()
+    raw, token = stored_token(user_id=user.id, session_id=session_id)
+    res, db = call_with_db("/refresh", [token, user], cookie=raw)
+    return set_cookies(res)["access_token"]["value"], db.add.call_args.args[0]
+
+
+def issued_by_password_change():
+    user = make_test_user()
+    db = AsyncMock()
+    db.add = MagicMock()
+    db.execute.return_value = MagicMock(scalar_one_or_none=MagicMock(return_value=user))
+    db.scalar.return_value = uuid.uuid4()  # the laptop's session is open
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        client.cookies.set("access_token", _access_token(user, LAPTOP))
+        res = client.post(
+            "/api/v1/auth/change-password",
+            json={"current_password": "ValidPassword123!", "new_password": "NewSecretPassword456!"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 200, res.text
+    return set_cookies(res)["access_token"]["value"], db.add.call_args.args[0]
+
+
+@pytest.mark.parametrize("path", ["/auth/me", "/enquiries"])
+def test_after_logout_a_copied_access_token_is_refused_at_once(path):
+    res, _ = ask_as(_access_token(make_test_user(), LAPTOP), open_sessions=set(), path=path)
+    assert res.status_code == 401
+    assert res.json()["detail"] == LOGGED_OUT
+
+
+def test_logging_out_one_device_leaves_the_others_logged_in():
+    user = make_test_user()
+    laptop, phone = _access_token(user, LAPTOP), _access_token(user, PHONE)
+    assert ask_as(laptop, open_sessions={PHONE})[0].status_code == 401
+    assert ask_as(phone, open_sessions={PHONE})[0].status_code == 200
+
+
+def test_logout_closes_every_open_token_of_the_session():
+    raw, token = stored_token(session_id=LAPTOP)
+    res, db = call_with_db("/logout", [token, None], cookie=raw)
+    assert res.status_code == 200
+    sql = as_sql(db.execute.await_args_list[1].args[0])
+    assert sql.startswith("UPDATE refresh_tokens SET revoked_at=")
+    assert (
+        f"WHERE refresh_tokens.session_id = '{LAPTOP}' AND refresh_tokens.revoked_at IS NULL" in sql
+    )
+    db.commit.assert_awaited_once()
+
+
+async def test_a_session_is_open_only_while_it_has_an_unrevoked_unexpired_token():
+    """Revoked (logout, idle timeout, 8-hour limit), expired or deleted tokens all leave it closed."""
+    db = AsyncMock()
+    db.scalar.return_value = None
+    assert await _session_open(db, str(LAPTOP)) is False
+    sql = as_sql(db.scalar.await_args.args[0])
+    assert f"refresh_tokens.session_id = '{LAPTOP}'" in sql
+    assert "refresh_tokens.revoked_at IS NULL AND refresh_tokens.expires_at >" in sql
+
+
+async def test_the_cleanup_job_cannot_reopen_a_logged_out_session():
+    """It deletes only expired or long-revoked tokens, and a session with no open token left is
+    closed: so after it runs, a logged-out session's access tokens are still refused."""
+    db = AsyncMock()
+    session = MagicMock(
+        __aenter__=AsyncMock(return_value=db), __aexit__=AsyncMock(return_value=None)
+    )
+    with patch("app.cli.AsyncSessionLocal", return_value=session):
+        await purge_expired_enquiries()
+    sql = as_sql(db.execute.await_args_list[1].args[0])
+    assert sql.startswith("DELETE FROM refresh_tokens WHERE refresh_tokens.expires_at <")
+    assert "OR refresh_tokens.revoked_at IS NOT NULL AND refresh_tokens.revoked_at <" in sql
+    res, _ = ask_as(_access_token(make_test_user(), LAPTOP), open_sessions=set())
+    assert (res.status_code, res.json()["detail"]) == (401, LOGGED_OUT)
+
+
+@pytest.mark.parametrize("issue", [issued_by_login, issued_by_renewal, issued_by_password_change])
+def test_every_new_access_token_carries_its_session_number(issue):
+    """A pass without one would skip the logout check, so none may be made."""
+    access_token, saved_row = issue()
+    assert saved_row.session_id is not None
+    assert sid_of(access_token) == str(saved_row.session_id)
+
+
+def test_renewing_keeps_the_session():
+    access_token, new_row = issued_by_renewal(session_id=LAPTOP)
+    assert new_row.session_id == LAPTOP and sid_of(access_token) == str(LAPTOP)
+    assert ask_as(access_token, open_sessions={LAPTOP})[0].status_code == 200
+
+
+def test_a_login_from_before_sessions_recovers_by_itself_at_its_next_renewal():
+    """Its pass has no session, so it's refused; the website then renews it automatically, and
+    the renewal gives the login a session, so the person carries on without noticing."""
+    user = make_test_user()
+    old_pass = create_access_token(subject=str(user.id), claims={"tv": 1})  # no "sid"
+    assert ask_as(old_pass, open_sessions=set())[0].status_code == 401
+
+    access_token, new_row = issued_by_renewal(session_id=None)
+    assert new_row.session_id is not None and sid_of(access_token) == str(new_row.session_id)
+    assert ask_as(access_token, open_sessions={new_row.session_id})[0].status_code == 200
+
+
+def _renewal_during_another():
+    """Two requests renew at once: the second shows the token the first just replaced."""
+    user = make_test_user()
+    _, replacement = stored_token(user_id=user.id, session_id=LAPTOP)
+    raw, token = stored_token(
+        user_id=user.id,
+        session_id=LAPTOP,
+        revoked_at=datetime.now(UTC),
+        replaced_by_id=replacement.id,
+    )
+    return call_with_db("/refresh", [token, replacement, user], cookie=raw)[0]
+
+
+@pytest.mark.parametrize("reply", ["login", "renewal", "renewal during another"])
+def test_no_reply_carries_a_token(reply):
+    """Tokens travel only in httpOnly cookies, out of reach of scripts on the page."""
+    user = make_test_user()
+    if reply == "login":
+        res, _ = call_with_db(
+            "/login", [user], json={"email": user.email, "password": "ValidPassword123!"}
+        )
+    elif reply == "renewal":
+        raw, token = stored_token(user_id=user.id, session_id=LAPTOP)
+        res, _ = call_with_db("/refresh", [token, user], cookie=raw)
+    else:
+        res = _renewal_during_another()
+    assert res.status_code == 200, res.text
+    assert set(res.json()["data"]) == {"expires_in", "user"}
+    assert "access_token" in set_cookies(res)
+
+
+def test_changing_your_password_starts_a_new_session_on_this_device():
+    access_token, new_row = issued_by_password_change()
+    assert new_row.session_id not in (None, LAPTOP)
+    changed = make_test_user(token_version=2)  # the password change moved the person on to 2
+    res, _ = ask_as(access_token, open_sessions={new_row.session_id}, user=changed)
+    assert res.status_code == 200
+
+
+def test_a_token_without_a_session_is_refused():
+    """Nothing may skip the logout check; a login from before sessions gets one at its renewal."""
+    user = make_test_user()
+    no_session = create_access_token(subject=str(user.id), claims={"tv": 1})  # no "sid"
+    res, _ = ask_as(no_session, open_sessions={LAPTOP})
+    assert (res.status_code, res.json()["detail"]) == (401, LOGGED_OUT)
+
+
+def test_a_garbled_session_number_is_refused():
+    user = make_test_user()
+    garbled = create_access_token(subject=str(user.id), claims={"tv": 1, "sid": "not-a-session"})
+    assert ask_as(garbled, open_sessions=set())[0].status_code == 401
 
 
 # ------------------------------------------------------------------------------

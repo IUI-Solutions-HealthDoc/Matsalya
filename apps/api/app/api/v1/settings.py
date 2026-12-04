@@ -1,6 +1,7 @@
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -18,6 +19,24 @@ from app.services.media import check_image
 router = APIRouter()
 
 ADMIN = [Depends(require_permission(permissions.SETTINGS))]
+
+GOOGLE_MAP_EMBED = re.compile(r"https://www\.google\.com/maps/embed\?[^\s\"'<>]{1,2000}")
+MAP_HELP = (
+    "Paste the map from Google Maps (Share, then Embed a map). "
+    "Its link starts with https://www.google.com/maps/embed?"
+)
+
+
+def _map_link(pasted: str | None) -> str | None:
+    """The Contact page map. Only a Google Maps embed link is kept, so no other site can be shown
+    inside ours. Google's "Embed a map" gives a whole <iframe> code: its link is taken from it."""
+    if not pasted or not pasted.strip():
+        return None
+    found = re.search(r'src="([^"]*)"', pasted)
+    link = (found.group(1) if found else pasted).strip().replace("&amp;", "&")
+    if not GOOGLE_MAP_EMBED.fullmatch(link):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=MAP_HELP)
+    return link
 
 
 async def get_or_create_settings(db: AsyncSession) -> SiteSettings:
@@ -86,6 +105,8 @@ async def update_site_settings(
 
     for field in ("logo_media_id", "favicon_media_id"):
         await check_image(db, update_data.get(field))
+    if "map_embed_url" in update_data:
+        update_data["map_embed_url"] = _map_link(update_data["map_embed_url"])
 
     for field, val in update_data.items():
         setattr(settings, field, val)

@@ -1,4 +1,5 @@
 import React from "react";
+import { ClinicMap } from "@/components/contact/clinic-map";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { MapPin, Clock, Phone, Mail, Compass } from "lucide-react";
 import { getSiteSettings, formatPhoneHref } from "@/lib/site";
@@ -109,6 +110,8 @@ export default async function ContactPage() {
             <EnquiryForm source="contact" />
           </div>
         </div>
+
+        <ClinicMap src={settings.map_embed_url} hospitalName={settings.hospital_name} />
       </div>
     </div>
   );

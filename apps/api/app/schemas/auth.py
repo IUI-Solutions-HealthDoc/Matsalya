@@ -35,10 +35,9 @@ class UserRead(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """Authentication token response payload."""
+    """A login or renewal reply. The tokens travel only in httpOnly cookies, never in this body,
+    where any script on the page could read and copy them."""
 
-    access_token: str
-    token_type: str = "bearer"
     expires_in: int = 900
     user: UserRead
 

@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Log out active session
-         * @description Revokes current refresh token and clears auth cookies.
+         * @description Ends this login's session (its refresh and access tokens) and clears auth cookies.
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -2908,16 +2908,10 @@ export interface components {
         };
         /**
          * TokenResponse
-         * @description Authentication token response payload.
+         * @description A login or renewal reply. The tokens travel only in httpOnly cookies, never in this body,
+         *     where any script on the page could read and copy them.
          */
         TokenResponse: {
-            /** Access Token */
-            access_token: string;
-            /**
-             * Token Type
-             * @default bearer
-             */
-            token_type: string;
             /**
              * Expires In
              * @default 900

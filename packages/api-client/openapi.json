@@ -141,7 +141,7 @@
           "Auth"
         ],
         "summary": "Log out active session",
-        "description": "Revokes current refresh token and clears auth cookies.",
+        "description": "Ends this login's session (its refresh and access tokens) and clears auth cookies.",
         "operationId": "logout_api_v1_auth_logout_post",
         "parameters": [
           {
@@ -10665,15 +10665,6 @@
       },
       "TokenResponse": {
         "properties": {
-          "access_token": {
-            "type": "string",
-            "title": "Access Token"
-          },
-          "token_type": {
-            "type": "string",
-            "title": "Token Type",
-            "default": "bearer"
-          },
           "expires_in": {
             "type": "integer",
             "title": "Expires In",
@@ -10685,11 +10676,10 @@
         },
         "type": "object",
         "required": [
-          "access_token",
           "user"
         ],
         "title": "TokenResponse",
-        "description": "Authentication token response payload."
+        "description": "A login or renewal reply. The tokens travel only in httpOnly cookies, never in this body,\nwhere any script on the page could read and copy them."
       },
       "TreatmentAdmin": {
         "properties": {
