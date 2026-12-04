@@ -96,6 +96,8 @@ export default async function ContactPage() {
                   </div>
                 </div>
               </div>
+
+              <ClinicMap src={settings.map_embed_url} hospitalName={settings.hospital_name} />
             </div>
 
             <div className="mt-8 pt-6 border-t border-line/60">
@@ -110,8 +112,6 @@ export default async function ContactPage() {
             <EnquiryForm source="contact" />
           </div>
         </div>
-
-        <ClinicMap src={settings.map_embed_url} hospitalName={settings.hospital_name} />
       </div>
     </div>
   );
