@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+// Without it the tab shows the site's default (home page) title; the layout adds " | Matsalya…"
+export const metadata: Metadata = { title: "Page Not Found" };
 
 export default function NotFound() {
   return (

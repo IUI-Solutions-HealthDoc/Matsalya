@@ -16,8 +16,9 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: TreatmentPageProps): Promise<Metadata> {
   // If the API is down, skip the title quietly: the page itself then shows error.tsx
-  const treatment = await getTreatment((await params).slug).catch(() => null);
-  if (!treatment || treatment === "removed") return {}; // the page redirects or shows 404
+  const treatment = await getTreatment((await params).slug).catch(() => undefined);
+  if (treatment === null) return { title: "Treatment Not Found" }; // the page shows 404
+  if (!treatment || treatment === "removed") return {}; // API down, or the page redirects
 
   return {
     // meta_title is a complete title, so skip the " | Matsalya IVF Hospital" template
