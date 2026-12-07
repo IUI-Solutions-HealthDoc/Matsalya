@@ -59,6 +59,22 @@ def test_environment_defaults_to_production_and_fails_closed(monkeypatch):
         Settings(_env_file=None)
 
 
+def test_a_refusal_never_shows_the_settings_values():
+    """The error goes to the server's logs: it names each problem, but no secret or address."""
+    secrets = {
+        "JWT_SECRET": "short-but-secret-XYZ123",
+        "REVALIDATE_SECRET": "local-revalidate-secret",
+        "DATABASE_URL": "postgresql+asyncpg://staff:db-password-QWE987@db.internal:5432/matsalya",
+        "R2_SECRET_ACCESS_KEY": "r2-secret-ASD456",
+    }
+    with pytest.raises(ValidationError) as refused:
+        production(**secrets)
+    message = str(refused.value)
+    assert "JWT_SECRET must be" in message
+    for value in ("XYZ123", "QWE987", "db.internal", "ASD456", "input_value"):
+        assert value not in message
+
+
 def test_every_unsafe_setting_is_named_at_once():
     with pytest.raises(ValidationError) as refused:
         Settings(_env_file=None, ENVIRONMENT="production")  # all defaults

@@ -1,7 +1,7 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException, Request, status
@@ -11,6 +11,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.cli import purge_expired_enquiries
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
@@ -177,6 +178,36 @@ async def test_a_finished_window_starts_counting_again(postgres):
 
     assert await _one_request(sessions, key) == 200
     assert await _count(sessions, key) == 1
+
+
+# --- The daily cleanup job: counters hold visitors' IP addresses ---------------------------
+
+
+async def test_the_cleanup_job_deletes_counters_older_than_a_day_and_keeps_newer_ones():
+    """A counter is needed only during its window (10 minutes at most), so one older than a day
+    goes; one still counting (even 30 minutes old) stays."""
+    now = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
+    db = AsyncMock()
+    session = MagicMock(
+        __aenter__=AsyncMock(return_value=db), __aexit__=AsyncMock(return_value=None)
+    )
+    with (
+        patch("app.cli.AsyncSessionLocal", return_value=session),
+        patch("app.cli.utc_now", return_value=now),
+    ):
+        await purge_expired_enquiries()
+
+    statements = [call.args[0] for call in db.execute.await_args_list]
+    [cleanup] = [s for s in statements if s.table.name == "rate_limit_buckets"]
+    sql = cleanup.compile(dialect=postgresql.dialect())
+    assert str(sql).startswith(
+        "DELETE FROM rate_limit_buckets WHERE rate_limit_buckets.window_start <"
+    )
+    cutoff = sql.params["window_start_1"]
+    assert cutoff == now - timedelta(days=1)
+    assert now - timedelta(minutes=30) >= cutoff  # kept
+    assert now - timedelta(days=2) < cutoff  # deleted
+    db.commit.assert_awaited_once()
 
 
 @pytest.mark.real_rate_limit

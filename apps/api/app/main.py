@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.csrf import OriginCheckMiddleware
 from app.core.database import AsyncSessionLocal
 from app.core.errors import database_error
+from app.core.request_size import RequestSizeLimitMiddleware
 from app.services.media import media_service
 from app.services.notifications import notification_service
 
@@ -77,6 +78,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Added first, so it runs last of these: a refusal still gets the security and CORS headers
+app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 # Data-changing requests must come from our own website (CSRF); added before CORS, so CORS runs
 # first: pre-flights are answered there, and a refusal still carries the CORS headers.

@@ -4,9 +4,29 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from email_validator import EmailNotValidError, validate_email
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
 from app.schemas.person_name import letters_only
+
+UTM_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
+UTM_MAX_LENGTH = 100
+
+
+def tracking_only(value: Any) -> dict[str, str] | None:
+    """The ad-campaign labels to keep: the 5 standard utm keys, as short text. Anything else
+    (an ad platform's own codes, long or odd values) is dropped, never refused: tracking data
+    must not stop a patient's enquiry."""
+    if not isinstance(value, dict):
+        return None
+    kept = {
+        key: text.strip()
+        for key, text in value.items()
+        if key in UTM_KEYS
+        and isinstance(text, str)
+        and 0 < len(text.strip()) <= UTM_MAX_LENGTH
+        and "\0" not in text  # the database can't store it (CLAUDE.md rule 14)
+    }
+    return kept or None
 
 
 class EnquiryBase(BaseModel):
@@ -17,7 +37,7 @@ class EnquiryBase(BaseModel):
     message: str | None = Field(default=None, max_length=3000)
     source_page: str = Field(default="contact", max_length=255)
     treatment_id: uuid.UUID | None = None
-    utm: dict[str, Any] | None = None
+    utm: Annotated[dict[str, str] | None, BeforeValidator(tracking_only)] = None
 
     @field_validator("email")
     @classmethod
