@@ -27,12 +27,10 @@ from app.schemas.treatment import (
 )
 from app.services import publishing
 from app.services.media import check_image
-from app.services.publishing import slugify
+from app.services.publishing import check_not_reserved, slugify
 from app.services.rich_text import has_text
 
 LIVE = Treatment.deleted_at.is_(None)
-# Taken by other pages: the website's /treatments/preview/[id] and the API's /treatments/admin
-RESERVED_SLUGS = {"admin", "preview"}
 
 
 def draft_values(treatment: Treatment) -> dict[str, Any]:
@@ -92,11 +90,7 @@ def _conflict(detail: str) -> HTTPException:
 
 async def _check_slug_free(db: AsyncSession, slug: str, treatment_id: uuid.UUID | None) -> None:
     """Slugs are unique among live treatments (soft-deleted ones don't count)."""
-    if slug in RESERVED_SLUGS:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"The address '{slug}' is reserved. Please choose another one.",
-        )
+    check_not_reserved(slug)
     stmt = select(Treatment.id).where(Treatment.slug == slug, LIVE)
     if treatment_id is not None:
         stmt = stmt.where(Treatment.id != treatment_id)

@@ -26,6 +26,45 @@ DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_permission(permissions.CONTENT))]
 
 
+async def _list_blog_posts_page(
+    db: DB,
+    *,
+    page: int,
+    page_size: int,
+    category: str | None,
+    q: str | None,
+    status_filter: str | None = "published",
+) -> tuple[list[BlogPost], int]:
+    """Shared filter, count, ordering, and pagination for public and admin blog listings."""
+    query = select(BlogPost).where(BlogPost.deleted_at.is_(None))
+    if status_filter and status_filter.lower() != "all":
+        query = query.where(BlogPost.status == status_filter.lower())
+    if category and category.strip():
+        query = query.where(BlogPost.category == category.strip().lower())
+    if q and q.strip():
+        term = like_pattern(q.lower())
+        query = query.where(
+            or_(
+                func.lower(BlogPost.title).ilike(term, escape="\\"),
+                func.lower(BlogPost.excerpt).ilike(term, escape="\\"),
+            )
+        )
+
+    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar() or 0
+    offset = (page - 1) * page_size
+    paged = (
+        query.options(selectinload(BlogPost.cover_media))
+        .order_by(
+            BlogPost.published_at.desc().nullslast(),
+            desc(BlogPost.created_at),
+        )
+        .offset(offset)
+        .limit(page_size)
+    )
+    posts = list((await db.execute(paged)).scalars().all())
+    return posts, total
+
+
 @router.get(
     "",
     response_model=PaginatedDataEnvelope[BlogPostRead],
@@ -39,45 +78,9 @@ async def list_blog_posts(
     category: str | None = Query(default=None, description="Filter by category slug"),
     q: str | None = Query(default=None, description="Search query across title and excerpt"),
 ):
-    query = select(BlogPost).where(
-        BlogPost.status == "published",
-        BlogPost.deleted_at.is_(None),
+    posts, total = await _list_blog_posts_page(
+        db, page=page, page_size=page_size, category=category, q=q, status_filter="published"
     )
-
-    # Category filtering
-    if category and category.strip():
-        query = query.where(BlogPost.category == category.strip().lower())
-
-    # Search query
-    if q and q.strip():
-        term = like_pattern(q.lower())
-        query = query.where(
-            or_(
-                func.lower(BlogPost.title).ilike(term, escape="\\"),
-                func.lower(BlogPost.excerpt).ilike(term, escape="\\"),
-            )
-        )
-
-    # Count total matching records
-    count_stmt = select(func.count()).select_from(query.subquery())
-    total_res = await db.execute(count_stmt)
-    total = total_res.scalar() or 0
-
-    # Paginate and order (published articles ordered by publication date, newest first)
-    offset = (page - 1) * page_size
-    query = (
-        query.options(selectinload(BlogPost.cover_media))
-        .order_by(
-            BlogPost.published_at.desc().nullslast(),
-            desc(BlogPost.created_at),
-        )
-        .offset(offset)
-        .limit(page_size)
-    )
-
-    result = await db.execute(query)
-    posts = list(result.scalars().all())
-
     return PaginatedDataEnvelope(
         data=posts,
         meta=PaginationMeta(page=page, page_size=page_size, total=total),
@@ -104,40 +107,15 @@ async def list_admin_blog_posts(
     ),
     q: str | None = Query(default=None, description="Search query across title and excerpt"),
 ):
-    query = select(BlogPost).where(BlogPost.deleted_at.is_(None))
-
-    if status_filter and status_filter.lower() != "all":
-        query = query.where(BlogPost.status == status_filter.lower())
-
-    if category and category.strip():
-        query = query.where(BlogPost.category == category.strip().lower())
-
-    if q and q.strip():
-        term = like_pattern(q.lower())
-        query = query.where(
-            or_(
-                func.lower(BlogPost.title).ilike(term, escape="\\"),
-                func.lower(BlogPost.excerpt).ilike(term, escape="\\"),
-            )
-        )
-
-    count_stmt = select(func.count()).select_from(query.subquery())
-    total_res = await db.execute(count_stmt)
-    total = total_res.scalar() or 0
-
-    offset = (page - 1) * page_size
-    query = (
-        query.options(selectinload(BlogPost.cover_media))
-        .order_by(
-            BlogPost.published_at.desc().nullslast(),
-            desc(BlogPost.created_at),
-        )
-        .offset(offset)
-        .limit(page_size)
+    raw_posts, total = await _list_blog_posts_page(
+        db,
+        page=page,
+        page_size=page_size,
+        category=category,
+        q=q,
+        status_filter=status_filter,
     )
-
-    result = await db.execute(query)
-    posts = [await drafts.to_admin(db, post) for post in result.scalars().all()]
+    posts = [await drafts.to_admin(db, post) for post in raw_posts]
 
     return PaginatedDataEnvelope(
         data=posts,

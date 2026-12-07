@@ -26,12 +26,10 @@ from app.schemas.success_story import (
     StoryUpdate,
 )
 from app.services.media import check_image
-from app.services.publishing import record_slug_redirect, slugify
+from app.services.publishing import check_not_reserved, record_slug_redirect, slugify
 from app.services.rich_text import has_text
 
 STORY_REDIRECTS = "story"  # SlugRedirect.entity_type for renamed stories
-# /success-stories/preview/[id] is the admin preview page (spec §9.4)
-RESERVED_SLUGS = {"admin", "preview"}
 
 
 def draft_values(story: SuccessStory) -> dict[str, Any]:
@@ -109,8 +107,7 @@ async def _check_references(db: AsyncSession, changes: dict[str, Any]) -> None:
 
 async def _check_slug_free(db: AsyncSession, slug: str, story_id: uuid.UUID | None) -> None:
     """Slugs are unique among live stories (soft-deleted ones don't count)."""
-    if slug in RESERVED_SLUGS:
-        raise _unprocessable(f"The address '{slug}' is reserved. Please choose another one.")
+    check_not_reserved(slug)
     stmt = select(SuccessStory.id).where(
         SuccessStory.slug == slug, SuccessStory.deleted_at.is_(None)
     )
