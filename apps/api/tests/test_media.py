@@ -805,3 +805,57 @@ async def test_create_and_delete_attachment_lifecycle():
     )
     await media_service.delete_attachment(db=mock_db, attachment_id=fake_att_id)
     mock_db.delete.assert_called_once_with(fake_attachment)
+
+
+@pytest.mark.asyncio
+async def test_list_media_populates_batched_reference_counts():
+    id_a, id_b = uuid.uuid4(), uuid.uuid4()
+    now = datetime.now(UTC)
+    media_a = Media(
+        id=id_a,
+        filename="a.jpg",
+        url="http://localhost/a.jpg",
+        key="uploads/a.jpg",
+        kind="image",
+        alt_text="A",
+        mime_type="image/jpeg",
+        size=100,
+        created_at=now,
+    )
+    media_b = Media(
+        id=id_b,
+        filename="b.jpg",
+        url="http://localhost/b.jpg",
+        key="uploads/b.jpg",
+        kind="image",
+        alt_text="B",
+        mime_type="image/jpeg",
+        size=100,
+        created_at=now,
+    )
+
+    mock_db = AsyncMock()
+    mock_db.execute.side_effect = [
+        MagicMock(scalar_one=MagicMock(return_value=2)),  # count_query
+        MagicMock(
+            scalars=MagicMock(
+                return_value=MagicMock(all=MagicMock(return_value=[media_a, media_b]))
+            )
+        ),
+        [(id_a, 2)],  # gallery_counts
+        [(id_b, 1)],  # other_counts
+    ]
+    # 4 CONTENT tables + PageVersion + SiteSettings = 6 scalars() calls
+    mock_db.scalars.side_effect = [
+        MagicMock(all=MagicMock(return_value=[f'{{"featured_media_id": "{id_a}"}}'])),  # Treatment
+        MagicMock(all=MagicMock(return_value=[])),  # SuccessStory
+        MagicMock(all=MagicMock(return_value=[])),  # BlogPost
+        MagicMock(all=MagicMock(return_value=[])),  # Page
+        MagicMock(all=MagicMock(return_value=[])),  # PageVersion
+        MagicMock(all=MagicMock(return_value=[])),  # SiteSettings
+    ]
+
+    items, total = await media_service.list_media(db=mock_db, page=1, page_size=20)
+    assert total == 2
+    assert items[0].reference_count == 3  # 1 in Treatment + 2 in galleries
+    assert items[1].reference_count == 1  # 1 in other attachments

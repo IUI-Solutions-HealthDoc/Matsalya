@@ -9,7 +9,7 @@ const securityHeaders = [
   {
     key: "Content-Security-Policy",
     value:
-      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; frame-src 'self' https://challenges.cloudflare.com https://www.google.com;",
+      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; frame-src 'self' https://challenges.cloudflare.com https://www.google.com https://www.youtube-nocookie.com https://player.vimeo.com;",
   },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

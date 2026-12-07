@@ -1,8 +1,11 @@
+import os
 from contextlib import ExitStack
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from starlette.testclient import TestClient
+
+os.environ.setdefault("ENVIRONMENT", "test")
 
 from app.core.config import settings
 

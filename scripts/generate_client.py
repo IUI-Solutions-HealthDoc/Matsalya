@@ -45,6 +45,7 @@ def generate_openapi_json() -> None:
     """Import FastAPI app and write openapi.json directly as bytes without shell redirection."""
     sys.path.insert(0, str(API_DIR))
     os.chdir(API_DIR)
+    os.environ.setdefault("ENVIRONMENT", "development")
 
     from app.main import app
 

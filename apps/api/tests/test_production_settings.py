@@ -26,9 +26,19 @@ def test_a_safe_production_setup_starts():
     ("change", "named"),
     [
         ({"JWT_SECRET": "change-this-secret-in-production-min-32-chars-long"}, "JWT_SECRET"),
+        (
+            {"JWT_SECRET": "replace_with_a_secure_random_secret_at_least_32_chars_long"},
+            "JWT_SECRET",
+        ),
+        ({"JWT_SECRET": "replace_with_any_other_placeholder_string"}, "JWT_SECRET"),
         ({"JWT_SECRET": ""}, "JWT_SECRET"),
         ({"JWT_SECRET": "too-short"}, "JWT_SECRET"),
         ({"REVALIDATE_SECRET": "local-revalidate-secret"}, "REVALIDATE_SECRET"),
+        (
+            {"REVALIDATE_SECRET": "replace_with_shared_revalidate_secret_key_12345"},
+            "REVALIDATE_SECRET",
+        ),
+        ({"REVALIDATE_SECRET": "replace_with_anything"}, "REVALIDATE_SECRET"),
         ({"REVALIDATE_SECRET": ""}, "REVALIDATE_SECRET"),
         ({"REVALIDATE_SECRET": "   "}, "REVALIDATE_SECRET"),
         ({"COOKIE_SECURE": False}, "COOKIE_SECURE"),
@@ -41,6 +51,12 @@ def test_a_safe_production_setup_starts():
 def test_production_refuses_an_unsafe_setting(change, named):
     with pytest.raises(ValidationError, match=named):
         production(**change)
+
+
+def test_environment_defaults_to_production_and_fails_closed(monkeypatch):
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    with pytest.raises(ValidationError, match="Unsafe production settings"):
+        Settings(_env_file=None)
 
 
 def test_every_unsafe_setting_is_named_at_once():

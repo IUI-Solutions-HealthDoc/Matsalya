@@ -491,3 +491,8 @@ def test_pending_reviews_can_be_ticked_for_a_full_page(mock_db):
     assert (
         TestClient(app).patch(f"{URL}/{review.id}", json={"on_homepage": True}).status_code == 200
     )
+
+
+def test_submit_review_rejects_oversized_turnstile_token(mock_db):
+    res = TestClient(app).post(URL, json={**SEND, "turnstile_token": "x" * 2049})
+    assert res.status_code == 422
