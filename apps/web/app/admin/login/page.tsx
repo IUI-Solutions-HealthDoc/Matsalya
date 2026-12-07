@@ -22,7 +22,9 @@ function LoginForm() {
 
   const rawRedirect = searchParams.get("redirect") || "";
   const redirectUrl =
-    rawRedirect.startsWith("/admin") && !rawRedirect.startsWith("//")
+    rawRedirect.startsWith("/admin") &&
+    !rawRedirect.startsWith("//") &&
+    !rawRedirect.startsWith("/\\")
       ? rawRedirect
       : "/admin";
 

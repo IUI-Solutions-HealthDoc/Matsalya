@@ -1,17 +1,17 @@
 import uuid
 from datetime import datetime
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.schemas.media import MediaRead
+from app.services.rich_text import RichTextDoc
 
 
 class BlogPostBase(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     slug: str | None = Field(default=None, max_length=255)
     excerpt: str | None = None
-    content: dict[str, Any] | None = None
+    content: RichTextDoc | None = None
     cover_media_id: uuid.UUID | None = None
     category: str = Field(default="ivf_basics", max_length=100)
     author_name: str | None = Field(default=None, max_length=255)
@@ -27,7 +27,7 @@ class BlogPostUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=255)
     slug: str | None = Field(default=None, max_length=255)
     excerpt: str | None = None
-    content: dict[str, Any] | None = None
+    content: RichTextDoc | None = None
     cover_media_id: uuid.UUID | None = None
     category: str | None = Field(default=None, max_length=100)
     author_name: str | None = Field(default=None, max_length=255)
@@ -48,7 +48,7 @@ class BlogPostRead(BaseModel):
     slug: str
     title: str
     excerpt: str | None = None
-    content: dict[str, Any] | None = None
+    content: RichTextDoc | None = None
     cover_media_id: uuid.UUID | None = None
     cover_media: MediaRead | None = None
     category: str

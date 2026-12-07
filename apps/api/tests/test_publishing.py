@@ -105,3 +105,13 @@ async def test_get_slug_redirect_found_and_not_found():
     mock_res.scalar_one_or_none.return_value = None
     target_none = await publishing.get_slug_redirect(mock_db, "blog", "non-existent")
     assert target_none is None
+
+
+def test_slugify_normalizes_to_lowercase_kebab():
+    assert publishing.slugify("  IVF & ICSI Guide!  ") == "ivf-icsi-guide"
+
+
+def test_like_pattern_escapes_sql_wildcards():
+    from app.core.database import like_pattern
+
+    assert like_pattern(" 100%_test\\path ") == "%100\\%\\_test\\\\path%"

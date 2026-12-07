@@ -14,6 +14,7 @@ from app.models.blog_post import BlogPost
 from app.models.media import Media
 from app.schemas.blog_post import BlogPostAdmin
 from app.schemas.media import MediaRead
+from app.services.publishing import check_not_reserved
 
 CONTENT_FIELDS = (
     "title",
@@ -69,14 +70,6 @@ async def to_admin(db: AsyncSession, post: BlogPost) -> BlogPostAdmin:
         has_pending_changes=bool(post.pending_changes),
     )
     return BlogPostAdmin(**data)
-
-
-def check_not_reserved(slug: str) -> None:
-    if slug in RESERVED_SLUGS:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"The address '{slug}' is reserved. Please choose another one.",
-        )
 
 
 async def check_slug_free(db: AsyncSession, slug: str, post_id: uuid.UUID) -> None:

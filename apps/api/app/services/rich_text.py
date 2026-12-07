@@ -1,6 +1,67 @@
 """Helpers for Tiptap rich text JSON (story content, page bodies)."""
 
-from typing import Any
+from typing import Annotated, Any
+from urllib.parse import urlsplit
+
+from pydantic import AfterValidator
+
+SAFE_LINK_SCHEMES = {"http", "https", "mailto", "tel"}
+SAFE_IMAGE_SCHEMES = {"http", "https"}
+
+
+def is_safe_url(raw: Any, *, allow_mail_tel: bool = False) -> bool:
+    """True for relative '/' paths or http(s) (and optionally mailto/tel) URLs."""
+    if not isinstance(raw, str):
+        return False
+    trimmed = raw.strip()
+    if not trimmed:
+        return False
+    if trimmed.startswith("/") and not trimmed.startswith("//") and not trimmed.startswith("/\\"):
+        return True
+    parsed = urlsplit(trimmed)
+    allowed = SAFE_LINK_SCHEMES if allow_mail_tel else SAFE_IMAGE_SCHEMES
+    return parsed.scheme.lower() in allowed and (
+        bool(parsed.netloc) or parsed.scheme.lower() in {"mailto", "tel"}
+    )
+
+
+def sanitize_tiptap(node: Any) -> Any:
+    """Recursively strips unsafe link hrefs and image srcs from a Tiptap JSON document."""
+    if isinstance(node, list):
+        cleaned = []
+        for child in node:
+            sanitized = sanitize_tiptap(child)
+            if sanitized is not None:
+                cleaned.append(sanitized)
+        return cleaned
+    if not isinstance(node, dict):
+        return node
+
+    if node.get("type") == "image":
+        attrs = node.get("attrs")
+        if not isinstance(attrs, dict) or not is_safe_url(attrs.get("src"), allow_mail_tel=False):
+            return None
+
+    result = dict(node)
+    if isinstance(node.get("marks"), list):
+        safe_marks = []
+        for mark in node["marks"]:
+            if isinstance(mark, dict) and mark.get("type") == "link":
+                attrs = mark.get("attrs")
+                if not isinstance(attrs, dict) or not is_safe_url(
+                    attrs.get("href"), allow_mail_tel=True
+                ):
+                    continue
+            safe_marks.append(mark)
+        result["marks"] = safe_marks
+
+    if isinstance(node.get("content"), list):
+        result["content"] = sanitize_tiptap(node["content"])
+
+    return result
+
+
+RichTextDoc = Annotated[dict[str, Any], AfterValidator(sanitize_tiptap)]
 
 
 def has_text(node: Any) -> bool:

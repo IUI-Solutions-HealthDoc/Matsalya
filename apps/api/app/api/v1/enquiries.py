@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import permissions
 from app.core.auth import require_permission
-from app.core.database import get_db
+from app.core.database import get_db, like_pattern
 from app.core.rate_limit import enforce_rate_limit, get_client_ip
 from app.models.base import utc_now
 from app.models.enquiry import Enquiry
@@ -166,12 +166,12 @@ async def list_enquiries(
         query = query.where(Enquiry.status == status_filter.lower())
 
     if q and q.strip():
-        search_term = f"%{q.strip()}%"
+        search_term = like_pattern(q)
         query = query.where(
             or_(
-                Enquiry.name.ilike(search_term),
-                Enquiry.phone.ilike(search_term),
-                Enquiry.email.ilike(search_term),
+                Enquiry.name.ilike(search_term, escape="\\"),
+                Enquiry.phone.ilike(search_term, escape="\\"),
+                Enquiry.email.ilike(search_term, escape="\\"),
             )
         )
 

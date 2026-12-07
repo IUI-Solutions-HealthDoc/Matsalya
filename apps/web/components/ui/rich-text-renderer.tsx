@@ -67,6 +67,27 @@ export function RichTextRenderer({ content, className = "" }: RichTextRendererPr
   return null;
 }
 
+function safeUrl(raw: unknown, allowMailTel = false): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const allowed = allowMailTel
+      ? ["http:", "https:", "mailto:", "tel:"]
+      : ["http:", "https:"];
+    if (allowed.includes(parsed.protocol)) {
+      return trimmed;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 function RenderTipTapNode({ node }: { node: any }) {
   if (!node) return null;
 
@@ -133,11 +154,13 @@ function RenderTipTapNode({ node }: { node: any }) {
     case "horizontalRule":
       return <hr className="my-8 border-line" />;
 
-    case "image":
+    case "image": {
+      const src = safeUrl(node.attrs?.src);
+      if (!src) return null;
       return (
         <figure className="my-8">
           <img
-            src={node.attrs?.src}
+            src={src}
             alt={node.attrs?.alt || "Article illustration"}
             className="rounded-2xl max-w-full mx-auto border border-line shadow-xs object-cover"
           />
@@ -148,6 +171,7 @@ function RenderTipTapNode({ node }: { node: any }) {
           )}
         </figure>
       );
+    }
 
     default:
       if (node.text) {
@@ -180,8 +204,9 @@ function RenderTextNode({ node }: { node: any }) {
         element = <em className="italic">{element}</em>;
       } else if (mark.type === "link") {
         // Phone and email links open the dialler or mail app, not a new tab
-        const href: string | undefined = mark.attrs?.href;
-        const external = !/^(tel|mailto):/i.test(href ?? "");
+        const href = safeUrl(mark.attrs?.href, true);
+        if (!href) continue;
+        const external = !/^(tel|mailto):/i.test(href);
         element = (
           <a
             href={href}

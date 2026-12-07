@@ -5,6 +5,7 @@ import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { client } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-error";
 import { PasswordField } from "@/components/auth/password-field";
 
 interface ChangePasswordFormProps {
@@ -89,8 +90,11 @@ export function ChangePasswordForm({
           onSuccess();
         }
       } else {
-        const errorDetail =
-          (apiError as { detail?: string })?.detail || "Failed to update password.";
+        const errorDetail = apiErrorMessage(
+          apiError,
+          "Failed to update password.",
+          response
+        );
         setError(errorDetail);
         toast({
           title: "Update Failed",

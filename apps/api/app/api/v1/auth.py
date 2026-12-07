@@ -140,7 +140,7 @@ async def login(
     user_agent = request.headers.get("user-agent")
     if user_agent and len(user_agent) > 255:
         user_agent = user_agent[:255]
-    client_ip = request.client.host if request.client else None
+    ip_address = get_client_ip(request)
 
     refresh_record = RefreshToken(
         user_id=user.id,
@@ -150,7 +150,7 @@ async def login(
         session_started_at=now,
         last_used_at=now,
         user_agent=user_agent,
-        ip_address=client_ip,
+        ip_address=ip_address,
     )
     db.add(refresh_record)
     await db.commit()
@@ -187,7 +187,7 @@ async def refresh_session(
         return _session_refused("Refresh token missing")
 
     token_hashed = hash_token(raw_token)
-    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hashed)
+    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hashed).with_for_update()
     result = await db.execute(stmt)
     token_record = result.scalar_one_or_none()
 
@@ -207,7 +207,17 @@ async def refresh_session(
                 )
             ).scalar_one_or_none()
 
-            if replacement and replacement.revoked_at is None and replacement.expires_at > now:
+            if (
+                replacement
+                and replacement.revoked_at is None
+                and replacement.expires_at > now
+                and now
+                <= replacement.last_used_at
+                + timedelta(minutes=settings.IDLE_SESSION_TIMEOUT_MINUTES)
+                and now
+                <= replacement.session_started_at
+                + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS)
+            ):
                 user_stmt = select(User).where(User.id == token_record.user_id)
                 user = (await db.execute(user_stmt)).scalar_one_or_none()
                 if user and user.is_active:
@@ -270,7 +280,7 @@ async def refresh_session(
     user_agent = request.headers.get("user-agent")
     if user_agent and len(user_agent) > 255:
         user_agent = user_agent[:255]
-    client_ip = request.client.host if request.client else None
+    ip_address = get_client_ip(request)
 
     # Same login, same session (a login from before session ids gets one now)
     session_id = token_record.session_id or uuid.uuid4()
@@ -282,7 +292,7 @@ async def refresh_session(
         session_started_at=token_record.session_started_at,  # carry session start forward
         last_used_at=now,
         user_agent=user_agent,
-        ip_address=client_ip,
+        ip_address=ip_address,
     )
     db.add(new_refresh_record)
     await db.flush()
@@ -427,7 +437,7 @@ async def change_password(
     user_agent = request.headers.get("user-agent")
     if user_agent and len(user_agent) > 255:
         user_agent = user_agent[:255]
-    client_ip = request.client.host if request.client else None
+    ip_address = get_client_ip(request)
 
     session_id = uuid.uuid4()  # a new session for this device
     new_refresh_record = RefreshToken(
@@ -438,7 +448,7 @@ async def change_password(
         session_started_at=now,
         last_used_at=now,
         user_agent=user_agent,
-        ip_address=client_ip,
+        ip_address=ip_address,
     )
     db.add(new_refresh_record)
     await db.commit()

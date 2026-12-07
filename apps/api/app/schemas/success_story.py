@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 from app.schemas.common import PaginatedDataEnvelope
 from app.schemas.media import MediaRead
 from app.schemas.treatment import TreatmentImage
+from app.services.rich_text import RichTextDoc
 
 # Public schemas never list consent_obtained, consent_date or consent_note: those are
 # the hospital's internal record, so leaving them out means they can never be sent.
@@ -126,7 +127,7 @@ class StoryCreate(BaseModel):
     title: Title
     slug: Slug | None = None
     patient_names: PatientNames | None = None
-    content: dict[str, Any] | None = None
+    content: RichTextDoc | None = None
     treatment_id: uuid.UUID | None = None
     featured_media_id: uuid.UUID | None = None
     video_url: VideoUrl | None = None
@@ -145,7 +146,7 @@ class StoryUpdate(BaseModel):
     title: Title | None = None
     slug: Slug | None = None
     patient_names: PatientNames | None = None
-    content: dict[str, Any] | None = None
+    content: RichTextDoc | None = None
     treatment_id: uuid.UUID | None = None
     featured_media_id: uuid.UUID | None = None
     video_url: VideoUrl | None = None

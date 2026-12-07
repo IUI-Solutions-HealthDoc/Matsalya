@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.media import MediaRead
+from app.services.rich_text import RichTextDoc
 
 # Response schemas describe shape only. Length limits belong on the admin input
 # schemas: a limit here would turn an over-long stored value into a public 500.
@@ -134,7 +135,7 @@ class TreatmentCreate(BaseModel):
     featured_media_id: uuid.UUID | None = None
     who_its_for: WhoItsForList = []
     process_steps: StepList = []
-    body: dict[str, Any] | None = None
+    body: RichTextDoc | None = None
     meta_title: MetaTitle | None = None
     meta_description: ShortText | None = None
 
@@ -152,7 +153,7 @@ class TreatmentUpdate(BaseModel):
     featured_media_id: uuid.UUID | None = None
     who_its_for: WhoItsForList | None = None
     process_steps: StepList | None = None
-    body: dict[str, Any] | None = None
+    body: RichTextDoc | None = None
     meta_title: MetaTitle | None = None
     meta_description: ShortText | None = None
 

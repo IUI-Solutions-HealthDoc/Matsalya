@@ -5,6 +5,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.media import MediaRead
+from app.services.rich_text import RichTextDoc
 
 # Response schemas describe shape only. Length limits belong on the admin input
 # schemas: a limit here would turn an over-long stored value into a public 500.
@@ -141,7 +142,7 @@ class PageUpdate(BaseModel):
 
     lock_version: int
     title: Title | None = None
-    body: dict[str, Any] | None = None
+    body: RichTextDoc | None = None
     sections: PageSectionsIn | None = None  # Second Opinion only
     meta_title: MetaTitle | None = None
     meta_description: MetaDescription | None = None

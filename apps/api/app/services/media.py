@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
+from app.core.database import like_pattern
 from app.core.errors import has_null_character
 from app.models.blog_post import BlogPost
 from app.models.media import Media, MediaAttachment
@@ -403,10 +404,10 @@ class MediaService:
             items_query = items_query.where(Media.kind == kind)
 
         if q and q.strip():
-            search_term = f"%{q.strip().lower()}%"
-            search_cond = func.lower(Media.filename).like(search_term) | func.lower(
+            search_term = like_pattern(q.lower())
+            search_cond = func.lower(Media.filename).like(search_term, escape="\\") | func.lower(
                 Media.alt_text
-            ).like(search_term)
+            ).like(search_term, escape="\\")
             count_query = count_query.where(search_cond)
             items_query = items_query.where(search_cond)
 
@@ -416,10 +417,87 @@ class MediaService:
         items_res = await db.execute(items_query)
         items = items_res.scalars().all()
 
-        for item in items:
-            item.reference_count = len(await self.find_uses(db, item.id))
+        if items:
+            counts = await self._count_uses_batch(db, [item.id for item in items])
+            for item in items:
+                item.reference_count = counts.get(item.id, 0)
 
         return items, total
+
+    async def _count_uses_batch(
+        self, db: AsyncSession, media_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Counts references for a page of media assets in a fixed number of queries."""
+        counts: dict[uuid.UUID, int] = {mid: 0 for mid in media_ids}
+        id_strs = {mid: str(mid) for mid in media_ids}
+
+        for model, _ in CONTENT:
+            rows = (
+                await db.scalars(
+                    select(cast(func.to_jsonb(model.__table__.table_valued()), Text)).where(
+                        model.deleted_at.is_(None)
+                    )
+                )
+            ).all()
+            for row_json in rows:
+                if not row_json:
+                    continue
+                for mid, mid_str in id_strs.items():
+                    if mid_str in row_json:
+                        counts[mid] += 1
+
+        live_page = Page.deleted_at.is_(None)
+        gallery_counts = await db.execute(
+            select(MediaAttachment.media_id, func.count())
+            .join(Page, Page.id == MediaAttachment.entity_id)
+            .where(
+                MediaAttachment.entity_type == "page",
+                MediaAttachment.media_id.in_(media_ids),
+                live_page,
+            )
+            .group_by(MediaAttachment.media_id)
+        )
+        for mid, cnt in gallery_counts:
+            counts[mid] = counts.get(mid, 0) + cnt
+
+        other_counts = await db.execute(
+            select(MediaAttachment.media_id, func.count())
+            .where(
+                MediaAttachment.entity_type != "page",
+                MediaAttachment.media_id.in_(media_ids),
+            )
+            .group_by(MediaAttachment.media_id)
+        )
+        for mid, cnt in other_counts:
+            counts[mid] = counts.get(mid, 0) + cnt
+
+        version_rows = (
+            await db.scalars(
+                select(cast(func.to_jsonb(PageVersion.__table__.table_valued()), Text))
+                .join(Page, Page.id == PageVersion.page_id)
+                .where(live_page)
+            )
+        ).all()
+        for row_json in version_rows:
+            if not row_json:
+                continue
+            for mid, mid_str in id_strs.items():
+                if mid_str in row_json:
+                    counts[mid] += 1
+
+        settings_rows = (
+            await db.scalars(
+                select(cast(func.to_jsonb(SiteSettings.__table__.table_valued()), Text))
+            )
+        ).all()
+        for row_json in settings_rows:
+            if not row_json:
+                continue
+            for mid, mid_str in id_strs.items():
+                if mid_str in row_json:
+                    counts[mid] += 1
+
+        return counts
 
     async def find_uses(self, db: AsyncSession, media_id: uuid.UUID) -> list[str]:
         """Every place a library file is used, e.g. "Blog post 'IVF basics'". Deleted content

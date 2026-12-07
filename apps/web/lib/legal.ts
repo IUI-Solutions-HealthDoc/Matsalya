@@ -8,6 +8,8 @@ export interface DocNode {
   text?: string;
 }
 
+import { slugify } from "@/lib/utils";
+
 export interface LegalSection {
   id: string; // the anchor the "On this page" menu links to
   title: string;
@@ -23,14 +25,6 @@ export interface LegalParts {
 
 function textOf(node: DocNode): string {
   return node.text ?? (node.content ?? []).map(textOf).join("");
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 const isSectionHeading = (node: DocNode) => node.type === "heading" && (node.attrs?.level ?? 2) === 2;
