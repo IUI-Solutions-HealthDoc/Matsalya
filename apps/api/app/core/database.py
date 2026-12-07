@@ -35,3 +35,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+
+def like_pattern(query: str) -> str:
+    """Escapes SQL LIKE/ILIKE wildcards (%, _, \\) so user input is matched literally."""
+    escaped = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"

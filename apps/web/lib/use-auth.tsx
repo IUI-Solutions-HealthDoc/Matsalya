@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { client } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api-error";
 import type { components } from "@packages/api-client";
 import type { Permission } from "@/lib/permissions";
 
@@ -27,18 +28,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchCurrentUser = useCallback(async (): Promise<boolean> => {
     try {
-      const { data, error } = await client.GET("/api/v1/auth/me");
+      const { data } = await client.GET("/api/v1/auth/me");
       if (data && data.data) {
         setUser(data.data);
         return true;
-      }
-      if (error) {
-        // Attempt single-flight refresh on 401
-        const refreshRes = await client.POST("/api/v1/auth/refresh", {});
-        if (refreshRes.data && refreshRes.data.data) {
-          setUser(refreshRes.data.data.user);
-          return true;
-        }
       }
     } catch {
       // Silently fail when unauthenticated
@@ -70,16 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { success: true };
         }
 
-        let errorDetail = "Invalid email or password.";
-        if (error && typeof error === "object" && "detail" in error) {
-          const detail = (error as { detail: unknown }).detail;
-          if (typeof detail === "string") {
-            errorDetail = detail;
-          } else if (Array.isArray(detail) && detail.length > 0) {
-            errorDetail = detail.map((d: { msg?: string }) => d.msg || "Invalid input").join(", ");
-          }
-        }
-        return { success: false, error: errorDetail };
+        return {
+          success: false,
+          error: apiErrorMessage(error, "Invalid email or password."),
+        };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Network error during login.";
         return { success: false, error: msg };

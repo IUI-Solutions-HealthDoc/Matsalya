@@ -3,11 +3,10 @@
 import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 import type { FaqItem } from "@/lib/faqs";
-import { cn } from "@/lib/utils";
+import { cn, slugify } from "@/lib/utils";
 
 /** The question's address on /faqs, e.g. "Is IVF painful?" → "is-ivf-painful". */
-export const faqSlug = (question: string) =>
-  question.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+export const faqSlug = (question: string) => slugify(question).slice(0, 80);
 
 /** Numbered questions (01, 02, …); answers open smoothly behind an alternating blue or pink edge. */
 export function FaqNumberedList({ faqs, openSlug }: { faqs: FaqItem[]; openSlug: string | null }) {

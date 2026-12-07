@@ -27,8 +27,8 @@ from app.schemas.treatment import (
 )
 from app.services import publishing
 from app.services.media import check_image
+from app.services.publishing import slugify
 from app.services.rich_text import has_text
-from app.services.stories import slugify
 
 LIVE = Treatment.deleted_at.is_(None)
 # Taken by other pages: the website's /treatments/preview/[id] and the API's /treatments/admin

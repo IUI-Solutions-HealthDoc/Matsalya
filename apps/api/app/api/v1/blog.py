@@ -1,4 +1,3 @@
-import re
 import uuid
 from typing import Annotated
 
@@ -11,7 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core import permissions
 from app.core.auth import require_permission
-from app.core.database import get_db
+from app.core.database import get_db, like_pattern
 from app.models.base import utc_now
 from app.models.blog_post import BlogPost
 from app.schemas.blog_post import BlogPostAdmin, BlogPostCreate, BlogPostRead, BlogPostUpdate
@@ -19,19 +18,12 @@ from app.schemas.common import DataEnvelope, PaginatedDataEnvelope, PaginationMe
 from app.services import blog as drafts
 from app.services import publishing, revalidation
 from app.services.media import check_image
+from app.services.publishing import slugify
 
 router = APIRouter()
 
 DB = Annotated[AsyncSession, Depends(get_db)]
 ADMIN = [Depends(require_permission(permissions.CONTENT))]
-
-
-def slugify(text: str) -> str:
-    """Generate a URL-friendly slug from title."""
-    text = text.lower().strip()
-    text = re.sub(r"[^\w\s-]", "", text)
-    text = re.sub(r"[\s_-]+", "-", text)
-    return text.strip("-")
 
 
 @router.get(
@@ -58,11 +50,11 @@ async def list_blog_posts(
 
     # Search query
     if q and q.strip():
-        term = f"%{q.strip().lower()}%"
+        term = like_pattern(q.lower())
         query = query.where(
             or_(
-                func.lower(BlogPost.title).ilike(term),
-                func.lower(BlogPost.excerpt).ilike(term),
+                func.lower(BlogPost.title).ilike(term, escape="\\"),
+                func.lower(BlogPost.excerpt).ilike(term, escape="\\"),
             )
         )
 
@@ -121,11 +113,11 @@ async def list_admin_blog_posts(
         query = query.where(BlogPost.category == category.strip().lower())
 
     if q and q.strip():
-        term = f"%{q.strip().lower()}%"
+        term = like_pattern(q.lower())
         query = query.where(
             or_(
-                func.lower(BlogPost.title).ilike(term),
-                func.lower(BlogPost.excerpt).ilike(term),
+                func.lower(BlogPost.title).ilike(term, escape="\\"),
+                func.lower(BlogPost.excerpt).ilike(term, escape="\\"),
             )
         )
 

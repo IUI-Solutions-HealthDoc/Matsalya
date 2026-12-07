@@ -1,6 +1,7 @@
 import type { MediaItem } from "@/components/media/media-types";
 import { toEmbedUrl } from "@/components/stories/story-video";
 import type { StoryAdmin } from "./types";
+import { slugify } from "@/lib/utils";
 
 // Form fields are kept the way inputs give them to us (strings, booleans)
 export interface StoryFormValues {
@@ -21,9 +22,7 @@ export type StoryFormErrors = Partial<Record<keyof StoryFormValues, string>>;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const RESERVED_SLUGS = ["admin", "preview"]; // same as the API: /success-stories/preview is the admin preview
 
-export function slugify(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
+export { slugify };
 
 export function initialValues(story: StoryAdmin | null): StoryFormValues {
   return {

@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.rich_text import excerpt, has_text
+from app.services.rich_text import excerpt, has_text, is_safe_url, sanitize_tiptap
 
 
 def paragraph(text: str) -> dict:
@@ -89,3 +89,57 @@ def test_text_at_the_limit_is_not_cut():
 
 def test_one_overlong_word_is_cut_hard():
     assert excerpt(doc(paragraph("a" * 50)), max_length=10) == "a" * 10 + "…"
+
+
+@pytest.mark.parametrize(
+    ("url", "allow_mail_tel", "expected"),
+    [
+        ("https://matsalya.com/ivf", False, True),
+        ("http://localhost:3000/img.png", False, True),
+        ("/treatments/ivf", False, True),
+        ("mailto:care@matsalya.com", True, True),
+        ("tel:+919876543210", True, True),
+        ("mailto:care@matsalya.com", False, False),
+        ("javascript:alert(1)", True, False),
+        ("data:text/html,<script>alert(1)</script>", False, False),
+        ("//evil.com/phish", True, False),
+        ("/\\evil.com", True, False),
+        ("", True, False),
+    ],
+)
+def test_is_safe_url(url, allow_mail_tel, expected):
+    assert is_safe_url(url, allow_mail_tel=allow_mail_tel) is expected
+
+
+def test_sanitize_tiptap_strips_unsafe_links_and_images():
+    dirty = doc(
+        {
+            "type": "paragraph",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "Bad",
+                    "marks": [
+                        {"type": "link", "attrs": {"href": "javascript:void(0)"}},
+                        {"type": "bold"},
+                    ],
+                },
+                {
+                    "type": "text",
+                    "text": "Good",
+                    "marks": [{"type": "link", "attrs": {"href": "https://matsalya.com"}}],
+                },
+            ],
+        },
+        {"type": "image", "attrs": {"src": "data:image/svg+xml;base64,PHN2Zz4="}},
+        {"type": "image", "attrs": {"src": "https://media.matsalya.com/ok.jpg"}},
+    )
+
+    clean = sanitize_tiptap(dirty)
+    para_children = clean["content"][0]["content"]
+    assert para_children[0]["marks"] == [{"type": "bold"}]
+    assert para_children[1]["marks"] == [
+        {"type": "link", "attrs": {"href": "https://matsalya.com"}}
+    ]
+    assert len(clean["content"]) == 2
+    assert clean["content"][1]["attrs"]["src"] == "https://media.matsalya.com/ok.jpg"

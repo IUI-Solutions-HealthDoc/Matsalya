@@ -4,12 +4,18 @@ Handles slug redirect registration, redirect chain flattening, cycle prevention,
 and redirect lookup for renamed entities.
 """
 
+import re
 import uuid
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.slug_redirect import SlugRedirect
+
+
+def slugify(text: str) -> str:
+    """Generate a URL-friendly lowercase ASCII slug from title."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 async def record_slug_redirect(

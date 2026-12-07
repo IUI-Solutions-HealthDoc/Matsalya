@@ -5,7 +5,6 @@ in pending_changes; publishing merges them. The consent fields are internal reco
 they always save directly.
 """
 
-import re
 import uuid
 from typing import Any
 
@@ -27,16 +26,12 @@ from app.schemas.success_story import (
     StoryUpdate,
 )
 from app.services.media import check_image
-from app.services.publishing import record_slug_redirect
+from app.services.publishing import record_slug_redirect, slugify
 from app.services.rich_text import has_text
 
 STORY_REDIRECTS = "story"  # SlugRedirect.entity_type for renamed stories
 # /success-stories/preview/[id] is the admin preview page (spec §9.4)
 RESERVED_SLUGS = {"admin", "preview"}
-
-
-def slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
 def draft_values(story: SuccessStory) -> dict[str, Any]:
