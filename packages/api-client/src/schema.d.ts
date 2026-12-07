@@ -1737,7 +1737,7 @@ export interface components {
             treatment_id?: string | null;
             /** Utm */
             utm?: {
-                [key: string]: unknown;
+                [key: string]: string;
             } | null;
             /**
              * Type

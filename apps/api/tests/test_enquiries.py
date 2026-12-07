@@ -160,6 +160,59 @@ def enquiry_in(**overrides) -> EnquiryCreate:
     return EnquiryCreate(**{**fields, **overrides})
 
 
+def test_campaign_labels_are_saved_and_other_tracking_is_dropped_not_refused():
+    """The 5 standard utm keys are kept; an ad platform's own codes and long values are dropped,
+    and the patient's enquiry is still saved."""
+    db = AsyncMock()
+    db.add = MagicMock()
+    app.dependency_overrides[get_db] = lambda: db
+    payload = {
+        "name": "Ananya Verma",
+        "phone": "+91 98111 22233",
+        "email": "ananya@example.com",
+        "consent_given_at": datetime.now(UTC).isoformat(),
+        "utm": {
+            "utm_source": "google",
+            "utm_medium": " cpc ",
+            "utm_campaign": "ivf-noida",
+            "gclid": "Cj0KCQiA",  # an ad platform's own code
+            "utm_content": "x" * 101,  # too long
+        },
+    }
+    try:
+        with (
+            current_policy_version(1),
+            patch("app.api.v1.enquiries._dispatch_notifications_task", new_callable=AsyncMock),
+        ):
+            response = TestClient(app).post("/api/v1/enquiries", json=payload)
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    saved = db.add.call_args.args[0]
+    assert saved.utm == {"utm_source": "google", "utm_medium": "cpc", "utm_campaign": "ivf-noida"}
+
+
+@pytest.mark.parametrize(
+    "utm",
+    [
+        "utm_source=google",  # not a set of labels at all
+        ["google"],
+        {"utm_source": {"nested": "google"}},  # not text
+        {"utm_source": 42},
+        {"utm_source": "   "},  # empty
+        {"utm_source": "goo\0gle"},  # the database can't store a null character
+        {"fbclid": "IwAR3x"},  # only an ad platform's code
+    ],
+)
+def test_tracking_that_is_all_unusable_is_dropped(utm):
+    assert enquiry_in(utm=utm).utm is None
+
+
+def test_a_campaign_label_of_exactly_100_characters_is_kept():
+    assert enquiry_in(utm={"utm_term": "x" * 100}).utm == {"utm_term": "x" * 100}
+
+
 @pytest.mark.parametrize("phone", ["9876543210", "+91 98765 43210", "919876543210", "09876543210"])
 def test_phone_is_saved_as_ten_digits(phone):
     assert enquiry_in(phone=phone).phone == "9876543210"  # +91, 91 or 0 in front is removed

@@ -13,8 +13,12 @@ from app.core.permissions import ROLE_PERMISSIONS
 from app.core.security import get_password_hash
 from app.models.base import utc_now
 from app.models.enquiry import Enquiry
+from app.models.rate_limit_bucket import RateLimitBucket
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+
+# Longer than any rate-limit window (the longest is 10 minutes)
+RATE_LIMIT_KEEP = timedelta(days=1)
 
 
 async def create_admin(
@@ -148,10 +152,18 @@ async def purge_expired_enquiries():
             )
         )
         token_res = cast(CursorResult[Any], await db.execute(token_stmt))
+
+        # 3. Rate-limit counters hold visitors' IP addresses and are only needed for minutes
+        bucket_stmt = delete(RateLimitBucket).where(
+            RateLimitBucket.window_start < now - RATE_LIMIT_KEEP
+        )
+        bucket_res = cast(CursorResult[Any], await db.execute(bucket_stmt))
         await db.commit()
 
         print(
-            f"Retention complete: {enquiry_res.rowcount} enquiries anonymized, {token_res.rowcount} stale tokens purged."
+            f"Retention complete: {enquiry_res.rowcount} enquiries anonymized, "
+            f"{token_res.rowcount} stale tokens purged, "
+            f"{bucket_res.rowcount} old rate-limit counters deleted."
         )
 
 
