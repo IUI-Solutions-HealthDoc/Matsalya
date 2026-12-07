@@ -154,11 +154,13 @@ def test_login_user_not_found():
     app.dependency_overrides[get_db] = lambda: mock_db
     try:
         client = TestClient(app)
-        res = client.post(
-            "/api/v1/auth/login",
-            json={"email": "nonexistent@matsalya.com", "password": "ValidPassword123!"},
-        )
+        with patch("app.api.v1.auth.verify_password", return_value=False) as mock_verify:
+            res = client.post(
+                "/api/v1/auth/login",
+                json={"email": "nonexistent@matsalya.com", "password": "ValidPassword123!"},
+            )
         assert res.status_code == 401
+        mock_verify.assert_called_once()
     finally:
         app.dependency_overrides.clear()
 

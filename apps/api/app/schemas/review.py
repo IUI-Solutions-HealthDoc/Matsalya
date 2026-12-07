@@ -49,7 +49,7 @@ class ReviewCreate(BaseModel):
     rating: Rating  # required for new reviews; older ones without a rating stay as they are
     consent: Literal[True]  # "Matsalya may publish this review on its website"
     honeypot: str | None = Field(default=None, max_length=100)
-    turnstile_token: str | None = None
+    turnstile_token: str | None = Field(default=None, max_length=2048)
 
     @field_validator("name")
     @classmethod

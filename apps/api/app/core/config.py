@@ -4,7 +4,9 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "change-this-secret-in-production-min-32-chars-long"
+EXAMPLE_JWT_SECRET = "replace_with_a_secure_random_secret_at_least_32_chars_long"
 DEFAULT_REVALIDATE_SECRET = "local-revalidate-secret"
+EXAMPLE_REVALIDATE_SECRET = "replace_with_shared_revalidate_secret_key_12345"
 # Cloudflare's Turnstile test secrets: 1x… always passes, 2x… always fails, 3x… "already used"
 TURNSTILE_TEST_SECRET = re.compile(r"[123]x0+AA")
 
@@ -33,8 +35,8 @@ class Settings(BaseSettings):
     # Shared with Next.js: lets the API refresh public pages after a publish
     REVALIDATE_SECRET: str = DEFAULT_REVALIDATE_SECRET
 
-    # Environment & Docs
-    ENVIRONMENT: str = "development"
+    # Environment & Docs (fail-closed: defaults to production unless explicitly set to development/test)
+    ENVIRONMENT: str = "production"
     ENABLE_DOCS: bool = True
 
     # Cloudflare Turnstile
@@ -111,9 +113,19 @@ class Settings(BaseSettings):
         if self.ENVIRONMENT != "production":
             return self
         problems = []
-        if self.JWT_SECRET == DEFAULT_JWT_SECRET or len(self.JWT_SECRET.strip()) < 32:
+        jwt_secret = self.JWT_SECRET.strip()
+        if (
+            jwt_secret in ("", DEFAULT_JWT_SECRET, EXAMPLE_JWT_SECRET)
+            or jwt_secret.lower().startswith("replace_with")
+            or len(jwt_secret) < 32
+        ):
             problems.append("JWT_SECRET must be a secret of at least 32 characters")
-        if self.REVALIDATE_SECRET.strip() in ("", DEFAULT_REVALIDATE_SECRET):
+        revalidate_secret = self.REVALIDATE_SECRET.strip()
+        if revalidate_secret in (
+            "",
+            DEFAULT_REVALIDATE_SECRET,
+            EXAMPLE_REVALIDATE_SECRET,
+        ) or revalidate_secret.lower().startswith("replace_with"):
             problems.append("REVALIDATE_SECRET must be set to a secret")
         if not self.COOKIE_SECURE:
             problems.append("COOKIE_SECURE must be true, so login cookies only travel over HTTPS")

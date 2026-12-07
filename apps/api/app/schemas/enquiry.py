@@ -43,7 +43,7 @@ class EnquiryCreate(EnquiryBase):
     consent_given_at: datetime
     consent_policy_version: int = Field(default=1, ge=1)
     honeypot: str | None = Field(default=None, max_length=100)
-    turnstile_token: str | None = Field(default=None)
+    turnstile_token: str | None = Field(default=None, max_length=2048)
 
 
 class EnquiryUpdate(BaseModel):

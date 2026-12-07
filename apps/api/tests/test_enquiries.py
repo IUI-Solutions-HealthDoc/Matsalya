@@ -546,3 +546,23 @@ def test_record_call_click_event():
 
     assert response.status_code == 201
     assert response.json()["data"]["channel"] == "phone_call"
+
+
+def test_submit_enquiry_rejects_oversized_turnstile_token():
+    mock_db = AsyncMock()
+    app.dependency_overrides[get_db] = lambda: mock_db
+    client = TestClient(app)
+
+    response = client.post(
+        "/api/v1/enquiries",
+        json={
+            "name": "Ananya Verma",
+            "phone": "+91 98111 22233",
+            "email": "ananya@example.com",
+            "consent_given_at": datetime.now(UTC).isoformat(),
+            "consent_policy_version": 1,
+            "turnstile_token": "x" * 2049,
+        },
+    )
+    app.dependency_overrides.clear()
+    assert response.status_code == 422

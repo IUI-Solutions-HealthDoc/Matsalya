@@ -34,6 +34,7 @@ from app.schemas.common import DataEnvelope
 from app.services.sessions import end_all_sessions
 
 router = APIRouter()
+_DUMMY_PASSWORD_HASH = get_password_hash("dummy-timing-guard")
 
 
 def _cookie_options() -> dict:
@@ -115,7 +116,11 @@ async def login(
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(payload.password, user.hashed_password):
+    password_ok = verify_password(
+        payload.password,
+        user.hashed_password if user else _DUMMY_PASSWORD_HASH,
+    )
+    if not user or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
