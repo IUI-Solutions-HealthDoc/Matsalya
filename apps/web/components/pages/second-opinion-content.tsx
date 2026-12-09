@@ -1,5 +1,6 @@
 import { JsonLd } from "@/components/common/json-ld";
 import { EnquiryModal } from "@/components/common/enquiry-modal";
+import { Reveal } from "@/components/common/reveal";
 import { buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import { getSecondOpinionFaqs } from "@/lib/faqs";
@@ -32,7 +33,7 @@ export async function SecondOpinionContent() {
         id="request-review"
         className="scroll-mt-20 border-0 bg-gradient-to-b from-sky-50/50 via-blush/30 to-rose-50/40 pb-16 sm:pb-20"
       >
-        <div className="mx-auto max-w-xl text-center">
+        <Reveal className="mx-auto max-w-xl text-center">
           <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Ready for a fresh look at <span className="text-rose">your case?</span>
           </h2>
@@ -40,7 +41,7 @@ export async function SecondOpinionContent() {
           <a href="#request-review" className={buttonVariants({ className: "mt-8" })}>
             Request a review
           </a>
-        </div>
+        </Reveal>
       </Section>
       <EnquiryModal
         hash="#request-review"

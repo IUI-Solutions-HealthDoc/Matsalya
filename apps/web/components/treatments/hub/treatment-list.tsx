@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
+import { Reveal } from "@/components/common/reveal";
 import type { TreatmentListItem } from "@/lib/treatments";
 import { cn } from "@/lib/utils";
 
@@ -50,32 +51,35 @@ export function TreatmentList({ heading, blue, treatments, active, onChange }: T
           return (
             // Layout only: screen readers go straight from the tab list to its tabs
             <li key={treatment.id} role="presentation">
-              <button
-                id={`treatment-${i}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="treatment-panel"
-                tabIndex={selected ? 0 : -1}
-                onClick={() => onChange(i)}
-                onKeyDown={(e) => onKey(e, i)}
-                className={cn(
-                  "grid min-h-12 w-full grid-cols-[34px_1fr_auto] items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[15.5px] font-semibold transition-colors",
-                  selected
-                    ? blue
-                      ? "border-sky-2 bg-sky text-sky-ink"
-                      : "border-blush-2 bg-blush text-rose"
-                    : "border-transparent text-ink hover:bg-blush/40"
-                )}
-              >
-                <span className={cn("font-mono text-[12.5px] font-medium", blue ? "text-sky-ink" : "text-rose")}>
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                {treatment.title}
-                <span aria-hidden="true" className={cn("text-xl leading-none", selected ? "" : "text-mutedInk")}>
-                  ›
-                </span>
-              </button>
+              {/* One after another; a new group (or "Show more") brings its own in again */}
+              <Reveal delay={150 + (i % SHOW) * 80}>
+                <button
+                  id={`treatment-${i}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="treatment-panel"
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => onChange(i)}
+                  onKeyDown={(e) => onKey(e, i)}
+                  className={cn(
+                    "grid min-h-12 w-full grid-cols-[34px_1fr_auto] items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[15.5px] font-semibold transition-colors",
+                    selected
+                      ? blue
+                        ? "border-sky-2 bg-sky text-sky-ink"
+                        : "border-blush-2 bg-blush text-rose"
+                      : "border-transparent text-ink hover:bg-blush/40"
+                  )}
+                >
+                  <span className={cn("font-mono text-[12.5px] font-medium", blue ? "text-sky-ink" : "text-rose")}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  {treatment.title}
+                  <span aria-hidden="true" className={cn("text-xl leading-none", selected ? "" : "text-mutedInk")}>
+                    ›
+                  </span>
+                </button>
+              </Reveal>
             </li>
           );
         })}

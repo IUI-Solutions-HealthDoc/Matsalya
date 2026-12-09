@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { EnquiryModal } from "@/components/common/enquiry-modal";
 import { JsonLd } from "@/components/common/json-ld";
+import { Reveal } from "@/components/common/reveal";
 import { FaqBrowser } from "@/components/faqs/faq-browser";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,21 +30,26 @@ export default async function FaqsPage() {
       {faqLd && <JsonLd graph={[faqLd]} />}
       <Section spacing="lg" className={TOP_FADE}>
         <div className="mx-auto max-w-5xl">
-          <SectionHeader
-            as="h1"
-            align="center"
-            eyebrow="Your Questions Answered"
-            title="Frequently Asked Questions"
-            description="Clear answers to the questions we hear most. For anything about your own situation, our team is happy to talk."
-            className="mb-8"
-          />
-          {faqs.length > 0 ? (
-            <FaqBrowser faqs={faqs} />
-          ) : (
-            <EmptyState title="FAQs are coming soon" description="Our team can answer your questions in the meantime." />
-          )}
+          <Reveal>
+            <SectionHeader
+              as="h1"
+              align="center"
+              eyebrow="Your Questions Answered"
+              title="Frequently Asked Questions"
+              description="Clear answers to the questions we hear most. For anything about your own situation, our team is happy to talk."
+              className="mb-8"
+            />
+          </Reveal>
+          {/* The questions fade in as one: opening and closing answers stays calm */}
+          <Reveal delay={150}>
+            {faqs.length > 0 ? (
+              <FaqBrowser faqs={faqs} />
+            ) : (
+              <EmptyState title="FAQs are coming soon" description="Our team can answer your questions in the meantime." />
+            )}
+          </Reveal>
 
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_6px_20px_rgba(63,111,149,0.08)] sm:p-6">
+          <Reveal className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_6px_20px_rgba(63,111,149,0.08)] sm:p-6">
             <div className="min-w-0">
               <p className="font-bold text-ink">Can&apos;t find your answer?</p>
               <p className="text-sm text-mutedInk">
@@ -57,7 +63,7 @@ export default async function FaqsPage() {
             <a href="#ask-our-team" className={buttonVariants()}>
               Ask our team
             </a>
-          </div>
+          </Reveal>
         </div>
       </Section>
 

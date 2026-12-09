@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 // The photo fades in from the right, like a watermark behind the panel's edge
 const PHOTO_MASK =
   "[mask-image:linear-gradient(90deg,transparent,#000_60%)] [-webkit-mask-image:linear-gradient(90deg,transparent,#000_60%)]";
+// Picking another treatment: a gentle half-second fade, no movement (none for "reduce motion")
+const SWITCH_FADE = "animate-in fade-in duration-500 motion-reduce:animate-none";
 
 interface TreatmentPanelProps {
   treatment: TreatmentListItem;
@@ -26,20 +28,18 @@ export function TreatmentPanel({ treatment, groupLabel, blue }: TreatmentPanelPr
         blue ? "border-sky-2 bg-gradient-to-r from-white to-sky" : "border-blush-2 bg-gradient-to-r from-white to-blush"
       )}
     >
+      {/* A new key replays the fade when the treatment changes: photo and text fade in together, nothing moves */}
       {photo && (
         <img
+          key={`photo-${treatment.id}`}
           src={photo.url}
           alt=""
           aria-hidden="true"
           loading="lazy"
-          className={`absolute inset-y-0 right-0 h-full w-[45%] object-cover opacity-50 sm:w-[52%] sm:opacity-90 ${PHOTO_MASK}`}
+          className={`absolute inset-y-0 right-0 h-full w-[45%] object-cover opacity-50 sm:w-[52%] sm:opacity-90 ${SWITCH_FADE} ${PHOTO_MASK}`}
         />
       )}
-      {/* A new key replays the soft fade when the treatment changes; nothing else moves */}
-      <div
-        key={treatment.id}
-        className="relative max-w-full animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none sm:max-w-[54%]"
-      >
+      <div key={`text-${treatment.id}`} className={`relative max-w-full sm:max-w-[54%] ${SWITCH_FADE}`}>
         <span
           className={cn(
             "inline-block rounded-full border bg-white px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]",

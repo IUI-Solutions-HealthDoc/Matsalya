@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/common/reveal";
 import { Section, SectionHeader } from "@/components/ui/section";
 import { getTreatments } from "@/lib/treatments";
 import { TreatmentCard } from "./treatment-card";
@@ -9,12 +10,14 @@ export async function OtherTreatments({ currentId }: { currentId: string }) {
 
   return (
     <Section>
-      <SectionHeader title="Other treatments" />
+      <Reveal>
+        <SectionHeader title="Other treatments" />
+      </Reveal>
       <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {others.map((t, i) => (
-          <li key={t.id}>
+          <Reveal as="li" delay={150 + i * 100} key={t.id}>
             <TreatmentCard treatment={t} tone={i % 2 ? "blue" : "pink"} />
-          </li>
+          </Reveal>
         ))}
       </ul>
     </Section>

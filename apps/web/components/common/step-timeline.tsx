@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/common/reveal";
 import { cn } from "@/lib/utils";
 
 interface TimelineStep {
@@ -11,13 +12,14 @@ const TONES = {
   sky: { dot: "bg-sky-ink ring-white/70", line: "bg-sky-ink/25" }, // on the blue-to-pink box (Second Opinion)
 };
 
-/** Steps as a timeline: numbered circles joined by a line, each duration in a pill. */
+/** Steps as a timeline: numbered circles joined by a line, each duration in a pill. The steps
+ * come in one after another as the timeline scrolls into view. */
 export function StepTimeline({ steps, tone = "rose" }: { steps: TimelineStep[]; tone?: keyof typeof TONES }) {
   const colors = TONES[tone];
   return (
     <ol className="max-w-3xl">
       {steps.map((step, i) => (
-        <li key={`${i}-${step.title}`} className="relative flex gap-4 pb-8 last:pb-0">
+        <Reveal as="li" delay={150 + Math.min(i, 3) * 100} key={`${i}-${step.title}`} className="relative flex gap-4 pb-8 last:pb-0">
           {i < steps.length - 1 && (
             <span className={cn("absolute bottom-0 left-[17px] top-10 w-0.5", colors.line)} aria-hidden="true" />
           )}
@@ -36,7 +38,7 @@ export function StepTimeline({ steps, tone = "rose" }: { steps: TimelineStep[]; 
             </div>
             <p className="mt-1 text-sm leading-relaxed text-mutedInk">{step.description}</p>
           </div>
-        </li>
+        </Reveal>
       ))}
     </ol>
   );

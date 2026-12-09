@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ConsultationCta } from "@/components/common/consultation-cta";
+import { Reveal } from "@/components/common/reveal";
 import { TreatmentsBrowser } from "@/components/treatments/hub/treatments-browser";
 import { TreatmentsFallback } from "@/components/treatments/treatments-fallback";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,31 +29,35 @@ export default async function TreatmentsPage() {
   return (
     <>
       <Section tone="white" spacing="lg">
-        <SectionHeader
-          as="h1"
-          eyebrow="Our treatments"
-          title={
-            <>
-              Fertility treatments, <span className="text-rose">explained.</span>
-            </>
-          }
-          description="Choose who the treatment is for, then pick a treatment to learn more."
-          action={
-            <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
-              Need a second opinion? →
-            </Link>
-          }
-        />
-        {!treatments ? (
-          <TreatmentsFallback />
-        ) : treatments.length > 0 ? (
-          <TreatmentsBrowser treatments={treatments} />
-        ) : (
-          <EmptyState
-            title="Treatment details are coming soon"
-            description="Our team can talk you through the options in the meantime."
+        <Reveal>
+          <SectionHeader
+            as="h1"
+            eyebrow="Our treatments"
+            title={
+              <>
+                Fertility treatments, <span className="text-rose">explained.</span>
+              </>
+            }
+            description="Choose who the treatment is for, then pick a treatment to learn more."
+            action={
+              <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
+                Need a second opinion? →
+              </Link>
+            }
           />
-        )}
+        </Reveal>
+        <Reveal delay={150}>
+          {!treatments ? (
+            <TreatmentsFallback />
+          ) : treatments.length > 0 ? (
+            <TreatmentsBrowser treatments={treatments} />
+          ) : (
+            <EmptyState
+              title="Treatment details are coming soon"
+              description="Our team can talk you through the options in the meantime."
+            />
+          )}
+        </Reveal>
       </Section>
 
       <ConsultationCta />
