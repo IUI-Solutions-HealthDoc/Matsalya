@@ -1,3 +1,4 @@
+import { ScrollReveal } from "@/components/common/scroll-reveal";
 import type { ReviewItem } from "@/lib/reviews";
 import { ReviewPlaceholder } from "./review-placeholder";
 import { ReviewSpotlight } from "./review-spotlight";
@@ -29,19 +30,23 @@ export function ReviewsSection({
     <>
       <section className={`overflow-hidden py-16 text-center sm:py-20 ${background}`}>
         <div className="container mx-auto max-w-[1120px] px-4 sm:px-6">
-          {eyebrow && <span className="eyebrow mb-2 block">{eyebrow}</span>}
-          <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            {title}
-          </h2>
-          {description && <p className="mt-3 text-mutedInk">{description}</p>}
+          <ScrollReveal variant="fade-up">
+            {eyebrow && <span className="eyebrow mb-2 block">{eyebrow}</span>}
+            <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+              {title}
+            </h2>
+            {description && <p className="mt-3 text-mutedInk">{description}</p>}
+          </ScrollReveal>
 
           <div className="mt-8">
             {reviews.length > 0 ? (
               <>
                 <ReviewSpotlight reviews={reviews} />
-                <div className="mt-7">
-                  <ShareReviewLink href={SHARE_REVIEW_HASH} />
-                </div>
+                <ScrollReveal variant="fade-up" delay={180}>
+                  <div className="mt-7">
+                    <ShareReviewLink href={SHARE_REVIEW_HASH} />
+                  </div>
+                </ScrollReveal>
               </>
             ) : (
               <ReviewPlaceholder shareHref={SHARE_REVIEW_HASH} />

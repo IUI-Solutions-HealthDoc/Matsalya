@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { ScrollReveal } from "@/components/common/scroll-reveal";
 import type { ReviewItem } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { FootprintPath } from "./footprint-path";
@@ -19,6 +20,7 @@ export function ReviewSpotlight({ reviews }: { reviews: ReviewItem[] }) {
   // How many steps the row has moved (not wrapped), so each card keeps its colour as it moves
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(0); // the last arrow: 1, -1, or 0 before any press
+  const [paused, setPaused] = useState(false);
   const count = reviews.length;
   const showSides = count >= 3; // side cards only when there are enough reviews to fill them
   const half = Math.floor((count - 1) / 2);
@@ -31,8 +33,25 @@ export function ReviewSpotlight({ reviews }: { reviews: ReviewItem[] }) {
     setStep((s) => s + by);
   }
 
+  useEffect(() => {
+    if (count <= 1 || paused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDirection(1);
+      setStep((s) => s + 1);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [count, paused, step]);
+
   return (
-    <div>
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
       <div className="relative px-4 sm:px-10">
         <FootprintPath steps={3} className="pointer-events-none absolute inset-x-0 bottom-0 h-[60px]" />
         <div className="relative grid min-h-[300px] grid-cols-1 items-center pb-14" aria-live="polite">
@@ -42,6 +61,9 @@ export function ReviewSpotlight({ reviews }: { reviews: ReviewItem[] }) {
             const wrapped = direction !== 0 && place !== placeOf(index, step - direction) - direction;
             const shown = place === 0 || (showSides && Math.abs(place) === 1);
             const x: CSSProperties = { transform: `translateX(calc(${Math.max(-2, Math.min(2, place))} * (100% + 14px)))` };
+            const revealVariant =
+              place === 0 ? "zoom-in" : place < 0 ? "slide-right" : "slide-left";
+            const revealDelay = place === 0 ? 0 : 140;
             return (
               <div
                 key={review.id}
@@ -57,7 +79,9 @@ export function ReviewSpotlight({ reviews }: { reviews: ReviewItem[] }) {
                   wrapped && "animate-review-fade-in !transition-none"
                 )}
               >
-                <ReviewCard review={review} blue={Math.abs(step + place) % 2 === 1} spotlight={place === 0} />
+                <ScrollReveal variant={revealVariant} delay={revealDelay} duration={650}>
+                  <ReviewCard review={review} blue={Math.abs(step + place) % 2 === 1} spotlight={place === 0} />
+                </ScrollReveal>
               </div>
             );
           })}
@@ -65,14 +89,16 @@ export function ReviewSpotlight({ reviews }: { reviews: ReviewItem[] }) {
       </div>
 
       {count > 1 && (
-        <div className="mt-2 flex justify-center gap-2.5">
-          <button type="button" className={ARROW} onClick={() => move(-1)} aria-label="Previous review">
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-          <button type="button" className={ARROW} onClick={() => move(1)} aria-label="Next review">
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
+        <ScrollReveal variant="fade-up" delay={160}>
+          <div className="mt-2 flex justify-center gap-2.5">
+            <button type="button" className={ARROW} onClick={() => move(-1)} aria-label="Previous review">
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <button type="button" className={ARROW} onClick={() => move(1)} aria-label="Next review">
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </ScrollReveal>
       )}
     </div>
   );
