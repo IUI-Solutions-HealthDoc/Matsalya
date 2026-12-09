@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Breadcrumb } from "@/components/common/breadcrumb";
+import { Reveal } from "@/components/common/reveal";
 import { buttonVariants } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
 import type { TreatmentDetail } from "@/lib/treatments";
@@ -15,7 +16,7 @@ export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
       {/* Home › Treatments › this treatment (the same trail as the page's JSON-LD) */}
       <Breadcrumb crumbs={treatmentCrumbs(treatment)} />
       <div className="grid items-center gap-10 md:grid-cols-2">
-        <div className="min-w-0">
+        <Reveal className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-5xl">
             {treatment.title}
           </h1>
@@ -34,8 +35,9 @@ export function TreatmentHero({ treatment }: { treatment: TreatmentDetail }) {
               </a>
             )}
           </div>
-        </div>
-        {/* A soft pink shape sits just behind the image */}
+        </Reveal>
+        {/* A soft pink shape sits just behind the image. No fade: it's the page's largest picture,
+            and Google's speed score counts how soon it shows */}
         <div className="relative before:absolute before:inset-0 before:translate-x-3 before:translate-y-3 before:rounded-3xl before:bg-blush-2">
           <TreatmentImage
             image={image}

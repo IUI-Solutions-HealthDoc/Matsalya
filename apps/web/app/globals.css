@@ -284,3 +284,16 @@
     display: none !important;
   }
 }
+
+/* <Reveal>: fades up 16px into place on first scroll into view. Hidden only while scripts run, so
+   the text is never lost; "reduce motion" visitors just see it. */
+.reveal {
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+@media (scripting: enabled) {
+  .reveal:not(.is-shown) { opacity: 0; transform: translateY(16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal:not(.is-shown) { opacity: 1; transform: none; transition: none; }
+}

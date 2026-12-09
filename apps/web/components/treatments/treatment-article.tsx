@@ -1,4 +1,5 @@
 import { ConsultationCta } from "@/components/common/consultation-cta";
+import { Reveal } from "@/components/common/reveal";
 import { FaqList } from "@/components/faqs/faq-list";
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer";
 import { Section, SectionHeader } from "@/components/ui/section";
@@ -18,10 +19,10 @@ export function TreatmentArticle({ treatment, faqs }: { treatment: TreatmentDeta
 
       {hasBody && (
         <Section>
-          <div className="max-w-3xl">
+          <Reveal className="max-w-3xl">
             <SectionHeader title="Overview" />
             <RichTextRenderer content={treatment.body} />
-          </div>
+          </Reveal>
         </Section>
       )}
 
@@ -30,8 +31,10 @@ export function TreatmentArticle({ treatment, faqs }: { treatment: TreatmentDeta
 
       {faqs.length > 0 && (
         <Section>
-          <SectionHeader title={`Questions about ${treatment.title}`} />
-          <FaqList faqs={faqs} />
+          <Reveal>
+            <SectionHeader title={`Questions about ${treatment.title}`} />
+            <FaqList faqs={faqs} />
+          </Reveal>
         </Section>
       )}
 

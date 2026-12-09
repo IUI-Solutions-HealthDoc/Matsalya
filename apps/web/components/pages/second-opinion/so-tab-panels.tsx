@@ -1,3 +1,4 @@
+import { Reveal } from "@/components/common/reveal";
 import { cn } from "@/lib/utils";
 
 const REASONS = [
@@ -16,22 +17,22 @@ const STEPS = [
 /** Heading and short text on the left of a tab. */
 export function TabIntro({ eyebrow, title, accent, text }: { eyebrow: string; title: string; accent: string; text: string }) {
   return (
-    <div>
+    <Reveal>
       <span className="eyebrow mb-2 block">{eyebrow}</span>
       <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
         {title} <span className="text-rose">{accent}</span>
       </h2>
       <p className="mt-3 text-[17px] text-mutedInk">{text}</p>
-    </div>
+    </Reveal>
   );
 }
 
-/** A numbered or ticked list in pink and blue (the tab's right side). */
+/** A numbered or ticked list in pink and blue (the tab's right side); its items come in one after another. */
 function MarkedList({ items, mark }: { items: { title: string; detail: string }[]; mark: (i: number) => string }) {
   return (
     <ol className="grid gap-4">
       {items.map((item, i) => (
-        <li key={item.title} className="grid grid-cols-[40px_1fr] items-start gap-3.5">
+        <Reveal as="li" delay={150 + i * 100} key={item.title} className="grid grid-cols-[40px_1fr] items-start gap-3.5">
           <span
             aria-hidden="true"
             className={cn(
@@ -45,7 +46,7 @@ function MarkedList({ items, mark }: { items: { title: string; detail: string }[
             <b className="block text-ink">{item.title}</b>
             <span className="text-[15px] text-mutedInk">{item.detail}</span>
           </div>
-        </li>
+        </Reveal>
       ))}
     </ol>
   );
