@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { ScrollReveal } from "@/components/common/scroll-reveal";
 
 interface FAQItem {
   question: string;
@@ -54,7 +55,8 @@ export function FAQChat() {
         const isOpen = open.has(idx);
         const answerId = `faq-chat-answer-${idx}`;
         return (
-          <div key={idx} className="flex flex-col">
+          <ScrollReveal key={idx} variant="fade-up" delay={idx * 130} duration={650}>
+            <div className="flex flex-col">
             {/* Question Bubble (Right Aligned like visitor text) */}
             <button
               type="button"
@@ -95,6 +97,7 @@ export function FAQChat() {
               </div>
             </div>
           </div>
+          </ScrollReveal>
         );
       })}
     </div>

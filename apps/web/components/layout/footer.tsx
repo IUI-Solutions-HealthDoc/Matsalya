@@ -82,17 +82,34 @@ export function Footer({ settings }: FooterProps) {
           <defs>
             {/* S-Curve Gradient Stroke: Pure Theme Pink -> Sky Blue (No purple) */}
             <linearGradient id="footer-top-s-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#db2777" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#0284c7" stopOpacity="0.8" />
+              <stop offset="0%" stopColor="#db2777" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#0284c7" stopOpacity="0.65" />
             </linearGradient>
+            <linearGradient id="footer-top-s-lit" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#f43f8e" />
+              <stop offset="50%" stopColor="#fde7f0" />
+              <stop offset="100%" stopColor="#38bdf8" />
+            </linearGradient>
+            <linearGradient id="footer-wave-beam" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="black" />
+              <stop offset="38%" stopColor="white" stopOpacity="0.35" />
+              <stop offset="50%" stopColor="white" stopOpacity="1" />
+              <stop offset="62%" stopColor="white" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="black" />
+            </linearGradient>
+            <mask id="footer-wave-mask">
+              <rect x="-380" y="0" width="380" height="48" fill="url(#footer-wave-beam)">
+                <animate attributeName="x" values="-380;1440" dur="4.6s" repeatCount="indefinite" />
+              </rect>
+            </mask>
           </defs>
 
           {/* Soft ambient glow stroke */}
           <path
             d="M 0,18 C 260,8 500,16 720,30 C 940,44 1180,34 1440,14"
             stroke="url(#footer-top-s-stroke)"
-            strokeWidth="5"
-            strokeOpacity="0.18"
+            strokeWidth="4"
+            strokeOpacity="0.14"
             className="blur-[2px]"
           />
 
@@ -101,6 +118,26 @@ export function Footer({ settings }: FooterProps) {
             d="M 0,18 C 260,8 500,16 720,30 C 940,44 1180,34 1440,14"
             stroke="url(#footer-top-s-stroke)"
             strokeWidth="2"
+            className="animate-wave-breathe"
+          />
+
+          {/* Masked whisper-soft halo around the passing shimmer */}
+          <path
+            d="M 0,18 C 260,8 500,16 720,30 C 940,44 1180,34 1440,14"
+            stroke="url(#footer-top-s-lit)"
+            strokeWidth="4"
+            strokeOpacity="0.45"
+            mask="url(#footer-wave-mask)"
+            className="blur-[2px] wave-shimmer-layer"
+          />
+
+          {/* Masked crisp razor-thin shimmer highlight */}
+          <path
+            d="M 0,18 C 260,8 500,16 720,30 C 940,44 1180,34 1440,14"
+            stroke="url(#footer-top-s-lit)"
+            strokeWidth="2"
+            mask="url(#footer-wave-mask)"
+            className="wave-shimmer-layer"
           />
         </svg>
       </div>
