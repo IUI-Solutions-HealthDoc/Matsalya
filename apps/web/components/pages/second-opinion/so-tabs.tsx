@@ -2,6 +2,7 @@
 
 import { useState, type KeyboardEvent } from "react";
 import type { FaqItem } from "@/lib/faqs";
+import { Reveal } from "@/components/common/reveal";
 import { cn } from "@/lib/utils";
 import { SoFaqPicker } from "./so-faq-picker";
 import { ReasonsPanel, StepsPanel, TabIntro } from "./so-tab-panels";
@@ -41,28 +42,31 @@ export function SoTabs({ faqs }: { faqs: FaqItem[] }) {
   }
 
   return (
-    <section className="container mx-auto max-w-[1120px] px-6 py-14 sm:py-16">
-      <div role="tablist" aria-label="Second opinion" className="flex flex-wrap border-b-2 border-line">
-        {tabs.map((tab, i) => (
-          <button
-            key={tab.label}
-            id={`so-tab-${i}`}
-            type="button"
-            role="tab"
-            aria-selected={active === i}
-            aria-controls="so-tab-panel"
-            tabIndex={active === i ? 0 : -1}
-            onClick={() => setActive(i)}
-            onKeyDown={(e) => onKey(e, i)}
-            className={cn(
-              "-mb-0.5 min-h-12 border-b-[3px] px-4 py-3 text-[15px] font-semibold transition-colors sm:px-5 sm:text-base",
-              active === i ? "border-rose text-ink" : "border-transparent text-mutedInk hover:text-ink"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+    <section className="container mx-auto max-w-[1120px] px-6 pb-14 pt-4 sm:pb-16 sm:pt-6">
+      {/* The tab buttons fade in here; each panel brings in its own parts (so-tab-panels.tsx) */}
+      <Reveal>
+        <div role="tablist" aria-label="Second opinion" className="flex flex-wrap border-b-2 border-line">
+          {tabs.map((tab, i) => (
+            <button
+              key={tab.label}
+              id={`so-tab-${i}`}
+              type="button"
+              role="tab"
+              aria-selected={active === i}
+              aria-controls="so-tab-panel"
+              tabIndex={active === i ? 0 : -1}
+              onClick={() => setActive(i)}
+              onKeyDown={(e) => onKey(e, i)}
+              className={cn(
+                "-mb-0.5 min-h-12 border-b-[3px] px-4 py-3 text-[15px] font-semibold transition-colors sm:px-5 sm:text-base",
+                active === i ? "border-rose text-ink" : "border-transparent text-mutedInk hover:text-ink"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </Reveal>
       <div id="so-tab-panel" role="tabpanel" aria-labelledby={`so-tab-${active}`} className="min-h-80 pt-10">
         {tabs[active].panel}
       </div>

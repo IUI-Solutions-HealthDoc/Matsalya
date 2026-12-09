@@ -6,6 +6,7 @@ import type { FaqItem } from "@/lib/faqs";
 import { sortCategories } from "./categories";
 import { faqSlug, FaqNumberedList } from "./faq-numbered-list";
 import { FaqTopicMenu } from "./faq-topic-menu";
+import { useGentleSwap } from "./use-gentle-swap";
 
 /**
  * The FAQs page: a search over every question, a topic menu, and the chosen topic's numbered questions.
@@ -13,9 +14,11 @@ import { FaqTopicMenu } from "./faq-topic-menu";
  */
 export function FaqBrowser({ faqs }: { faqs: FaqItem[] }) {
   const categories = sortCategories([...new Set(faqs.map((f) => f.category))]);
-  const [topic, setTopic] = useState(categories[0]);
+  const [topic, setTopic] = useState(categories[0]); // chosen in the menu
+  const [listTopic, setListTopic] = useState(categories[0]); // whose questions are showing (follows after the fade)
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<string | null>(null); // the question a shared link points to
+  const { box, style, swap } = useGentleSwap();
 
   useEffect(() => {
     const openFromHash = () => {
@@ -24,6 +27,7 @@ export function FaqBrowser({ faqs }: { faqs: FaqItem[] }) {
       if (!faq) return; // e.g. #ask-our-team, which opens the pop-up instead
       setQuery("");
       setTopic(faq.category);
+      setListTopic(faq.category);
       setTarget(slug);
       requestAnimationFrame(() => document.getElementById(slug)?.scrollIntoView({ behavior: "smooth", block: "center" }));
     };
@@ -35,7 +39,7 @@ export function FaqBrowser({ faqs }: { faqs: FaqItem[] }) {
   const q = query.trim().toLowerCase();
   const shown = q
     ? faqs.filter((f) => `${f.question} ${f.answer}`.toLowerCase().includes(q))
-    : faqs.filter((f) => f.category === topic);
+    : faqs.filter((f) => f.category === listTopic);
 
   return (
     <div>
@@ -56,16 +60,22 @@ export function FaqBrowser({ faqs }: { faqs: FaqItem[] }) {
           categories={categories}
           active={q ? null : topic}
           onSelect={(c) => {
-            setTopic(c);
-            setQuery("");
+            if (c === topic && !q) return;
+            setTopic(c); // the menu moves at once; the questions follow after the old ones fade out
+            swap(() => {
+              setListTopic(c);
+              setQuery("");
+            });
           }}
         />
-        {shown.length > 0 ? (
-          // A new key starts the list fresh: the first answer (or the shared one) open
-          <FaqNumberedList key={q ? `search:${q}` : `${topic}:${target}`} faqs={shown} openSlug={q ? null : target} />
-        ) : (
-          <p className="py-6 text-mutedInk">No questions match “{query}”.</p>
-        )}
+        <div ref={box} style={style} className="min-w-0">
+          {shown.length > 0 ? (
+            // A new key starts the list fresh: the first answer (or the shared one) open
+            <FaqNumberedList key={q ? `search:${q}` : `${listTopic}:${target}`} faqs={shown} openSlug={q ? null : target} />
+          ) : (
+            <p className="py-6 text-mutedInk">No questions match “{query}”.</p>
+          )}
+        </div>
       </div>
     </div>
   );
