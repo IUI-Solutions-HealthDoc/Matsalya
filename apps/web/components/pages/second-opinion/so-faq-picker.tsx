@@ -3,6 +3,7 @@
 import { useState, type KeyboardEvent } from "react";
 import type { FaqItem } from "@/lib/faqs";
 import { cn } from "@/lib/utils";
+import { Knob } from "./so-knob";
 
 /** The questions listed on the left; the chosen one's answer in a soft panel on the right. */
 export function SoFaqPicker({ faqs }: { faqs: FaqItem[] }) {
@@ -32,15 +33,22 @@ export function SoFaqPicker({ faqs }: { faqs: FaqItem[] }) {
             tabIndex={active === i ? 0 : -1}
             onClick={() => setActive(i)}
             onKeyDown={(e) => onKey(e, i)}
+            // The chosen question is a filled puzzle piece whose bump points at its answer
             className={cn(
-              "flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[15.5px] font-semibold text-ink transition-colors",
-              active === i ? (i % 2 ? "bg-sky" : "bg-blush") : "hover:bg-blush/50"
+              "relative flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[15.5px] font-semibold transition-colors duration-300",
+              active === i ? (i % 2 ? "bg-sky-ink text-white" : "bg-rose text-white") : "text-ink hover:bg-blush/50"
             )}
           >
-            <span className={cn("w-6 shrink-0 font-mono text-[12.5px]", i % 2 ? "text-sky-ink" : "text-rose")}>
+            {active === i && <Knob side="right" className="hidden md:block" />}
+            <span
+              className={cn(
+                "relative w-6 shrink-0 font-mono text-[12.5px]",
+                active === i ? "text-white/80" : i % 2 ? "text-sky-ink" : "text-rose"
+              )}
+            >
               {String(i + 1).padStart(2, "0")}
             </span>
-            {item.question}
+            <span className="relative">{item.question}</span>
           </button>
         ))}
       </div>
