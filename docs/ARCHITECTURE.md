@@ -211,7 +211,7 @@ Nobody starts a personal slice until these are done.
 | 10 | Book Your Consultation form (email required) + auto-reply + clinic notification + call click events | A | Form creates Enquiry; visitor gets auto-reply; clinic gets email |
 | 11 | Publishing service (draft edits, publish, delete with 307 redirect, slug redirects, revalidation map, preview) | A | Publishing new content and publishing a draft edit both refresh the public page |
 | 12 | CI, Sentry, staging deploy on separate root domain | All | Merge to main deploys to staging with working login |
-| 13 | Seed script with realistic sample data | C | Fresh DB populated with one command |
+| 13 | Seed script with realistic sample data (the fixed pages themselves come from a migration, see CLAUDE.md rule 21) | C | Fresh DB populated with one command |
 | 14 | Basic Privacy Policy page + PageVersion so the Book Your Consultation form can record consent version | C | Form records current privacy version |
 
 ### 6.2 Ownership after Foundation
