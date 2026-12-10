@@ -27,7 +27,7 @@ export function GroupTabs({ groups, active, onChange }: GroupTabsProps) {
     <div
       role="tablist"
       aria-label="Who the treatment is for"
-      className="mx-auto mb-10 grid w-full max-w-xl auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto sm:justify-center sm:gap-3"
+      className="mx-auto grid w-full max-w-xl auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto sm:justify-center sm:gap-4"
     >
       {groups.map((group, i) => {
         const selected = active === i;
@@ -43,7 +43,7 @@ export function GroupTabs({ groups, active, onChange }: GroupTabsProps) {
             onClick={() => onChange(i)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              "min-h-10 min-w-0 rounded-full border-2 border-dotted px-3 text-sm font-semibold transition-[color,background-color,border-color,transform] duration-300 hover:-translate-y-px motion-reduce:transition-none sm:min-w-[150px]",
+              "min-h-11 min-w-0 rounded-full border-2 border-dotted px-4 text-sm font-semibold sm:text-[15px] transition-[color,background-color,border-color,transform] duration-300 hover:-translate-y-px motion-reduce:transition-none sm:min-w-[170px]",
               group.blue ? "hover:border-sky-ink" : "hover:border-rose",
               selected
                 ? group.blue

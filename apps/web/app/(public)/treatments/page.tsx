@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { ConsultationCta } from "@/components/common/consultation-cta";
 import { Reveal } from "@/components/common/reveal";
 import { TreatmentsBrowser } from "@/components/treatments/hub/treatments-browser";
+import { TreatmentsHero } from "@/components/treatments/hub/treatments-hero";
 import { TreatmentsFallback } from "@/components/treatments/treatments-fallback";
-import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Section, SectionHeader } from "@/components/ui/section";
+import { Section } from "@/components/ui/section";
 import { getTreatments, type TreatmentListItem } from "@/lib/treatments";
 
 export const metadata: Metadata = {
@@ -30,34 +29,20 @@ export default async function TreatmentsPage() {
     <>
       <Section tone="white" spacing="lg" className="td-wash">
         <Reveal>
-          <SectionHeader
-            as="h1"
-            align="center"
-            className="mb-3"
-            eyebrow="Our treatments"
-            title={
-              <>
-                Fertility treatments, <span className="text-rose">explained.</span>
-              </>
-            }
-            description="Choose who the treatment is for, then pick a treatment to learn more."
-          />
-          <div className="mb-8 text-center">
-            <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
-              Need a second opinion? →
-            </Link>
-          </div>
-        </Reveal>
-        <Reveal delay={150}>
-          {!treatments ? (
-            <TreatmentsFallback />
-          ) : treatments.length > 0 ? (
+          {treatments && treatments.length > 0 ? (
             <TreatmentsBrowser treatments={treatments} />
           ) : (
-            <EmptyState
-              title="Treatment details are coming soon"
-              description="Our team can talk you through the options in the meantime."
-            />
+            <>
+              <TreatmentsHero />
+              {treatments ? (
+                <EmptyState
+                  title="Treatment details are coming soon"
+                  description="Our team can talk you through the options in the meantime."
+                />
+              ) : (
+                <TreatmentsFallback />
+              )}
+            </>
           )}
         </Reveal>
       </Section>

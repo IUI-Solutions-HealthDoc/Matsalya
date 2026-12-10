@@ -6,11 +6,12 @@ import { GroupTabs } from "./group-tabs";
 import { groupTreatments } from "./group-treatments";
 import { TreatmentChips } from "./treatment-chips";
 import { TreatmentDeck } from "./treatment-deck";
+import { TreatmentsHero } from "./treatments-hero";
 import { TreatmentList } from "./treatment-list";
 import { useDeckWake } from "./use-deck-wake";
 
 /**
- * The treatments hub: group tabs (For women / For men / Advanced), the chosen group's treatments
+ * The treatments hub: the page top with its group tabs (For women / For men / Advanced), the chosen group's treatments
  * (a list on large screens, chips above the deck on phones) and the chosen treatment's photo deck.
  * The group comes from Admin → Treatments ("Group").
  */
@@ -38,7 +39,9 @@ export function TreatmentsBrowser({ treatments }: { treatments: TreatmentListIte
 
   return (
     <>
-      {groups.length > 1 && <GroupTabs groups={groups} active={groupIndex} onChange={chooseGroup} />}
+      <TreatmentsHero
+        tabs={groups.length > 1 && <GroupTabs groups={groups} active={groupIndex} onChange={chooseGroup} />}
+      />
       <div
         id="group-panel"
         role={groups.length > 1 ? "tabpanel" : undefined}
@@ -47,12 +50,7 @@ export function TreatmentsBrowser({ treatments }: { treatments: TreatmentListIte
       >
         {/* Desktop: the heading starts a little below the top card's edge, and a longer list grows downward */}
         <div className="min-w-0 lg:pt-24">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">{group.heading}</h2>
-            <span className="shrink-0 text-[13px] text-mutedInk">
-              {group.treatments.length} {group.treatments.length === 1 ? "treatment" : "treatments"}
-            </span>
-          </div>
+          <h2 className="mb-3 text-xl font-bold tracking-tight text-ink sm:text-2xl">{group.heading}</h2>
           {/* key: a new group starts with its own "Show more" closed */}
           <TreatmentList
             key={group.key}
