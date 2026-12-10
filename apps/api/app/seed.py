@@ -6,6 +6,10 @@ added. Nothing is deleted, and the only update is swapping old generated colour 
 for the stock photos in app/seed_photos/. Images are uploaded through the media service, so
 object storage must be running (MinIO locally: `make docker-up`).
 
+The fixed pages (About, Facility, Second Opinion, Privacy Policy, Terms) are not sample data: a
+migration creates them on every database with the text in app/default_pages.py. Here they only
+get sample photos.
+
 All people, emails and phone numbers are fictional.
 """
 
@@ -21,6 +25,7 @@ from starlette.datastructures import Headers
 
 from app.core.database import AsyncSessionLocal
 from app.core.security import get_password_hash
+from app.default_pages import DEFAULT_PAGES, FIRST_PRIVACY_VERSION, paragraphs
 from app.models.conversion_event import ConversionEvent
 from app.models.enquiry import Enquiry
 from app.models.media import Media, MediaAttachment
@@ -34,53 +39,6 @@ from app.models.user import User
 from app.schemas.review import CONSENT_VERSION as REVIEW_CONSENT_VERSION
 from app.services.media import media_service
 from app.services.pages import snapshot_legal_version
-
-
-def _body(*paragraphs: str) -> dict[str, Any]:
-    """TipTap document JSON (the format RichTextRenderer reads): one paragraph per string."""
-    return {
-        "type": "doc",
-        "content": [
-            {"type": "paragraph", "content": [{"type": "text", "text": p}]} for p in paragraphs
-        ],
-    }
-
-
-def _h2(text: str) -> dict[str, Any]:
-    """A Heading 2. On legal pages each one starts a numbered section."""
-    return {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": text}]}
-
-
-def _ul(*items: str) -> dict[str, Any]:
-    """A bullet list, one item per string."""
-    return {
-        "type": "bulletList",
-        "content": [{"type": "listItem", "content": _body(item)["content"]} for item in items],
-    }
-
-
-def _link(text: str, href: str) -> dict[str, Any]:
-    """A linked run of text, for _p."""
-    return {"type": "text", "text": text, "marks": [{"type": "link", "attrs": {"href": href}}]}
-
-
-def _p(*parts: str | dict[str, Any]) -> dict[str, Any]:
-    """A paragraph mixing plain text (strings) and _link runs."""
-    runs = [{"type": "text", "text": p} if isinstance(p, str) else p for p in parts]
-    return {"type": "paragraph", "content": runs}
-
-
-SEED_PHONE = ("+91 98765 43210", "tel:+919876543210")
-SEED_EMAIL = ("care@matsalyaivf.com", "mailto:care@matsalyaivf.com")
-
-
-def _doc(*blocks: str | dict[str, Any]) -> dict[str, Any]:
-    """A TipTap document from paragraphs (plain strings) and _h2 / _ul blocks."""
-    return {
-        "type": "doc",
-        "content": [_body(b)["content"][0] if isinstance(b, str) else b for b in blocks],
-    }
-
 
 # ------------------------------------------------------------------------------
 # Sample data
@@ -169,28 +127,15 @@ IMAGE_CAPTIONS = {i["filename"]: i["caption"] for i in SEED_IMAGES if "caption" 
 # Alt text the old generated placeholders had; those images are swapped for the photos on re-seed
 OLD_PLACEHOLDER_ALT = "Placeholder image:"
 
-SEED_PAGES: list[dict[str, Any]] = [
-    {
-        "slug": "about",
-        "title": "About Matsalya",
-        "body": _body(
-            "Matsalya is a fertility centre that supports couples and individuals through "
-            "every step of their treatment journey.",
-            "Our team explains each option clearly so you can make informed decisions.",
-        ),
+# The fixed pages' text is DEFAULT_PAGES (a migration creates them on every database); the seed
+# adds sample photos, and swaps text earlier seeds wrote ("old_bodies") for the current text
+SEED_PAGE_EXTRAS: dict[str, dict[str, Any]] = {
+    "about": {
         "gallery": ["seed-about-centre.jpg", "seed-about-nursing.jpg", "seed-about-checkup.jpg"],
-        "meta_title": "About Matsalya IVF Centre",
-        "meta_description": "Learn about Matsalya, our team and our approach to fertility care.",
     },
-    {
-        "slug": "facility",
-        "title": "Our facility",
-        "body": _body(
-            "An in-house embryology laboratory, private consultation rooms and a comfortable "
-            "recovery area, all under one roof.",
-        ),
+    "facility": {
         "old_bodies": [
-            _body(
+            paragraphs(
                 "Our centre includes an in-house embryology lab, private consultation rooms and "
                 "a comfortable recovery area.",
             )
@@ -225,130 +170,28 @@ SEED_PAGES: list[dict[str, Any]] = [
                 "seed-ivf.jpg",
             ],
         ],
-        "meta_title": "Facility Tour | Matsalya",
-        "meta_description": "See the embryology lab and consultation rooms at Matsalya.",
     },
-    {
-        "slug": "second-opinion",
-        "title": "Get a Second Opinion",
-        "body": _body(
-            "If you have had treatment elsewhere, our specialists can review your reports and "
-            "discuss possible next steps with you.",
-        ),
-        "is_medical": True,
-        "meta_title": "Second Opinion | Matsalya",
-        "meta_description": "Book a second-opinion consultation on your fertility treatment.",
-    },
-    {
-        "slug": "privacy-policy",
-        "title": "Privacy Policy",
-        # Text before the first heading is the "In short" box; each heading is a numbered section
-        "body": _doc(
-            _ul(
-                "We ask only for your name, phone number and email.",
-                "Please do not share medical history in the form.",
-                "We use your details only to contact you about your request.",
-                "We never sell your information.",
-            ),
-            _h2("What we collect"),
-            "When you use Book Your Consultation we collect your name, phone number and email "
-            "address. You may also give a preferred language and a short message. We also note "
-            "which page you used the form on.",
-            "We do not ask for medical history, reports or any files through this website.",
-            _h2("Please do not share medical history"),
-            "The message box is for short notes only, such as a good time to call. Please do "
-            "not write medical history, test results or treatment details in the form. We will "
-            "talk about those privately when we call you.",
-            _h2("How we use it"),
-            _ul(
-                "To email you a confirmation that your request has reached us",
-                "To call you and arrange a consultation",
-                "To understand which pages help people reach us, in aggregate",
-            ),
-            "We do not use your details for anything else, and we never sell them.",
-            _h2("Who can see it"),
-            "Your request is visible only to our authorised team members who handle enquiries. "
-            "Our website and email providers process it on our behalf and are bound to keep it "
-            "confidential.",
-            _h2("How long we keep it"),
-            "We keep your request only for as long as it is needed to respond to you. After that "
-            "it is anonymised, so it can no longer be linked to you.",
-            _h2("Cookies and analytics"),
-            "We use a small number of cookies to keep the site working and to count visits and "
-            "phone-button taps. These do not identify you personally.",
-            _h2("Your choices"),
-            _p(
-                "You can ask us at any time to see, correct or delete the details you gave us. "
-                "Call us or write to ",
-                _link(*SEED_EMAIL),
-                " and we will help.",
-            ),
-            _h2("Contact us"),
-            _p(
-                "If you have a question about this policy, call ",
-                _link(*SEED_PHONE),
-                " during OPD hours, Monday to Saturday, 9 am to 6 pm.",
-            ),
-        ),
-        # Text earlier seeds wrote: a database still holding it gets the text above
+    "privacy-policy": {
         "old_bodies": [
-            _body(
+            paragraphs(
                 "We collect your name, phone number, email and message only to respond to your "
                 "consultation request.",
                 "We do not sell your data. You can ask us to delete your details at any time.",
             )
         ],
-        "is_legal": True,
-        "meta_title": "Privacy Policy | Matsalya",
-        "meta_description": "How we handle the details you share with us, in plain words.",
     },
-    {
-        "slug": "terms",
-        "title": "Terms of Service",
-        "body": _doc(
-            _h2("About this website"),
-            "This website gives general information about Matsalya IVF Hospital and its "
-            "services. It does not replace a consultation with a qualified medical professional.",
-            _h2("No promised results"),
-            "Treatment outcomes vary from person to person. Nothing on this website is a promise "
-            "of a particular result, and information here is not personal medical advice.",
-            _h2("Requests, not bookings"),
-            "Submitting Book Your Consultation sends us a request. A consultation is confirmed "
-            "only after our team has called you and agreed a time with you.",
-            _h2("Stories shared with consent"),
-            "Patient stories are shared with the written consent of the people involved. If a "
-            "family wishes to withdraw their story, they can call us and we will remove it.",
-            _h2("Using this website"),
-            _ul(
-                "Please give accurate details when you contact us",
-                "Please do not misuse the site or try to disrupt it",
-                "Content on this site belongs to Matsalya and may not be copied for commercial use",
-            ),
-            _h2("Links to other sites"),
-            "We may link to other websites for your convenience. We are not responsible for "
-            "their content or their privacy practices.",
-            _h2("Changes to these terms"),
-            "We may update these terms from time to time. The date at the top of this page shows "
-            "when they were last changed.",
-            _h2("Contact us"),
-            _p(
-                "Questions about these terms? Call ",
-                _link(*SEED_PHONE),
-                " or write to ",
-                _link(*SEED_EMAIL),
-                ".",
-            ),
-        ),
+    "terms": {
         "old_bodies": [
-            _body(
+            paragraphs(
                 "Information on this website is for general guidance and is not a substitute for "
                 "a consultation.",
             )
         ],
-        "is_legal": True,
-        "meta_title": "Terms of Service | Matsalya",
-        "meta_description": "The simple ground rules for using this website.",
     },
+}
+
+SEED_PAGES: list[dict[str, Any]] = [
+    {**page, **SEED_PAGE_EXTRAS.get(page["slug"], {})} for page in DEFAULT_PAGES
 ]
 
 # The hub group of each sample treatment (the migration sets the same for existing databases)
@@ -389,7 +232,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
             {"title": "Fertilisation", "description": "Eggs and sperm are combined in the lab."},
             {"title": "Embryo transfer", "description": "An embryo is placed in the uterus."},
         ],
-        "body": _body("IVF is one of the most widely used fertility treatments."),
+        "body": paragraphs("IVF is one of the most widely used fertility treatments."),
     },
     {
         "slug": "iui",
@@ -415,7 +258,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
             {"title": "Sperm preparation", "description": "The sample is washed in the lab."},
             {"title": "Insemination", "description": "A quick, usually painless procedure."},
         ],
-        "body": _body("IUI is often tried before moving on to IVF."),
+        "body": paragraphs("IUI is often tried before moving on to IVF."),
     },
     {
         "slug": "icsi",
@@ -437,7 +280,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
             {"title": "Sperm injection", "description": "One sperm is injected into each egg."},
             {"title": "Embryo transfer", "description": "An embryo is placed in the uterus."},
         ],
-        "body": _body("ICSI is performed by embryologists in the lab."),
+        "body": paragraphs("ICSI is performed by embryologists in the lab."),
     },
     {
         "slug": "egg-freezing",
@@ -459,7 +302,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
             {"title": "Egg retrieval", "description": "A short procedure under sedation."},
             {"title": "Vitrification", "description": "Eggs are rapidly frozen and stored."},
         ],
-        "body": _body("Frozen eggs can be stored for several years."),
+        "body": paragraphs("Frozen eggs can be stored for several years."),
     },
     {
         "slug": "fertility-evaluation",
@@ -515,7 +358,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
                 "duration": "About 1–2 weeks overall",
             },
         ],
-        "body": _body(
+        "body": paragraphs(
             "A fertility evaluation is the first step for many couples. It brings together a few "
             "simple tests for both partners, so that our doctors can understand what may be "
             "making it harder to conceive.",
@@ -570,7 +413,7 @@ SEED_TREATMENTS: list[dict[str, Any]] = [
                 "duration": "Throughout treatment",
             },
         ],
-        "body": _body(
+        "body": paragraphs(
             "Fertility treatment can bring hope, worry and difficult decisions, often all at "
             "once. Our counsellors are here to support you and your partner, whatever stage you "
             "are at.",
@@ -593,7 +436,7 @@ SEED_STORIES: list[dict[str, Any]] = [
         "slug": "meera-and-arjun",
         "title": "Meera and Arjun's journey",
         "patient_names": "Meera & Arjun",
-        "content": _body(
+        "content": paragraphs(
             "After three years of trying, Meera and Arjun came to Matsalya for IVF.",
             "They say clear explanations at each step helped them feel in control.",
         ),
@@ -605,7 +448,7 @@ SEED_STORIES: list[dict[str, Any]] = [
         "slug": "a-second-chance-with-icsi",
         "title": "A second chance with ICSI",
         "patient_names": None,
-        "content": _body(
+        "content": paragraphs(
             "This couple chose to stay anonymous. After an earlier IVF cycle elsewhere, they "
             "tried ICSI at Matsalya.",
         ),
@@ -617,7 +460,7 @@ SEED_STORIES: list[dict[str, Any]] = [
         "slug": "priya-planning-ahead",
         "title": "Priya's decision to plan ahead",
         "patient_names": "Priya",
-        "content": _body(
+        "content": paragraphs(
             "Priya froze her eggs at 32 so she could focus on her career and decide later.",
         ),
         "treatment_slug": "egg-freezing",
@@ -628,7 +471,7 @@ SEED_STORIES: list[dict[str, Any]] = [
         "slug": "after-three-years-of-waiting",
         "title": "After three years of waiting",
         "patient_names": None,
-        "content": _body(
+        "content": paragraphs(
             "For three years, every month brought the same hope and the same disappointment. "
             "We had tried everything we were told to try, and we were starting to lose heart.",
             "At our first visit to Matsalya, our specialist sat with us for almost an hour. She "
@@ -735,7 +578,7 @@ SEED_REVIEWS: list[dict[str, Any]] = [
 ]
 
 # Privacy policy version that seeded enquiries consented to (matches the PageVersion below)
-CONSENT_POLICY_VERSION = 1
+CONSENT_POLICY_VERSION = FIRST_PRIVACY_VERSION
 
 
 # ------------------------------------------------------------------------------

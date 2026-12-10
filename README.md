@@ -131,7 +131,8 @@ cd apps/web && npm install
 cd apps/api && pip install -r requirements.txt -c constraints.txt
 cd packages/api-client && npm install
 
-# 2. Run initial database migrations
+# 2. Run initial database migrations (also creates the fixed pages: About, Facility,
+#    Second Opinion, Privacy Policy, Terms)
 npm run db:migrate
 
 # 3. Create the initial admin account
@@ -165,7 +166,7 @@ All monorepo developer tasks can be run cross-platform from the repository root:
 | :--- | :--- |
 | `npm run dev:web` | Start Next.js development server (`localhost:3000`) |
 | `npm run dev:api` | Start FastAPI development server (`localhost:8000`) |
-| `npm run db:migrate` | Apply latest Alembic database migrations |
+| `npm run db:migrate` | Apply latest Alembic database migrations (creates the fixed pages on a new database) |
 | `npm run db:seed` | Populate database with sample development records |
 | `npm run cli:admin` | Interactive CLI to create the initial admin user |
 | `npm run test` | Run backend and frontend test suites |
