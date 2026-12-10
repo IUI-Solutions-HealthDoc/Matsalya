@@ -28,10 +28,12 @@ export default async function TreatmentsPage() {
 
   return (
     <>
-      <Section tone="white" spacing="lg">
+      <Section tone="white" spacing="lg" className="td-wash">
         <Reveal>
           <SectionHeader
             as="h1"
+            align="center"
+            className="mb-3"
             eyebrow="Our treatments"
             title={
               <>
@@ -39,12 +41,12 @@ export default async function TreatmentsPage() {
               </>
             }
             description="Choose who the treatment is for, then pick a treatment to learn more."
-            action={
-              <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
-                Need a second opinion? →
-              </Link>
-            }
           />
+          <div className="mb-8 text-center">
+            <Link href="/second-opinion" className={buttonVariants({ variant: "link" })}>
+              Need a second opinion? →
+            </Link>
+          </div>
         </Reveal>
         <Reveal delay={150}>
           {!treatments ? (

@@ -2,7 +2,6 @@
 
 import type { KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
-import { GroupIcon } from "./group-icon";
 import type { HubGroup } from "./group-treatments";
 
 interface GroupTabsProps {
@@ -11,7 +10,10 @@ interface GroupTabsProps {
   onChange: (index: number) => void;
 }
 
-/** The group choice: soft cards with an icon and the group name. */
+/**
+ * The group choice: separate buttons with a dotted border, each in its group's colour
+ * (blue for men, pink otherwise); the chosen one is filled and its dots turn dark.
+ */
 export function GroupTabs({ groups, active, onChange }: GroupTabsProps) {
   // Left/right arrow keys move between the groups
   function onKey(e: KeyboardEvent, i: number) {
@@ -22,7 +24,11 @@ export function GroupTabs({ groups, active, onChange }: GroupTabsProps) {
   }
 
   return (
-    <div role="tablist" aria-label="Who the treatment is for" className="mb-9 flex flex-wrap justify-center gap-3">
+    <div
+      role="tablist"
+      aria-label="Who the treatment is for"
+      className="mx-auto mb-10 grid w-full max-w-xl auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto sm:justify-center sm:gap-3"
+    >
       {groups.map((group, i) => {
         const selected = active === i;
         return (
@@ -37,25 +43,16 @@ export function GroupTabs({ groups, active, onChange }: GroupTabsProps) {
             onClick={() => onChange(i)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              "flex min-w-0 flex-1 basis-52 items-center gap-3 rounded-2xl border-[1.5px] bg-white py-3 pl-3 pr-5 text-left transition-colors sm:max-w-64",
-              group.blue ? "hover:border-sky-2" : "hover:border-blush-2",
-              selected &&
-                (group.blue
-                  ? "border-sky-2 bg-gradient-to-b from-sky to-white shadow-[0_14px_30px_-26px_rgb(63_111_149)]"
-                  : "border-blush-2 bg-gradient-to-b from-blush to-white shadow-[0_14px_30px_-26px_rgb(143_58_98)]"),
-              !selected && "border-line"
+              "min-h-10 min-w-0 rounded-full border-2 border-dotted px-3 text-sm font-semibold transition-[color,background-color,border-color,transform] duration-300 hover:-translate-y-px motion-reduce:transition-none sm:min-w-[150px]",
+              group.blue ? "hover:border-sky-ink" : "hover:border-rose",
+              selected
+                ? group.blue
+                  ? "border-sky-ink bg-sky text-sky-ink"
+                  : "border-rose bg-blush text-rose"
+                : cn("bg-white text-ink/80", group.blue ? "border-[#A9C8E0]" : "border-[#E2A9C1]")
             )}
           >
-            <span
-              className={cn(
-                "grid h-11 w-11 shrink-0 place-items-center rounded-xl",
-                selected ? "bg-white" : group.blue ? "bg-sky" : "bg-blush",
-                group.blue ? "text-sky-ink" : "text-rose"
-              )}
-            >
-              <GroupIcon group={group.key} className="h-6 w-6" />
-            </span>
-            <b className="min-w-0 text-[15.5px] text-ink">{group.label}</b>
+            {group.tab}
           </button>
         );
       })}

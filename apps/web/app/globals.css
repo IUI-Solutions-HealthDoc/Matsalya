@@ -297,3 +297,142 @@
 @media (prefers-reduced-motion: reduce) {
   .reveal, .reveal:not(.is-shown) { opacity: 1; transform: none; transition: none; }
 }
+
+/* Home treatment files (treatment-files.tsx): leaning stamp tabs; the open file's text fades up,
+   its papers slide out one after another (--from, --to, --delay). */
+.tf-tab {
+  transform: rotate(var(--tilt));
+  transition: transform 0.3s ease, background-color 0.3s ease, color 0.3s ease;
+}
+.tf-tab:hover { transform: rotate(0deg) scale(1.04); }
+.tf-tab[aria-selected="true"] { transform: rotate(var(--tilt)) scale(1.06); }
+.tf-intro, .tf-paper {
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tf-intro { transform: translateY(12px); }
+.tf-paper { transform: var(--from); }
+.tf-panel.is-open .tf-intro { opacity: 1; transform: none; }
+.tf-panel.is-open .tf-paper { opacity: 1; transform: var(--to); transition-delay: var(--delay); }
+.tf-paper:hover { z-index: 5; }
+@media (prefers-reduced-motion: reduce) {
+  .tf-tab, .tf-intro, .tf-paper { transition: none; }
+}
+
+/* Second Opinion puzzle (so-puzzle.tsx): on desktops the worry pieces lie loose (--x, --y, --r) and
+   fly to their corner of the board (--sx, --sy) when placed; on phones they stay in one column. */
+@media (min-width: 1024px) {
+  .so-piece {
+    position: absolute;
+    width: 190px;
+    left: var(--x);
+    top: var(--y);
+    transform: rotate(var(--r));
+    transition: left 0.7s cubic-bezier(0.3, 1.3, 0.5, 1), top 0.7s cubic-bezier(0.3, 1.3, 0.5, 1),
+      transform 0.7s cubic-bezier(0.3, 1.3, 0.5, 1), background-color 0.4s ease;
+  }
+  .so-piece:not(.is-placed):hover { transform: rotate(0deg) scale(1.05); z-index: 10 !important; }
+  .so-piece.is-placed { left: var(--sx); top: var(--sy); transform: none; }
+}
+/* The three step pieces slide in from apart and click together (--off, --tilt) */
+.so-join { animation: so-join 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+@keyframes so-join {
+  from { opacity: 0; transform: translateX(var(--slide, 0px)) rotate(var(--tilt)); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 768px) {
+  .so-join { --slide: var(--off); } /* phones stack the pieces, so they only tilt in */
+}
+@media (prefers-reduced-motion: reduce) {
+  .so-piece { transition: none; }
+  .so-join { animation: none; }
+}
+
+/* Treatments hub deck (treatment-deck.tsx). Colours come from --c, --soft, --edge (hub-tone.ts). */
+.td-deck { --td-ease: cubic-bezier(0.22, 0.61, 0.36, 1); }
+.td-card { z-index: 2; transition: transform 0.8s var(--td-ease), box-shadow 0.6s ease, border-color 0.6s ease; }
+.td-back { opacity: 0.7; }
+.td-back img { filter: saturate(0.6) brightness(1.12); }
+.td-back-1 { transform: rotate(4deg) translate(22px, 8px); }
+.td-back-2 { transform: rotate(-3.5deg) translate(-20px, 14px); }
+.td-deck.is-awake .td-back-1 { transform: rotate(6deg) translate(30px, 6px); }
+.td-deck.is-awake .td-back-2 { transform: rotate(-5.5deg) translate(-28px, 12px); }
+.td-deck.is-awake .td-front {
+  transform: translateY(-6px);
+  border-color: var(--c);
+  box-shadow: 0 0 0 1.5px var(--c), 0 0 0 7px color-mix(in srgb, var(--c) 14%, transparent),
+    0 30px 44px -30px rgb(43 33 40 / 0.65);
+}
+/* Choosing another treatment: the old top card slides off and fades; the new one rises from the stack */
+.td-rise { animation: td-rise 0.8s var(--td-ease) backwards; }
+.td-leave { z-index: 3; pointer-events: none; animation: td-leave 0.8s var(--td-ease) forwards; }
+.td-leave-back { animation-name: td-leave-back; }
+@keyframes td-rise { from { transform: rotate(4deg) translate(22px, 8px) scale(0.97); opacity: 0.4; } }
+@keyframes td-leave { to { transform: translate(-70px, 26px) rotate(-9deg) scale(0.94); opacity: 0; } }
+@keyframes td-leave-back { to { transform: translate(70px, 26px) rotate(9deg) scale(0.94); opacity: 0; } }
+
+/* Lab cells (deck-cells.tsx): fade in when awake; each drifts sideways (.td-mx) and up-down (.td-cell) */
+.td-cw { position: absolute; opacity: 0; transform: scale(0.6); transition: opacity 1.2s ease, transform 1.4s var(--td-ease); }
+.td-deck.is-awake .td-cw { opacity: 1; transform: none; }
+.td-mx { position: absolute; inset: 0; animation: td-dx var(--tx) ease-in-out infinite alternate; }
+.td-cell {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.35) 22%, transparent 42%),
+    radial-gradient(circle, var(--soft) 0 58%, transparent 72%);
+  box-shadow: inset 0 0 0 1.2px var(--cell), inset 0 0 14px var(--cell);
+  animation: td-dy var(--ty) ease-in-out infinite alternate, td-breathe 4s ease-in-out infinite;
+}
+.td-cell::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  top: 42%;
+  width: 24%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgb(255 255 255 / 0.6), var(--cell));
+  opacity: 0.6;
+  animation: td-nucleus 5s ease-in-out infinite alternate;
+}
+/* The early embryo: four cells inside one, slowly turning */
+.td-embryo::after {
+  left: 20%;
+  top: 20%;
+  width: 60%;
+  height: 60%;
+  opacity: 0.5;
+  box-shadow: 0 0 0 1px var(--cell);
+  background: radial-gradient(circle at 30% 30%, #fff, var(--soft) 30%, transparent 31%),
+    radial-gradient(circle at 70% 30%, #fff, var(--soft) 30%, transparent 31%),
+    radial-gradient(circle at 30% 70%, #fff, var(--soft) 30%, transparent 31%),
+    radial-gradient(circle at 70% 70%, #fff, var(--soft) 30%, transparent 31%);
+  animation: td-spin 18s linear infinite;
+}
+@keyframes td-dx { from { transform: translateX(calc(var(--ax) * -1)); } to { transform: translateX(var(--ax)); } }
+@keyframes td-dy { from { translate: 0 var(--ay); } to { translate: 0 calc(var(--ay) * -1.4); } }
+@keyframes td-breathe { 50% { scale: 1.07; } }
+@keyframes td-nucleus { to { transform: translate(-30%, 25%); } }
+@keyframes td-spin { to { transform: rotate(360deg); } }
+/* Phones: the treatment chips sit just above the deck, so nothing may float up over them */
+@media (max-width: 1023px) {
+  .td-cells { clip-path: inset(-8px -200px -200px -200px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-card, .td-cw { transition: none; }
+  .td-rise, .td-mx, .td-cell, .td-cell::after { animation: none; }
+  .td-leave { display: none; }
+}
+
+/* Treatments page: the Second Opinion hero's pink/blue wash at the top, soft glows lower down */
+.td-wash {
+  /* the last layer fades the bottom into the first colour of the consultation band below, so no line shows */
+  background:
+    linear-gradient(to bottom, transparent 75%, #f8fcff 100%),
+    radial-gradient(60% 520px at 10% 0%, var(--blush2), transparent 70%),
+    radial-gradient(55% 520px at 100% 120px, var(--sky2), transparent 70%),
+    radial-gradient(45% 40% at 100% 70%, #e6f1fa, transparent 70%),
+    radial-gradient(40% 35% at 0% 75%, #fbeef4, transparent 70%),
+    linear-gradient(180deg, var(--blush) 0, #fff 640px);
+}

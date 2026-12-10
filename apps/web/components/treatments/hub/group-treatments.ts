@@ -4,6 +4,7 @@ import { TREATMENT_GROUPS } from "@/lib/treatment-groups";
 export interface HubGroup {
   key: string;
   label: string;
+  tab: string;
   heading: string;
   blue: boolean; // groups alternate pink and blue
   treatments: TreatmentListItem[];
@@ -17,6 +18,7 @@ export function groupTreatments(treatments: TreatmentListItem[]): HubGroup[] {
   return TREATMENT_GROUPS.map((g) => ({
     key: g.key,
     label: g.label,
+    tab: g.tab,
     heading: g.heading,
     treatments: treatments.filter((t) => t.category === g.key),
   }))
