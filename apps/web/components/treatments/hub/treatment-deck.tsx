@@ -20,7 +20,7 @@ interface TreatmentDeckProps {
 /**
  * The chosen treatment as the top card of a small photo deck, with the next two fanned behind it.
  * Choosing another: the old top card slides off and fades while the new one rises from the stack.
- * Awake (see useDeckWake): the top card is outlined in the group's colour and lab cells drift behind.
+ * Awake (see useDeckWake): the top card is outlined in the group's colour and glass cells drift around it.
  * Phones can swipe the deck or use Previous / Next. Styles: .td-* in globals.css.
  */
 export function TreatmentDeck({ treatments, index, groupLabel, blue, wake, onStep }: TreatmentDeckProps) {
@@ -44,25 +44,25 @@ export function TreatmentDeck({ treatments, index, groupLabel, blue, wake, onSte
     if (Math.abs(dx) > 40) onStep(dx < 0 ? 1 : -1);
   }
 
-  const number = String(index + 1).padStart(2, "0");
   return (
     <div style={toneVars(blue)}>
       <div
         id="treatment-panel"
         role="tabpanel"
         aria-label={current.title}
-        className={cn("td-deck relative mb-12 mt-9 h-[400px] touch-pan-y lg:my-10 lg:h-[400px]", wake.awake && "is-awake")}
+        className={cn("td-deck relative mb-12 mt-24 h-[400px] touch-pan-y lg:mb-10 lg:mt-16 lg:h-[380px]", wake.awake && "is-awake")}
+        ref={wake.ref}
         {...wake.handlers}
         onPointerDown={(e) => (startX.current = e.clientX)}
         onPointerUp={onPointerUp}
       >
-        <DeckCells />
+        <DeckCells blue={blue} />
         <DeckCard treatment={at(2)} className="td-back td-back-2" />
         <DeckCard treatment={at(1)} className="td-back td-back-1" />
         <DeckCard
           key={current.id}
           treatment={current}
-          tag={`${groupLabel} · ${number}`}
+          tag={groupLabel}
           className={cn("td-front", leaving && "td-rise")}
         />
         {leaving && (
