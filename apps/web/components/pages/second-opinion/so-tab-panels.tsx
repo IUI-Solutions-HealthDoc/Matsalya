@@ -1,5 +1,8 @@
+import type { CSSProperties } from "react";
 import { Reveal } from "@/components/common/reveal";
 import { cn } from "@/lib/utils";
+import { Knob } from "./so-knob";
+import { ReasonsPuzzle } from "./so-puzzle";
 
 const REASONS = [
   { title: "Earlier IVF or IUI cycles didn't work", detail: "We look at how you responded to the medicines and how your embryos grew." },
@@ -14,7 +17,7 @@ const STEPS = [
   { title: "One-to-one consultation", detail: "In person: your options, honestly explained, and a clear next step." },
 ];
 
-/** Heading and short text on the left of a tab. */
+/** Heading and short text at the top of a tab. */
 export function TabIntro({ eyebrow, title, accent, text }: { eyebrow: string; title: string; accent: string; text: string }) {
   return (
     <Reveal>
@@ -22,60 +25,61 @@ export function TabIntro({ eyebrow, title, accent, text }: { eyebrow: string; ti
       <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
         {title} <span className="text-rose">{accent}</span>
       </h2>
-      <p className="mt-3 text-[17px] text-mutedInk">{text}</p>
+      <p className="mt-3 max-w-[60ch] text-[17px] text-mutedInk">{text}</p>
     </Reveal>
-  );
-}
-
-/** A numbered or ticked list in pink and blue (the tab's right side); its items come in one after another. */
-function MarkedList({ items, mark }: { items: { title: string; detail: string }[]; mark: (i: number) => string }) {
-  return (
-    <ol className="grid gap-4">
-      {items.map((item, i) => (
-        <Reveal as="li" delay={150 + i * 100} key={item.title} className="grid grid-cols-[40px_1fr] items-start gap-3.5">
-          <span
-            aria-hidden="true"
-            className={cn(
-              "grid h-9 w-9 place-items-center rounded-full font-mono text-[13px] font-semibold text-white",
-              i % 2 ? "bg-sky-ink" : "bg-rose"
-            )}
-          >
-            {mark(i)}
-          </span>
-          <div>
-            <b className="block text-ink">{item.title}</b>
-            <span className="text-[15px] text-mutedInk">{item.detail}</span>
-          </div>
-        </Reveal>
-      ))}
-    </ol>
   );
 }
 
 export function ReasonsPanel() {
   return (
-    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 md:gap-16">
+    <div className="grid gap-8">
       <TabIntro
         eyebrow="Is this for you?"
         title="You might be looking for"
         accent="clarity."
         text="A second opinion helps when you're unsure what went wrong or what to do next. Our team will also tell you honestly if it won't help."
       />
-      <MarkedList items={REASONS} mark={() => "✓"} />
+      <Reveal delay={150}>
+        <ReasonsPuzzle reasons={REASONS} />
+      </Reveal>
     </div>
   );
 }
 
+/** The three steps as puzzle pieces that slide in and click together (`.so-join` in globals.css). */
 export function StepsPanel() {
   return (
-    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 md:gap-16">
+    <div className="grid gap-10">
       <TabIntro
         eyebrow="How it works"
         title="Three simple"
         accent="steps."
         text="One familiar team takes you from your request to a clear next step."
       />
-      <MarkedList items={STEPS} mark={(i) => String(i + 1)} />
+      <ol className="flex flex-col md:flex-row md:justify-center">
+        {STEPS.map((step, i) => (
+          <li
+            key={step.title}
+            style={{ zIndex: 3 - i, "--off": `${(i - 1) * 90}px`, "--tilt": `${(i - 1) * 6}deg` } as CSSProperties}
+            className={cn(
+              "so-join relative flex min-h-[120px] flex-1 flex-col gap-1.5 rounded-xl px-5 py-4 md:max-w-[260px] md:px-7",
+              i % 2 ? "bg-sky-2" : "bg-blush-2"
+            )}
+          >
+            {i < STEPS.length - 1 && (
+              <>
+                <Knob side="bottom" className="md:hidden" />
+                <Knob side="right" className="hidden md:block" />
+              </>
+            )}
+            <span className={cn("relative font-mono text-[10px] font-semibold uppercase tracking-[0.12em]", i % 2 ? "text-sky-ink" : "text-rose")}>
+              Piece {String(i + 1).padStart(2, "0")}
+            </span>
+            <b className="relative text-base text-ink">{step.title}</b>
+            <span className="relative text-sm leading-relaxed text-ink/80">{step.detail}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

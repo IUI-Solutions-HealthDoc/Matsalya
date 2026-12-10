@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ClipboardList, HeartHandshake, Microscope, Sofa } from "lucide-react";
 import { JourneyChooser } from "@/components/home/journey-chooser";
-import { TreatmentsCarousel } from "@/components/home/treatments-carousel";
+import { TreatmentFiles } from "@/components/home/treatment-files";
 import { FAQChat } from "@/components/home/faq-chat";
 import { ReviewsSection } from "@/components/reviews/reviews-section";
 import { DottedWave } from "@/components/common/dotted-wave";
@@ -189,7 +189,7 @@ export default async function HomePage() {
                   Treatments &amp; Clinical Solutions
                 </h2>
                 <p className="text-mutedInk text-base mt-2 max-w-xl">
-                  Hover or select any treatment to see who it is suited for and how our clinical protocols support your journey.
+                  Pick a treatment to open its file and see who it is suited for.
                 </p>
               </div>
               <Link
@@ -201,7 +201,7 @@ export default async function HomePage() {
             </div>
           </ScrollReveal>
 
-          <TreatmentsCarousel />
+          <TreatmentFiles />
         </div>
       </section>
 

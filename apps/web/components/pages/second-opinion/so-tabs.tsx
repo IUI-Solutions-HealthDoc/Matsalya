@@ -5,6 +5,7 @@ import type { FaqItem } from "@/lib/faqs";
 import { Reveal } from "@/components/common/reveal";
 import { cn } from "@/lib/utils";
 import { SoFaqPicker } from "./so-faq-picker";
+import { Knob } from "./so-knob";
 import { ReasonsPanel, StepsPanel, TabIntro } from "./so-tab-panels";
 
 /** Three tabs: Is this for you? · How it works · Questions (hidden while no questions are published). */
@@ -45,7 +46,7 @@ export function SoTabs({ faqs }: { faqs: FaqItem[] }) {
     <section className="container mx-auto max-w-[1120px] px-6 pb-14 pt-4 sm:pb-16 sm:pt-6">
       {/* The tab buttons fade in here; each panel brings in its own parts (so-tab-panels.tsx) */}
       <Reveal>
-        <div role="tablist" aria-label="Second opinion" className="flex flex-wrap border-b-2 border-line">
+        <div role="tablist" aria-label="Second opinion" className="flex flex-wrap gap-x-10 gap-y-3">
           {tabs.map((tab, i) => (
             <button
               key={tab.label}
@@ -57,12 +58,16 @@ export function SoTabs({ faqs }: { faqs: FaqItem[] }) {
               tabIndex={active === i ? 0 : -1}
               onClick={() => setActive(i)}
               onKeyDown={(e) => onKey(e, i)}
+              // A puzzle-piece tab: pink and blue in turn, filled when chosen
               className={cn(
-                "-mb-0.5 min-h-12 border-b-[3px] px-4 py-3 text-[15px] font-semibold transition-colors sm:px-5 sm:text-base",
-                active === i ? "border-rose text-ink" : "border-transparent text-mutedInk hover:text-ink"
+                "relative min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300",
+                active === i
+                  ? i % 2 ? "bg-sky-ink text-white" : "bg-rose text-white"
+                  : i % 2 ? "bg-sky-2 text-sky-ink hover:bg-[#C9DEEE]" : "bg-blush-2 text-rose hover:bg-[#F2CFDD]"
               )}
             >
-              {tab.label}
+              <Knob side="right" />
+              <span className="relative">{tab.label}</span>
             </button>
           ))}
         </div>

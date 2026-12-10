@@ -1,91 +1,109 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { Reveal } from "@/components/common/reveal";
 import type { TreatmentListItem } from "@/lib/treatments";
 import { cn } from "@/lib/utils";
 
-const SHOW = 5; // treatments listed before "Show more"
+const SHOW = 6; // treatments listed before "Show more"
 
 interface TreatmentListProps {
-  heading: string;
+  label: string;
   blue: boolean;
   treatments: TreatmentListItem[];
   active: number;
   onChange: (index: number) => void;
 }
 
-/** The group's numbered treatments; the chosen one is highlighted. Long lists open with "Show more". */
-export function TreatmentList({ heading, blue, treatments, active, onChange }: TreatmentListProps) {
+/**
+ * Large screens: the group's numbered treatments; the chosen one is highlighted.
+ * "Show more" glides the extra rows open (the row height animates through the grid), each fading in
+ * a moment after the one above. Phones use TreatmentChips instead.
+ */
+export function TreatmentList({ label, blue, treatments, active, onChange }: TreatmentListProps) {
   const [open, setOpen] = useState(false);
-  const hidden = treatments.length - SHOW;
-  const shown = open ? treatments : treatments.slice(0, SHOW);
+  const extra = treatments.length - SHOW;
+  const visible = open ? treatments.length : Math.min(SHOW, treatments.length);
 
   function toggle() {
-    // "Show fewer" would hide the chosen treatment: choose the first instead, so the list
-    // always highlights the treatment in the panel (and keyboard users can reach it)
+    // "Show fewer" would hide the chosen treatment: choose the first instead
     if (open && active >= SHOW) onChange(0);
     setOpen(!open);
   }
 
-  // Up/down arrow keys move through the shown treatments
+  // Up/down arrow keys move through the visible treatments
   function onKey(e: KeyboardEvent, i: number) {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const next = (i + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length;
+    const next = (i + (e.key === "ArrowDown" ? 1 : visible - 1)) % visible;
     onChange(next);
     document.getElementById(`treatment-${next}`)?.focus();
   }
 
-  return (
-    <div className="min-w-0">
-      <h2 className="flex items-center gap-3.5 text-2xl font-bold tracking-tight text-ink">
-        {heading}
-        <span aria-hidden="true" className={cn("h-0.5 w-16 rounded-full opacity-50", blue ? "bg-sky-ink" : "bg-rose")} />
-      </h2>
-      <p className="mb-4 mt-1.5 text-mutedInk">Select a treatment to know more.</p>
+  const row = (treatment: TreatmentListItem, i: number) => {
+    const selected = active === i;
+    return (
+      <button
+        key={treatment.id}
+        id={`treatment-${i}`}
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        aria-controls="treatment-panel"
+        tabIndex={selected ? 0 : -1}
+        onClick={() => onChange(i)}
+        onKeyDown={(e) => onKey(e, i)}
+        className={cn(
+          "grid min-h-12 w-full grid-cols-[30px_1fr_auto] items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[15.5px] font-semibold transition duration-300 hover:translate-x-1 motion-reduce:transition-none",
+          selected
+            ? blue
+              ? "border-sky-2 bg-sky text-sky-ink"
+              : "border-blush-2 bg-blush text-rose"
+            : "border-transparent text-ink"
+        )}
+      >
+        <span className={cn("font-mono text-xs font-medium", blue ? "text-sky-ink" : "text-rose")}>
+          {String(i + 1).padStart(2, "0")}
+        </span>
+        {treatment.title}
+        <span aria-hidden="true" className={cn("text-xl leading-none", !selected && "text-mutedInk")}>
+          ›
+        </span>
+      </button>
+    );
+  };
 
-      <ul role="tablist" aria-orientation="vertical" aria-label={heading} className="grid gap-1">
-        {shown.map((treatment, i) => {
-          const selected = active === i;
-          return (
-            // Layout only: screen readers go straight from the tab list to its tabs
-            <li key={treatment.id} role="presentation">
-              {/* One after another; a new group (or "Show more") brings its own in again */}
-              <Reveal delay={150 + (i % SHOW) * 80}>
-                <button
-                  id={`treatment-${i}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls="treatment-panel"
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => onChange(i)}
-                  onKeyDown={(e) => onKey(e, i)}
+  return (
+    <div className="hidden min-w-0 lg:block">
+      <div role="tablist" aria-orientation="vertical" aria-label={label} className="grid gap-1">
+        {treatments.slice(0, SHOW).map(row)}
+        {extra > 0 && (
+          // Closed: zero height and out of reach (inert); open: full height
+          <div
+            inert={!open}
+            className={cn(
+              "grid transition-[grid-template-rows] duration-500 ease-out motion-reduce:transition-none",
+              open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            )}
+          >
+            <div className="grid min-h-0 gap-1 overflow-hidden">
+              {treatments.slice(SHOW).map((t, j) => (
+                <div
+                  key={t.id}
+                  style={{ transitionDelay: open ? `${120 + j * 70}ms` : "0ms" }}
                   className={cn(
-                    "grid min-h-12 w-full grid-cols-[34px_1fr_auto] items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[15.5px] font-semibold transition-colors",
-                    selected
-                      ? blue
-                        ? "border-sky-2 bg-sky text-sky-ink"
-                        : "border-blush-2 bg-blush text-rose"
-                      : "border-transparent text-ink hover:bg-blush/40"
+                    "transition duration-500 ease-out motion-reduce:transition-none",
+                    open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
                   )}
                 >
-                  <span className={cn("font-mono text-[12.5px] font-medium", blue ? "text-sky-ink" : "text-rose")}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  {treatment.title}
-                  <span aria-hidden="true" className={cn("text-xl leading-none", selected ? "" : "text-mutedInk")}>
-                    ›
-                  </span>
-                </button>
-              </Reveal>
-            </li>
-          );
-        })}
-      </ul>
+                  {row(t, SHOW + j)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
-      {hidden > 0 && (
+      {extra > 0 && (
         <button
           type="button"
           aria-expanded={open}
@@ -95,7 +113,7 @@ export function TreatmentList({ heading, blue, treatments, active, onChange }: T
             blue ? "border-sky-2 text-sky-ink hover:bg-sky" : "border-blush-2 text-rose hover:bg-blush"
           )}
         >
-          {open ? "Show fewer ↑" : `Show ${hidden} more ↓`}
+          {open ? "Show fewer ↑" : `Show ${extra} more ↓`}
         </button>
       )}
     </div>
